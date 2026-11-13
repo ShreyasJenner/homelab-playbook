@@ -80,6 +80,8 @@ def test_template_written_when_no_toml(tmp_path):
     mc.run(src, tmp_path / "out")
     text = (src / "series.toml").read_text()
     assert "# Chapters found here: 1-4" in text
+    assert '#   2 = "8-14, 14.5"' in text
+    assert '3 = { chapters = "15-21", year = 2004 }' in text
     assert not (tmp_path / "out").exists()
 
 

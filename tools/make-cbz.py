@@ -32,6 +32,18 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"}
 STATUSES = ("ongoing", "completed")
 COVERS = "covers"
 
+# How to fill in [volumes].
+VOLUMES_HELP = '''\
+# [volumes]: each volume number = its chapters, as ranges and lists:
+#   1 = "1-7"
+#   2 = "8-14, 14.5"
+# A range takes in the decimal chapters inside it (1-7 includes 3.5).
+# A volume with its own year: 3 = { chapters = "15-21", year = 2004 }
+# Chapters in no volume are packed one CBZ per chapter.
+# Volume covers go in covers/ beside this file, named by volume number:
+# covers/v01.jpg, covers/Volume 2.png. Each becomes its volume's first page.
+'''
+
 TEMPLATE = '''\
 # series.toml: metadata for make-cbz. Fill it in, then run: make-cbz <this folder>
 # Chapters found here: {found}
@@ -63,14 +75,8 @@ summary = """
 
 genres = []
 
-# Volume number = its chapters, as ranges and lists: "1-7", "1-7, 7.5, 8".
-# A range takes in the decimal chapters inside it (1-7 includes 3.5).
-# A volume with its own year: 3 = {{ chapters = "15-21", year = 2004 }}
-# Chapters in no volume are packed one CBZ per chapter.
-# Volume covers go in covers/ beside this file, named by volume number:
-# covers/v01.jpg, covers/Volume 2.png. Each becomes its volume's first page.
+''' + VOLUMES_HELP + '''\
 [volumes]
-# 1 = "1-7"
 '''
 
 
@@ -340,7 +346,7 @@ def write_cbz(path, info, chapter_pages, cwidth, cover=None):
 def run(src, out_root, dry_run=False, force=False):
     config_path = src / "series.toml"
     if not config_path.exists():
-        config_path.write_text(TEMPLATE.format(found=compress(find_chapters(src))))
+        config_path.write_text(TEMPLATE.replace("{found}", compress(find_chapters(src))))
         print(f"Wrote {config_path}. Fill it in and run again.")
         return
     series = load_config(config_path)
