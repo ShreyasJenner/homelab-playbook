@@ -173,6 +173,14 @@ def chapter_pages(folder):
     return pages
 
 
+def cover_volume(path):
+    """The volume a cover is for: the last number in its file name ("v01.jpg" -> 1)."""
+    found = re.findall(r"\d+", path.stem)
+    if not found:
+        raise Error(f"cover {COVERS}/{path.name} has no number in its name")
+    return int(found[-1])
+
+
 def find_covers(folder, volumes):
     """Volume number -> cover image, from the last number in each file name."""
     covers = {}
@@ -185,10 +193,7 @@ def find_covers(folder, volumes):
         if not entry.is_file() or entry.suffix.lower() not in IMAGE_EXTS:
             warn(f"left out {label}: not an image")
             continue
-        found = re.findall(r"\d+", entry.stem)
-        if not found:
-            raise Error(f"cover {label} has no number in its name")
-        volume = int(found[-1])
+        volume = cover_volume(entry)
         if volume in covers:
             raise Error(f"covers {COVERS}/{covers[volume].name} and {entry.name} are both volume {volume}")
         if volume not in volumes:

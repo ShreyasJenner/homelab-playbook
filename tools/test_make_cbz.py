@@ -230,3 +230,8 @@ def test_help_lists_flags_files_and_examples(capsys):
     out = capsys.readouterr().out
     for text in ("--dry-run", "--force", "covers/", "series.toml", "examples:"):
         assert text in out
+
+
+@pytest.mark.parametrize("name, volume", [("v01.jpg", 1), ("Volume 12.png", 12), ("3.webp", 3)])
+def test_cover_volume(name, volume):
+    assert mc.cover_volume(Path(name)) == volume
