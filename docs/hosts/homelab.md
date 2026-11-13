@@ -27,7 +27,7 @@ The original requirements were to run Vaultwarden, Jellyfin (or Plex), Nextcloud
 | Disk | Device | Mount | fstab options | Holds |
 |---|---|---|---|---|
 | Internal NVMe, 512 GB (476.9 GiB) | `nvme0n1` | `/`, `/boot/efi`, swap | default | the OS and `~/docker` (every stack's config and data) |
-| 4 TB USB HDD (3.6 TiB) | `sdb1`, ext4 | `/mnt/hdd-4tb` | `defaults,nofail,x-systemd.device-timeout=5min` (fsck pass 2) | `media/` (music, light novels, manga, TV shows, anime, movies) |
+| 4 TB USB HDD (3.6 TiB) | `sdb1`, ext4 | `/mnt/hdd-4tb` | `defaults,nofail,x-systemd.device-timeout=5min` (fsck pass 2) | `media/` (music, light novels, manga, books, TV shows, anime, movies) |
 | Backup HDD, 1 TB (USB, 931.5 GiB) | `sda1`, ext4 | `/mnt/backup-hdd` | `defaults,nofail,x-systemd.device-timeout=10s` (fsck pass 0) | the restic repo (`restic-repo/`) and the `.backup-drive` marker file |
 
 fstab mounts everything by UUID, so it doesn't matter which disk comes up as `sda` or `sdb`. There's no `x-systemd.automount`.
