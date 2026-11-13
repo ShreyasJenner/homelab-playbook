@@ -5,7 +5,8 @@ Usage: make-cbz <source dir> [--dry-run] [--force]
 
 Reads <source dir>/series.toml (writing a blank one if there is none) and
 writes the CBZs to ./<folder>/ in the current directory. Chapters in no volume
-are packed one CBZ each. It ends by printing the rsync command that copies the
+are packed one CBZ each. An image in <source dir>/covers/ is the cover of the
+volume its file name numbers ("v01.jpg"). It ends by printing the rsync command that copies the
 folder to homelab. See docs/services/kavita.md.
 
 Standard library only, so it runs without a venv.
@@ -29,6 +30,7 @@ SERVER = "homeserver"
 SERVER_MANGA = "/mnt/hdd-4tb/media/manga"
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"}
 STATUSES = ("ongoing", "completed")
+COVERS = "covers"
 
 TEMPLATE = '''\
 # series.toml: metadata for make-cbz. Fill it in, then run: make-cbz <this folder>
@@ -65,6 +67,8 @@ genres = []
 # A range takes in the decimal chapters inside it (1-7 includes 3.5).
 # A volume with its own year: 3 = {{ chapters = "15-21", year = 2004 }}
 # Chapters in no volume are packed one CBZ per chapter.
+# Volume covers go in covers/ beside this file, named by volume number:
+# covers/v01.jpg, covers/Volume 2.png. Each becomes its volume's first page.
 [volumes]
 # 1 = "1-7"
 '''
@@ -95,6 +99,7 @@ class Pack:
     chapter: Decimal | None
     chapters: list
     year: int
+    cover: Path | None = None
 
 
 def warn(message):
@@ -141,10 +146,10 @@ def compress(numbers):
     return ", ".join(parts)
 
 
-def find_chapters(src, exclude=None):
+def find_chapters(src, exclude=()):
     chapters = {}
     for folder in sorted(src.iterdir(), key=lambda p: natural_key(p.name)):
-        if not folder.is_dir() or folder.name.startswith(".") or folder == exclude:
+        if not folder.is_dir() or folder.name.startswith(".") or folder in exclude:
             continue
         number = chapter_number(folder.name)
         if number in chapters:
@@ -166,6 +171,31 @@ def chapter_pages(folder):
     if not pages:
         raise Error(f"chapter folder {folder} has no images")
     return pages
+
+
+def find_covers(folder, volumes):
+    """Volume number -> cover image, from the last number in each file name."""
+    covers = {}
+    if not folder.is_dir():
+        return covers
+    for entry in sorted(folder.iterdir(), key=lambda p: natural_key(p.name)):
+        label = f"{COVERS}/{entry.name}"
+        if entry.name.startswith("."):
+            continue
+        if not entry.is_file() or entry.suffix.lower() not in IMAGE_EXTS:
+            warn(f"left out {label}: not an image")
+            continue
+        found = re.findall(r"\d+", entry.stem)
+        if not found:
+            raise Error(f"cover {label} has no number in its name")
+        volume = int(found[-1])
+        if volume in covers:
+            raise Error(f"covers {COVERS}/{covers[volume].name} and {entry.name} are both volume {volume}")
+        if volume not in volumes:
+            warn(f"left out {label}: no volume {volume} in series.toml")
+            continue
+        covers[volume] = entry
+    return covers
 
 
 def parse_spec(spec, chapters, volume):
@@ -235,7 +265,7 @@ def load_config(path):
     )
 
 
-def plan(series, chapters):
+def plan(series, chapters, covers=None):
     """The CBZs to write, and the loose-chapter file names the volumes supersede."""
     vwidth = max(2, len(str(max(series.volumes, default=1))))
     cwidth = max(3, len(str(int(max(chapters)))))
@@ -247,7 +277,8 @@ def plan(series, chapters):
             if n in assigned:
                 raise Error(f"chapter {fmt(n)} is in both volume {assigned[n]} and volume {volume}")
             assigned[n] = volume
-        packs.append(Pack(f"{series.name} v{volume:0{vwidth}d}.cbz", volume, None, numbers, year))
+        packs.append(Pack(f"{series.name} v{volume:0{vwidth}d}.cbz", volume, None, numbers, year,
+                          (covers or {}).get(volume)))
     for n in sorted(chapters):
         if n not in assigned:
             packs.append(Pack(f"{series.name} c{fmt(n, cwidth)}.cbz", None, n, [n], series.year))
@@ -281,13 +312,16 @@ def comic_info(series, pack, count):
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def write_cbz(path, info, chapter_pages, cwidth):
+def write_cbz(path, info, chapter_pages, cwidth, cover=None):
     """Write to a temp name, then rename, so a reader never sees half a file
-    and an existing file (perhaps a hardlink) is replaced, never rewritten."""
+    and an existing file (perhaps a hardlink) is replaced, never rewritten.
+    Kavita takes an image named "cover" as the cover; "!" sorts it first."""
     tmp = path.with_name(f".{path.name}.tmp")
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
             z.writestr("ComicInfo.xml", info)
+            if cover:
+                z.write(cover, f"!cover{cover.suffix.lower()}")
             for number, pages in chapter_pages:
                 pwidth = max(3, len(str(len(pages))))
                 for i, page in enumerate(pages, 1):
@@ -306,8 +340,9 @@ def run(src, out_root, dry_run=False, force=False):
         return
     series = load_config(config_path)
     out = out_root / series.folder
-    chapters = find_chapters(src, exclude=out)
-    packs, superseded, cwidth = plan(series, chapters)
+    chapters = find_chapters(src, exclude=(out, src / COVERS))
+    covers = find_covers(src / COVERS, series.volumes)
+    packs, superseded, cwidth = plan(series, chapters, covers)
     count = max(series.volumes) if series.volumes else int(max(chapters))
     pages = {n: chapter_pages(folder) for n, folder in chapters.items()}
 
@@ -320,10 +355,12 @@ def run(src, out_root, dry_run=False, force=False):
         else:
             action = "replace" if path.exists() else "write"
         total = sum(len(pages[n]) for n in pack.chapters)
-        print(f"{action:14} {pack.filename}  (chapters {compress(pack.chapters)}, {total} pages)")
+        cover = ", cover" if pack.cover else ""
+        print(f"{action:14} {pack.filename}  (chapters {compress(pack.chapters)}, {total} pages{cover})")
         if dry_run or action.startswith("skip"):
             continue
-        write_cbz(path, comic_info(series, pack, count), [(n, pages[n]) for n in pack.chapters], cwidth)
+        write_cbz(path, comic_info(series, pack, count), [(n, pages[n]) for n in pack.chapters],
+                  cwidth, pack.cover)
 
     removed = []
     for name in superseded:
@@ -347,8 +384,31 @@ def run(src, out_root, dry_run=False, force=False):
         print(f"  ssh {SERVER} {shlex.quote(command)}")
 
 
+EPILOG = f"""\
+The CBZs go to ./<folder>/ in the current directory, one per volume and one per
+chapter in no volume. The run ends by printing the rsync command that copies
+them to {SERVER}.
+
+files in <source>:
+  series.toml   series name, writer, year, status and [volumes]; the first run
+                writes a blank one to fill in
+  covers/       optional volume covers, named by volume number
+                (v01.jpg, "Volume 2.png"); each becomes its volume's first page
+  <chapter>/    one folder of page images per chapter; the last number in its
+                name is the chapter number (c001, "Chapter 10.5")
+
+examples:
+  make-cbz frieren/ --dry-run    show the CBZs it would write
+  make-cbz frieren/              write them, skipping ones that exist
+  make-cbz frieren/ --force      rewrite them all, e.g. after adding covers
+
+See docs/services/kavita.md in the homelab Playbook.
+"""
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="make-cbz", description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(prog="make-cbz", description=__doc__.split("\n")[0],
+                                     epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("source", type=Path, help="folder of chapter folders, holding series.toml")
     parser.add_argument("--dry-run", action="store_true", help="print the plan, write nothing")
     parser.add_argument("--force", action="store_true", help="replace CBZs that already exist")

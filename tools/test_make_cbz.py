@@ -174,3 +174,59 @@ def test_output_folder_inside_source_is_not_a_chapter(tmp_path):
     write_toml(src, {"1": '"1-4"'}, series="Mob Psycho 100")
     mc.run(src, src)
     mc.run(src, src)  # the second run sees ./Mob Psycho 100/ inside the source
+
+
+def add_covers(src, *names):
+    (src / "covers").mkdir()
+    for name in names:
+        (src / "covers" / name).write_bytes(f"cover {name}".encode())
+
+
+def test_volume_covers(tmp_path, capsys):
+    src = make_series(tmp_path)
+    add_covers(src, "v01.JPG", "Volume 2.png")
+    write_toml(src, {"1": '"1-2"', "2": '"3"'})
+    mc.run(src, tmp_path)
+    out = tmp_path / "My Girl"
+    with zipfile.ZipFile(out / "My Girl v01.cbz") as z:
+        # Kavita takes an image named "cover" as the volume's cover; "!" sorts it first, as page 1.
+        assert z.namelist()[:2] == ["ComicInfo.xml", "!cover.jpg"]
+        assert z.read("!cover.jpg") == b"cover v01.JPG"
+    with zipfile.ZipFile(out / "My Girl v02.cbz") as z:
+        assert "!cover.png" in z.namelist()
+    with zipfile.ZipFile(out / "My Girl c004.cbz") as z:
+        assert not any("cover" in n for n in z.namelist())
+    printed = capsys.readouterr().out
+    assert "My Girl v01.cbz  (chapters 1-2, 6 pages, cover)" in printed
+    assert "My Girl v02.cbz  (chapters 3, 3 pages, cover)" in printed
+
+
+def test_cover_for_unknown_volume_warns(tmp_path, capsys):
+    src = make_series(tmp_path)
+    add_covers(src, "v01.jpg", "v05.jpg", "notes.txt")
+    write_toml(src, {"1": '"1-4"'})
+    mc.run(src, tmp_path)
+    err = capsys.readouterr().err
+    assert "covers/v05.jpg: no volume 5 in series.toml" in err
+    assert "notes.txt: not an image" in err
+
+
+@pytest.mark.parametrize("names, message", [
+    (("v01.jpg", "Volume 1.png"), "both volume 1"),
+    (("front.jpg",), "no number"),
+])
+def test_bad_covers_fail(tmp_path, names, message):
+    src = make_series(tmp_path)
+    add_covers(src, *names)
+    write_toml(src, {"1": '"1-4"'})
+    with pytest.raises(mc.Error, match=message):
+        mc.run(src, tmp_path)
+
+
+def test_help_lists_flags_files_and_examples(capsys):
+    with pytest.raises(SystemExit) as exit:
+        mc.main(["--help"])
+    assert exit.value.code == 0
+    out = capsys.readouterr().out
+    for text in ("--dry-run", "--force", "covers/", "series.toml", "examples:"):
+        assert text in out
