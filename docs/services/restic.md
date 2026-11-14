@@ -20,7 +20,7 @@ A nightly, versioned, encrypted backup of everything needed to rebuild the homel
 
 - **Restic rather than an rsync mirror:** a mirror copies deletions straight away and keeps no history. Restic keeps deduplicated, encrypted snapshots with retention, and preserves owners, permissions and symlinks. Borg would have done as well.
 - **Stop the containers rather than dump each database:** one loop covers every stack and every database engine (MariaDB, Postgres, SQLite), and copying a live database directory can give a corrupt copy. The price is downtime each night, about 1–2 minutes (1 min 37 s on 2026-11-02). Only `~/docker` is backed up with the stacks stopped. The media has no databases in it, so it's backed up after the stacks start again, and a lot of new media no longer lengthens the downtime (follow-up 40; before that it was 1 h 15 min on 2026-11-01).
-- **What's included:** `~/docker`, music, light novels and manga. **TV, anime and movies are left out on purpose:** they're too large for the 1 TB disk.
+- **What's included:** `~/docker`, music, light novels, manga and web novels (since 2026-11-13). **TV, anime and movies are left out on purpose:** they're too large for the 1 TB disk.
 - **B2 rather than OneDrive** for the offsite copy: OneDrive didn't have the space. B2 is pay-as-you-go.
 - **Mirror the repo with rclone** rather than keep a second restic repo: the repo already existed on the disk. The mirror only runs if `restic check` passes, so a corrupt local repo isn't copied over the good offsite one.
 - The earlier rsync `~/backup.sh` (to a desktop's disk) was never actually running, and is gone.
@@ -38,11 +38,18 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
      --host homelab --tag docker --exclude-caches --exclude-if-present .nobackup
    ```
 5. **Starts the projects again** straight away (`start_all`), before the media, retention and the check.
-6. **Backs up the media** with everything running, as a separate snapshot:
+6. **Backs up the media** with everything running, as a separate snapshot. The paths are the `EXTRA_PATHS` array near the top of the script, one per line:
    ```
-   restic backup /mnt/hdd-4tb/media/{music,lns,manga} \
+   EXTRA_PATHS=(
+     /mnt/hdd-4tb/media/music
+     /mnt/hdd-4tb/media/lns
+     /mnt/hdd-4tb/media/manga
+     /mnt/hdd-4tb/media/wns
+   )
+   restic backup "${EXTRA_PATHS[@]}" \
      --host homelab --tag media --exclude-caches --exclude-if-present .nobackup
    ```
+   `media/wns` was added on 2026-11-13 (backup at `restic-docker-backup.sh.bak-20261113`). A new path set starts a new group for `forget` (below), so the media snapshots taken before then are no longer thinned by retention. They stay until forgotten by hand, and cost little space because the data is deduplicated.
    For either backup, exit code 3 (some files unreadable) counts as a warning. Any other failure ends the script before retention.
 7. **Applies retention:** `forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1`. `forget` groups snapshots by host and path set, so the `docker` and `media` snapshots each keep their own history.
 8. **Checks the repo:** `restic check` every night, and on Sundays re-reads 5% of the data.

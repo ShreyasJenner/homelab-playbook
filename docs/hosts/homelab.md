@@ -27,8 +27,8 @@ The original requirements were to run Vaultwarden, Jellyfin (or Plex), Nextcloud
 | Disk | Device | Mount | fstab options | Holds |
 |---|---|---|---|---|
 | Internal NVMe, 512 GB (476.9 GiB) | `nvme0n1` | `/`, `/boot/efi`, swap | default | the OS and `~/docker` (every stack's config and data) |
-| 4 TB USB HDD (3.6 TiB) | `sdb1`, ext4 | `/mnt/hdd-4tb` | `defaults,nofail,x-systemd.device-timeout=5min` (fsck pass 2) | `media/` (music, light novels, manga, books, TV shows, anime, movies) |
-| Backup HDD, 1 TB (USB, 931.5 GiB) | `sda1`, ext4 | `/mnt/backup-hdd` | `defaults,nofail,x-systemd.device-timeout=10s` (fsck pass 0) | the restic repo (`restic-repo/`) and the `.backup-drive` marker file |
+| 4 TB USB HDD (3.6 TiB) | `sda1` on 2026-11-13 (`sdb1` before), ext4 | `/mnt/hdd-4tb` | `defaults,nofail,x-systemd.device-timeout=5min` (fsck pass 2) | `media/` (music, light novels, manga, web novels, books, TV shows, anime, movies) |
+| Backup HDD, 1 TB (USB, 931.5 GiB) | `sda1` before 2026-11-13 (not checked since), ext4 | `/mnt/backup-hdd` | `defaults,nofail,x-systemd.device-timeout=10s` (fsck pass 0) | the restic repo (`restic-repo/`) and the `.backup-drive` marker file |
 
 fstab mounts everything by UUID, so it doesn't matter which disk comes up as `sda` or `sdb`. There's no `x-systemd.automount`.
 
@@ -114,6 +114,12 @@ Known gaps in the script:
 ### Backups
 
 A systemd timer runs `/usr/local/sbin/restic-docker-backup.sh` as root at about 02:30 (details on the [Restic page](../services/restic.md)). It stops every stack, backs up `~/docker` to the restic repo on `/mnt/backup-hdd`, and starts the stacks again. Then it backs up media folders from the 4 TB disk with everything running, and mirrors the repo to Backblaze B2. **Services, monitoring included, are down for about 1–2 minutes every night** (1 min 37 s on 2026-11-02). Until follow-up 40 (done 2026-11-02), the media was read with the stacks stopped too, so a lot of new media could keep everything down much longer (1 h 15 min on 2026-11-01).
+
+## Tools on the host
+
+Outside Docker, since 2026-11-13 (details on the [Kavita page](../services/kavita.md)):
+
+- **The repo's tools** (`make-cbz`, `split-epub`) are copied into `~/tools/` and linked into `~/.local/bin`.
 
 ## Gaps
 

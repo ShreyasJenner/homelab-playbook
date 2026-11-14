@@ -6,14 +6,14 @@ Host:       homelab
 Exposure:   tailnet-only (intended); 5000 is published on 0.0.0.0, so also reachable from the home LAN
 URL:        https://manga.example.com
 Config:     ~/docker/kavita/ (docker-compose.yml, .env, config/)
-Depends on: media/manga, media/lns and media/books on the 4 TB HDD
+Depends on: media/manga, media/lns, media/books and media/wns on the 4 TB HDD
 Per-User:   no; one instance, an account per User
 Verified:   2026-11-13
 ```
 
 ## What it's for
 
-Reading manga, light novels and public-domain classic novels, through Kavita's PWA.
+Reading manga, light novels, web novels and public-domain classic novels, through Kavita's PWA.
 
 ## Why this one
 
@@ -30,16 +30,19 @@ Compared with Komga, Stump, Mango and Atsumeru on 2026-08-15. Kavita handles man
   | `/mnt/hdd-4tb/media/manga` | `MANGA_DIR_PATH` | `/manga` |
   | `/mnt/hdd-4tb/media/lns` | `LN_DIR_PATH` | `/lns` |
   | `/mnt/hdd-4tb/media/books` | `BOOKS_DIR_PATH` | `/books` (since 2026-11-13) |
+  | `/mnt/hdd-4tb/media/wns` | `WN_DIR_PATH` | `/wns` (since 2026-11-13) |
 
   An unused `MANGA_RAW_DIR_PATH` (`media/manga_raw`), which no compose line read, was removed from `.env` on 2026-11-13 (user).
 - **Classic novels** are EPUBs downloaded by hand on the laptop, from Standard Ebooks ("Compatible epub", proofread and with clean metadata) or Project Gutenberg ("EPUB3"), one folder per book. They're copied with `rsync -rt --chmod=D775,F664 <folder>/ homeserver:/mnt/hdd-4tb/media/books/`. The library over `/books` is of type Book, so Kavita uses its EPUB reader and takes each book's title and author from the EPUB's metadata. Verified 2026-11-13: the first books showed up in Kavita (user).
+- **Web novels** go to `media/wns/<series>/`, one folder per series, in volume EPUBs, since reading apps can't open one EPUB of a whole long novel. The library over `/wns` is of type Book.
 
 - **Folder Watching is on** (Settings → General; it was off until 2026-10-31). New files are picked up within minutes without a manual scan: Tanya showed up under "Recently updated" on 2026-10-31. Per-library overrides were never touched.
 - **Uploads from a phone** go through [Nextcloud](nextcloud.md)'s external storage (`/mnt/manga`), which needed write access for Nextcloud's uid 33 on the manga folder.
 - **Series from chapter folders of images** are packed on the laptop by [`tools/make-cbz.py`](../../tools/make-cbz.py) (linked as `~/.local/bin/make-cbz`): one CBZ per volume, one per chapter not yet in a volume, each with a `ComicInfo.xml`, from a `series.toml` in the source folder. It writes to `./<folder>/` and prints the `rsync` to `media/manga/<folder>/`. An image in the source folder's `covers/`, named by volume number (`v01.jpg`), is packed into that volume as `!cover.<ext>`: Kavita takes the first image whose name matches `cover` or `folder` as the cover, else the first image in natural order, and still shows it as a page, so it is page 1 (Kavita `develop`, `Kavita.Services/ArchiveService.cs` `FindCoverImageFilename`, `Scanner/Parser.cs` `CoverImageRegex`, read 2026-11-13; unverified on the server). Kavita reads `<Series> v01` and `<Series> c001` file names, and a chapter number with only one decimal digit. ComicInfo `Series` overrides the file name, so `series` must be the name Kavita already shows for that series. `Count` (set only for completed series) marks the series Completed when it equals the highest volume. Source: Kavita `develop` at `9e17770`, read 2026-11-02 (`Kavita.Services/Scanner/Parser.cs`, `ProcessSeries.cs`). Verified 2026-11-02: My Girl, packed and rsynced this way, showed in Kavita with its volumes and metadata.
-- Layout: one folder per series, volumes as CBZ. The manga and light-novel libraries are of type Manga, pointed at `/manga` and `/lns`. The classics library is of type Book, pointed at `/books`.
+- **The tools also run on homelab** (since 2026-11-13): `make-cbz.py` is copied to `~/tools/` with `rsync -t` (not a git checkout, so copy them again after a change) and linked into `~/.local/bin`.
+- Layout: one folder per series, volumes as CBZ (manga, light novels) or EPUB (web novels, classics). The manga and light-novel libraries are of type Manga, pointed at `/manga` and `/lns`. The classics library is of type Book, pointed at `/books`, and the web-novel library is of type Book, pointed at `/wns`.
 - **A series must live in exactly one folder.** Kavita takes the series name from the file names, so two folders whose files parse to the same series become one series bound to one folder. Each scan drops the other folder's volumes, and the log says `Volume cleanup code was trying to remove a volume with a file still existing on disk`. Merge the files into one folder ([2026-11-01](../incidents/2026-11-01-kavita-series-split-across-two-folders.md)).
-- `media/manga` and `media/lns` are in the nightly backup. `media/books` is not, since public-domain EPUBs can be downloaded again.
+- `media/manga`, `media/lns` and `media/wns` (since 2026-11-13) are in the nightly [backup](restic.md). `media/books` is not, since public-domain EPUBs can be downloaded again.
 - Uptime Kuma checks `http://localhost:5000/api/health`.
 
 ## Runbooks
