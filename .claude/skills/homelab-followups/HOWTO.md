@@ -207,3 +207,44 @@ $out" https://ntfyhub.example.com/<TOPIC>
 exit 0
 ```
 Run it from `navidrome-tag-audit.service` (`Type=oneshot`) and `navidrome-tag-audit.timer` (`OnCalendar=weekly`, `Persistent=true`), then `sudo systemctl daemon-reload && sudo systemctl enable --now navidrome-tag-audit.timer`. The topic and token are in ntfy's config; don't print them. An edition kept separate on purpose would alert every week, so add a `and album not in (...)` exclusion if one turns up. Check: `sudo systemctl start navidrome-tag-audit.service` sends a push while follow-up 44 is still open, and nothing after. Undo: `sudo systemctl disable --now navidrome-tag-audit.timer` and delete the three files.
+
+**50. Blank first pages in other Kavita series.** First check in Kavita whether Ctrl Alt Resign or Angel Densetsu has a white volume cover. If one does, list the first images in each CBZ, read-only (set `S` to the folder):
+```bash
+{
+cd /mnt/hdd-4tb/media/manga && S="$PWD/$(ls -d 'Angel Densetsu'* | head -1)" && echo "S=$S"
+find "$S" -name '*.cbz' -exec stat -c '%h %s %n' {} + | head -3
+python3 -I - "$S" <<'PY'
+import sys, zipfile, re, pathlib
+IMG = re.compile(r'\.(jpe?g|png|webp)$', re.I)
+def nat(s): return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', s)]
+for p in sorted(pathlib.Path(sys.argv[1]).rglob('*.cbz'), key=lambda p: nat(p.name)):
+    with zipfile.ZipFile(p) as z:
+        i = sorted((i for i in z.infolist() if IMG.search(i.filename)), key=lambda i: nat(i.filename))
+        print(p.name, '|', ' , '.join(f'{x.filename.rsplit("/",1)[-1]} {x.file_size} B crc {x.CRC:08x}' for x in i[:2]))
+PY
+} 2>&1 | tee ~/kavita-blank-50.txt
+```
+A small first image with the same CRC in every volume is a blank page. The change below is the one used for Lucky★Star. Set `NAME` to the blank page's file name and `BLANK` to its CRCs. It writes a new copy of each CBZ without that page and renames it into place. This block makes a dated copy first:
+```bash
+{
+S='<folder, as printed above>'
+B=~/kavita-blank-50.bak-YYYYMMDD
+mkdir -p "$B" && find "$S" -name '*.cbz' -links 1 -exec cp -p -t "$B" {} +
+python3 -I - "$S" <<'PY'
+import sys, zipfile, os, copy, pathlib
+NAME, BLANK = '000.jpg', {0x00000000}
+for p in pathlib.Path(sys.argv[1]).rglob('*.cbz'):
+    m = str(p); tmp = os.path.join(p.parent, '.' + p.name + '.tmp')
+    with zipfile.ZipFile(m) as zin:
+        drop = [i for i in zin.infolist() if i.filename.rsplit('/', 1)[-1] == NAME and i.CRC in BLANK]
+        if len(drop) != 1: print('SKIP', p.name); continue
+        with zipfile.ZipFile(tmp, 'w') as zout:
+            for i in zin.infolist():
+                if i is not drop[0]: zout.writestr(copy.copy(i), zin.read(i), compress_type=i.compress_type)
+    with zipfile.ZipFile(tmp) as z:
+        if z.testzip(): print('BAD, discarded', p.name); os.remove(tmp); continue
+    os.chmod(tmp, os.stat(m).st_mode); os.replace(tmp, m); print('rewrote', p.name)
+PY
+} 2>&1 | tee ~/kavita-blank-50-fix.txt
+```
+Check: rerun the read-only block. Each first image should now be the real cover, and the link count should be 1. Undo: copy the files in `$B` back for a folder of its own files. If a phone or browser still shows white, clear its site data (Kavita page, Known issues).

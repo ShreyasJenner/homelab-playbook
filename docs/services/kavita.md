@@ -8,7 +8,7 @@ URL:        https://manga.example.com
 Config:     ~/docker/kavita/ (docker-compose.yml, .env, config/)
 Depends on: media/manga, media/lns, media/books and media/wns on the 4 TB HDD
 Per-User:   no; one instance, an account per User
-Verified:   2026-11-13
+Verified:   2026-11-15
 ```
 
 ## What it's for
@@ -37,6 +37,7 @@ Compared with Komga, Stump, Mango and Atsumeru on 2026-08-15. Kavita handles man
 - **Web novels** go to `media/wns/<series>/`, one folder per series, in volume EPUBs, since reading apps can't open one EPUB of a whole long novel. The library over `/wns` is of type Book.
 
 - **Folder Watching is on** (Settings → General; it was off until 2026-10-31). New files are picked up within minutes without a manual scan: Tanya showed up under "Recently updated" on 2026-10-31. Per-library overrides were never touched.
+- **Lucky★Star's CBZs had a blank first page**, so every cover was white. The page was removed from each CBZ on 2026-11-15 ([2026-11-15](../incidents/2026-11-15-kavita-white-volume-covers.md)).
 - **Uploads from a phone** go through [Nextcloud](nextcloud.md)'s external storage (`/mnt/manga`), which needed write access for Nextcloud's uid 33 on the manga folder.
 - **Series from chapter folders of images** are packed on the laptop by [`tools/make-cbz.py`](../../tools/make-cbz.py) (linked as `~/.local/bin/make-cbz`): one CBZ per volume, one per chapter not yet in a volume, each with a `ComicInfo.xml`, from a `series.toml` in the source folder. It writes to `./<folder>/` and prints the `rsync` to `media/manga/<folder>/`. An image in the source folder's `covers/`, named by volume number (`v01.jpg`), is packed into that volume as `!cover.<ext>`: Kavita takes the first image whose name matches `cover` or `folder` as the cover, else the first image in natural order, and still shows it as a page, so it is page 1 (Kavita `develop`, `Kavita.Services/ArchiveService.cs` `FindCoverImageFilename`, `Scanner/Parser.cs` `CoverImageRegex`, read 2026-11-13; unverified on the server). Kavita reads `<Series> v01` and `<Series> c001` file names, and a chapter number with only one decimal digit. ComicInfo `Series` overrides the file name, so `series` must be the name Kavita already shows for that series. `Count` (set only for completed series) marks the series Completed when it equals the highest volume. Source: Kavita `develop` at `9e17770`, read 2026-11-02 (`Kavita.Services/Scanner/Parser.cs`, `ProcessSeries.cs`). Verified 2026-11-02: My Girl, packed and rsynced this way, showed in Kavita with its volumes and metadata.
 - **The tools also run on homelab** (since 2026-11-13): `make-cbz.py` is copied to `~/tools/` with `rsync -t` (not a git checkout, so copy them again after a change) and linked into `~/.local/bin`.
@@ -45,6 +46,11 @@ Compared with Komga, Stump, Mango and Atsumeru on 2026-08-15. Kavita handles man
 - **A series must live in exactly one folder.** Kavita takes the series name from the file names, so two folders whose files parse to the same series become one series bound to one folder. Each scan drops the other folder's volumes, and the log says `Volume cleanup code was trying to remove a volume with a file still existing on disk`. Merge the files into one folder ([2026-11-01](../incidents/2026-11-01-kavita-series-split-across-two-folders.md)).
 - `media/manga`, `media/lns` and `media/wns` (since 2026-11-13) are in the nightly [backup](restic.md). `media/books` is not, since public-domain EPUBs can be downloaded again.
 - Uptime Kuma checks `http://localhost:5000/api/health`.
+
+## Known issues
+
+- **A white cover means a blank first page.** Kavita uses the first image named `cover` or `folder`, else the first image in natural order. Some files put a blank page first (Lucky★Star had `000.jpg` before the real `0000.jpg`). Check the first images in the archive before blaming Kavita. Remove the page in a new copy rather than in place ([2026-11-15](../incidents/2026-11-15-kavita-white-volume-covers.md)). Other folders that may have this: follow-up 50.
+- **Browsers keep old covers.** After a cover changes, a browser that showed the old one keeps showing it. A scan shows the new cover until the page is reloaded. A private window shows what the server has. Clearing the site's data in that browser fixes it.
 
 ## Runbooks
 
@@ -55,3 +61,4 @@ Compared with Komga, Stump, Mango and Atsumeru on 2026-08-15. Kavita handles man
 - [2026-10-02: media libraries empty after the HDD mounted late](../incidents/2026-10-02-media-libraries-empty-after-late-hdd-mount.md)
 - [2026-10-30: slow to open manga under heavy traffic (server's Wi-Fi downlink at 7.3 Mbit/s)](../incidents/2026-10-30-server-wifi-downlink-stuck-at-mcs0.md)
 - [2026-11-01: only the last volume showed, because the series was split across two folders](../incidents/2026-11-01-kavita-series-split-across-two-folders.md)
+- [2026-11-15: white cover on every Lucky★Star volume (a blank first page in each CBZ)](../incidents/2026-11-15-kavita-white-volume-covers.md)
