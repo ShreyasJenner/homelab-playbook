@@ -72,7 +72,8 @@ curl -s "$LOKI/metrics" | grep -E '^loki_compactor_' | grep -vE 'missing_chunks|
 READY=$(curl -s "$LOKI/ready")
 [[ $READY == ready ]] && check loki_ready PASS || check loki_ready FAIL "$READY"
 
-# 8. Alloy pushes Loki rejected in the last 24 h (non-zero right after 02:30 is a known replay; see the incident).
+# 8. Alloy pushes Loki rejected in the last 24 h. Expect about 0 since 2026-11-15; a burst after a stop/start
+#    means the positions key is unstable again (docs/incidents/2026-11-15-alloy-replays-logs-after-restart.md).
 DROPS=$(sudo docker logs alloy --since 24h 2>&1 | grep -c 'no retries left')
 RESULTS+=("alloy_dropped_batches_24h=$DROPS")
 

@@ -98,8 +98,6 @@ Check: log in, and the subscriptions are there. Once a backup has run, `sudo doc
 
 ## 3. Maintenance
 
-**15. Uncapped container logs:** `loki-storage-check.sh` lists them, and each one is fixed when it's next recreated (item 4's `up -d` covers most). Optional, untested: persistent Alloy storage. Add `--storage.path=/var/lib/alloy/data` to its `command:` and the volume `./alloy/data:/var/lib/alloy/data`, run `mkdir -p ~/docker/monitoring/alloy/data`, then `sudo docker compose up -d alloy`. The next morning, `sudo docker logs alloy --since 6h 2>&1 | grep -c 'no retries left'` should be about 0.
-
 **20/25. Redlib healthcheck.**
 ```bash
 cd ~/docker/redlib && cp -p docker-compose.yml docker-compose.yml.bak-20261028

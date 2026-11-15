@@ -6,11 +6,12 @@ Host:       homelab
 Exposure:   tailnet-only through Caddy (Grafana only); every published port binds 127.0.0.1 (since 2026-11-03)
 URL:        https://grafana.example.com
 Config:     ~/docker/monitoring/ (one Compose project: docker-compose.yml, .env, prometheus/prometheus.yml,
-            loki/loki-config.yml, alloy/config.alloy; data in grafana/data, prometheus/data, loki/data)
+            loki/loki-config.yml, alloy/config.alloy; data in grafana/data, prometheus/data, loki/data,
+            alloy/data)
 Secrets:    Grafana admin password in ~/docker/monitoring/.env as GRAFANA_ADMIN_PASSWD (<GRAFANA_ADMIN_PASSWD>)
 Depends on: read-only host mounts (docker.sock, /var/lib/docker, /sys, /proc, /var/log/journal); Caddy; Tailscale
 Per-User:   no
-Verified:   2026-10-28 (ports: 2026-11-03)
+Verified:   2026-10-28 (ports: 2026-11-03; Alloy positions and log caps: 2026-11-15)
 ```
 
 One page for six containers: they're one Compose project, they start, stop, update and back up together, and only Grafana has a URL. **Alerts don't come from here.** [Uptime Kuma](uptime-kuma.md) and [ntfy](ntfy.md) do that; this stack is for looking things up after the fact, and it's rarely used.
@@ -61,7 +62,7 @@ All six are on the Docker network `monitoring_default` and reach each other by c
 | `node-exporter` | `prom/node-exporter` | not published | host metrics, `node-exporter:9100` | none |
 | `cadvisor` | `gcr.io/cadvisor/cadvisor` | `8186 → 8080` | per-container metrics, `cadvisor:8080`; `privileged` | none |
 | `loki` | `grafana/loki` (3.7.7) | `3517 → 3100` | log store, `auth_enabled: false` | `loki/data` (uid 10001), `.nobackup` |
-| `alloy` | `grafana/alloy` | `12761 → 12345` | ships logs to Loki | none (see below) |
+| `alloy` | `grafana/alloy` | `12761 → 12345` | ships logs to Loki | `alloy/data` (read positions, since 2026-11-15) |
 
 **Prometheus:** `prometheus.yml` is plain (no templating). Jobs `prometheus`, `node-exporter` and `cadvisor`, all up. The targets use container ports (`cadvisor:8080`), not host ports ([2026-08-29 incident](../incidents/2026-08-29-cadvisor-dashboards-empty.md)). `/targets` in a browser is a JavaScript page; from a shell use `sudo docker exec prometheus wget -qO- http://localhost:9090/api/v1/targets`.
 
@@ -71,7 +72,7 @@ All six are on the Docker network `monitoring_default` and reach each other by c
 - every container's log (`discovery.docker` → `loki.source.docker`, label `container`)
 - the systemd journal (`max_age 12h`, label `unit`). The config sets `job=systemd-journal`, but that isn't applied: the only `job` value in Loki is `loki.source.journal.journal` (2026-10-28)
 
-It mounts `docker.sock` (ro), `/var/lib/docker/containers`, `/var/log/journal` and `/etc/machine-id`. It has no `--storage.path`, so its read positions live inside the container. After every restart (including the nightly backup's) it re-sends old lines, and Loki rejects about 40 batches as too old. That's harmless: no new logs are lost.
+It mounts `docker.sock` (ro), `/var/lib/docker/containers`, `/var/log/journal` and `/etc/machine-id`, plus `./alloy/data` at `/var/lib/alloy/data` for its read positions (`--storage.path`, since 2026-11-15, so they survive a recreate). `discovery.relabel "containers"` sets `__address__` to a fixed `docker` and drops the `__meta_docker_network_*` and `__meta_docker_port_*` labels. Those labels are part of each container's positions key, and a stop/start changes the container's IP. Before this, every restart (the nightly backup's included) made Alloy re-read whole container logs, and Loki rejected 40–85 batches as too old ([2026-11-15 incident](../incidents/2026-11-15-alloy-replays-logs-after-restart.md)). Verified 2026-11-15: a stop/start keeps one key per container, and recreating 22 containers caused no rejected batches.
 
 **Finding logs in Grafana:** Explore → Loki → `{container="nextcloud_app"}` or `{unit="tailscaled.service"}`. Anything older than 7 days is gone.
 
@@ -87,7 +88,6 @@ It mounts `docker.sock` (ro), `/var/lib/docker/containers`, `/var/log/journal` a
 - **Prometheus, Loki, cAdvisor and the Alloy UI have no authentication.** Since 2026-11-03 (follow-up 10) they bind `127.0.0.1` only, so only someone already on the host can reach them. Before that, they and Grafana were open on the home LAN ([LAN-exposure incident](../incidents/2026-10-28-services-reachable-from-home-lan.md)).
 - **Alloy (`docker.sock`) and cAdvisor (`privileged`) are effectively root on the host.** Read-only on the socket doesn't change that.
 - **Everything follows `latest`**, so `stacks.sh update` can pull a Loki or Alloy release with breaking config changes. A Loki 3.x config change has already broken it once ([2026-08-29](../incidents/2026-08-29-loki-crash-loop-compactor-config.md)).
-- Containers created before 2026-10-28 have uncapped Docker logs until they're recreated (`loki-storage-check.sh` lists them). All six in this stack were recreated on 2026-11-03, so their logs are now capped.
 
 ## Runbooks
 
@@ -105,3 +105,4 @@ It mounts `docker.sock` (ro), `/var/lib/docker/containers`, `/var/log/journal` a
 - [2026-08-29: Loki's config file mounted as a directory](../incidents/2026-08-29-loki-config-mounted-as-directory.md)
 - [2026-08-29: Loki crash-looped on its compactor config](../incidents/2026-08-29-loki-crash-loop-compactor-config.md)
 - [2026-10-28: Loki's debug logging filled the disk](../incidents/2026-10-28-loki-debug-logging-filled-disk.md)
+- [2026-11-15: Alloy re-sent whole container logs after every stop/start](../incidents/2026-11-15-alloy-replays-logs-after-restart.md)

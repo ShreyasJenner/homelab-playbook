@@ -125,7 +125,7 @@ Outside Docker, since 2026-11-13 (details on the [Kavita page](../services/kavit
 
 ## Gaps
 
-- Docker log rotation has been configured since 2026-10-28: `/etc/docker/daemon.json` sets `json-file` with `max-size 10m` and `max-file 3`. Containers created before that keep uncapped logs until they're next recreated; `docs/runbooks/loki-storage-check.sh` lists them. The trigger was Loki's own debug log reaching 38 GB ([incident](../incidents/2026-10-28-loki-debug-logging-filled-disk.md)).
+- Docker log rotation has been configured since 2026-10-28: `/etc/docker/daemon.json` sets `json-file` with `max-size 10m` and `max-file 3`. It applies only to containers created after it. The last uncapped ones (22) were recreated on 2026-11-15 (follow-up 15), and `docs/runbooks/loki-storage-check.sh` lists any that are left: none, verified 2026-11-15. The trigger was Loki's own debug log reaching 38 GB ([incident](../incidents/2026-10-28-loki-debug-logging-filled-disk.md)).
 
 ## Runbooks
 

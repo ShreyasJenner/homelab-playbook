@@ -25,7 +25,7 @@ Three settings combined, and each one alone would have been mild:
 - The backup stops and starts the monitoring stack (Alloy and Loki were last started at 02:33:56 PDT = 09:33:56 UTC).
 - All 41 drops were in the next hour, and every one was an HTTP 400 for old timestamps: "entry too far behind" (hours old), or "timestamp too old" (more than a week; jellyfin, euro-office, kavita). Loki was rejecting old lines that Alloy was re-sending after the restart. Alloy doesn't retry 400s.
 - There were no final errors on 429s, which Alloy does retry. So no new logs were lost.
-- Why Alloy re-sends old lines after a plain restart isn't known. Its compose `command:` sets no `--storage.path`, so its read positions live inside the container.
+- Why Alloy re-sent old lines after a plain restart wasn't known then. The guess here (no `--storage.path`) was wrong: the cause was a positions key that included the container's IP ([2026-11-15 incident](2026-11-15-alloy-replays-logs-after-restart.md)).
 
 The pattern ingester was turned on in `loki-config.yml` (it's off by default in Loki 3.7), along with `limits_config.metric_aggregation_enabled`. It failed `/ready` and logged `ResourceExhausted … received message larger than max`. Nothing used it.
 
@@ -79,8 +79,8 @@ About 2½ h later (about 19:30 PDT), `loki-storage-check.sh` returned `VERDICT=G
 
 ## Left over
 
-- **Containers created before 2026-10-28 still have no log limit** (`{}`). Each one picks up the default when it's next recreated, for example when `stacks.sh update` pulls a new image. `loki-storage-check.sh` lists the ones still uncapped. invidious (4 × 1 GB) and uptime-kuma (3 × 10 MB) set their own limits in compose.
-- **Alloy replays old lines after the nightly restart**, which adds about 40 rejected batches a day. It's harmless. A persistent `--storage.path` volume might stop it, but that isn't tested.
+- ~~Containers created before 2026-10-28 still have no log limit~~: **done (2026-11-15, follow-up 15).** The last 22 (in 15 stacks) were recreated with `up -d --force-recreate` on their existing images, and `loki-storage-check.sh`'s `uncapped_containers` is now `none`. invidious (4 × 1 GB) and uptime-kuma (3 × 10 MB) set their own limits in compose.
+- ~~Alloy replays old lines after the nightly restart~~: **fixed (2026-11-15, follow-up 15).** The cause was the positions key, not the missing `--storage.path` ([2026-11-15 incident](2026-11-15-alloy-replays-logs-after-restart.md)).
 
 ## Lesson
 
