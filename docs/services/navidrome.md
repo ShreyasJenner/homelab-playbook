@@ -8,7 +8,7 @@ URL:        https://music.example.com
 Config:     ~/docker/navidrome/ (docker-compose.yml; data/ → /data: database, cache, navidrome.toml)
 Depends on: the music library on the 4 TB HDD (/mnt/hdd-4tb/media/music, read-only)
 Per-User:   no; one instance, an account per User
-Verified:   2026-10-28
+Verified:   2026-11-14 (version and album grouping; the rest 2026-10-28)
 ```
 
 ## What it's for
@@ -23,14 +23,19 @@ Synced lyrics (`.lrc` files next to the tracks) were researched on 2026-10-30, a
 
 ## How it's set up
 
-- Image `deluan/navidrome:latest`, port `4533`, networks `navidrome_default` and `music`. `music` is a leftover from Maloja; nothing else is on it.
+- Image `deluan/navidrome:latest` (0.64.2 on 2026-11-14), port `4533`, networks `navidrome_default` and `music`. `music` is a leftover from Maloja; nothing else is on it.
 - Mounts: `~/docker/navidrome/data → /data`, and `/mnt/hdd-4tb/media/music → /music` (read-only).
 - Settings (env, 2026-10-28):
   - `ND_SCANSCHEDULE=1h`: new albums appear within the hour.
   - `ND_AGENTS=lastfm`: scrobbling goes to **Last.fm**, configured per account in the UI.
   - `ND_SESSIONTIMEOUT=24h`, `ND_LOGLEVEL=info`, `ND_LYRICSPRIORITY=.lrc,.txt,embedded`.
-- Albums are grouped by `ALBUM` + `ALBUMARTIST`, so a compilation needs `albumartist="Various Artists"`. beets was used for manual tag fixes; its files are now in `/mnt/hdd-4tb/media/beets`.
+- **Albums are grouped by `MUSICBRAINZ_ALBUMID` first**, and by album artist + album + version + release date only when a track has no release ID. That's Navidrome's default since 0.55 (`PID.Album`); there's no `ND_PID_*` override (2026-11-14). So two editions of one album split into two albums, and a track with no disc tag shows under "Disc 0": see the [runbook](../runbooks/navidrome-album-split-or-disc-0.md). A compilation still needs `albumartist="Various Artists"`. Folders don't affect grouping.
+- beets was used for manual tag fixes; its files are now in `/mnt/hdd-4tb/media/beets`. Since 2026-11-14, single fixes are done with `metaflac` on the host.
 - Uptime Kuma checks `http://localhost:4533/ping`.
+
+## Known issues
+
+Albums put together from several copies can have mixed tags, so they split or show a Disc 0 ([runbook](../runbooks/navidrome-album-split-or-disc-0.md)). Still affected on 2026-11-14: Glaston *I Am Whole* and Stevie Wonder *Songs in the Key of Life* (Disc 0), and Sigur Rós *( )* (split). This is follow-up 44.
 
 ## Known leftovers
 
@@ -40,6 +45,7 @@ Synced lyrics (`.lrc` files next to the tracks) were researched on 2026-10-30, a
 
 - [Media libraries are empty, or nothing runs, after a reboot](../runbooks/media-libraries-empty-after-reboot.md)
 - [A compose or `.env` change didn't take effect](../runbooks/compose-change-didnt-take-effect.md)
+- [Navidrome splits an album or shows a Disc 0](../runbooks/navidrome-album-split-or-disc-0.md)
 
 ## Incidents
 
