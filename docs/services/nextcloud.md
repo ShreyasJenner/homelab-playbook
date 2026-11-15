@@ -70,8 +70,8 @@ Local folders on the 4 TB HDD, mounted into `nextcloud_app` and added with the E
 |---|---|---|
 | `media/manga` | `/mnt/manga` | yes |
 | `media/lns` | `/mnt/lns` | yes |
-| `backup/vns` | `/mnt/backup/vns` | **no** |
-| `media/games` | `/mnt/games` | **no** |
+| `backup/vns` | `/mnt/backup/vns` | yes (since 2026-11-15) |
+| `media/games` | `/mnt/games` | partly: `saves` yes (since 2026-11-15), `setups` no (on purpose: installers) |
 
 Nextcloud runs as `www-data` (uid 33) inside the container, while the host folders belong to `alice` (uid 1000). A folder Nextcloud has to write to needs write access for uid 33. Both `o+w` and a shared group were applied at some point, and it isn't known which one made it work; `stat`/`getfacl` on the folders shows the current state.
 

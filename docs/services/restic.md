@@ -9,7 +9,7 @@ Units:      restic-docker-backup.timer → restic-docker-backup.service (/etc/sy
 Repo:       /mnt/backup-hdd/restic-repo (1 TB USB backup disk), mirrored to B2 bucket restic-backups
 Secrets:    restic password: /root/.config/restic/password (600, root); B2 key: rclone.conf (see below)
 Depends on: the backup disk mounted with its .backup-drive marker; the 4 TB disk (media paths); rclone and B2
-Verified:   2026-11-02
+Verified:   2026-11-15
 ```
 
 ## What it's for
@@ -20,7 +20,7 @@ A nightly, versioned, encrypted backup of everything needed to rebuild the homel
 
 - **Restic rather than an rsync mirror:** a mirror copies deletions straight away and keeps no history. Restic keeps deduplicated, encrypted snapshots with retention, and preserves owners, permissions and symlinks. Borg would have done as well.
 - **Stop the containers rather than dump each database:** one loop covers every stack and every database engine (MariaDB, Postgres, SQLite), and copying a live database directory can give a corrupt copy. The price is downtime each night, about 1–2 minutes (1 min 37 s on 2026-11-02). Only `~/docker` is backed up with the stacks stopped. The media has no databases in it, so it's backed up after the stacks start again, and a lot of new media no longer lengthens the downtime (follow-up 40; before that it was 1 h 15 min on 2026-11-01).
-- **What's included:** `~/docker`, music, light novels, manga and web novels (since 2026-11-13). **TV, anime and movies are left out on purpose:** they're too large for the 1 TB disk.
+- **What's included:** `~/docker`, music, light novels, manga, web novels (since 2026-11-13), and the visual novels in `backup/vns` (166 GB) and the game saves in `media/games/saves` (1.1 GB), both since 2026-11-15 (follow-up 6). **Left out on purpose:** TV, anime and movies are too large for the 1 TB disk. So can the game installers in `media/games/setups` (186 GB), which were left out when the saves went in.
 - **B2 rather than OneDrive** for the offsite copy: OneDrive didn't have the space. B2 is pay-as-you-go.
 - **Mirror the repo with rclone** rather than keep a second restic repo: the repo already existed on the disk. The mirror only runs if `restic check` passes, so a corrupt local repo isn't copied over the good offsite one.
 - The earlier rsync `~/backup.sh` (to a desktop's disk) was never actually running, and is gone.
@@ -45,11 +45,14 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
      /mnt/hdd-4tb/media/lns
      /mnt/hdd-4tb/media/manga
      /mnt/hdd-4tb/media/wns
+     /mnt/hdd-4tb/backup/vns
+     /mnt/hdd-4tb/media/games/saves
    )
    restic backup "${EXTRA_PATHS[@]}" \
      --host homelab --tag media --exclude-caches --exclude-if-present .nobackup
    ```
-   `media/wns` was added on 2026-11-13 (backup at `restic-docker-backup.sh.bak-20261113`). A new path set starts a new group for `forget` (below), so the media snapshots taken before then are no longer thinned by retention. They stay until forgotten by hand, and cost little space because the data is deduplicated.
+   `media/wns` was added on 2026-11-13 (backup at `restic-docker-backup.sh.bak-20261113`). A new path set starts a new group for `forget` (below), so the media snapshots taken before then are no longer thinned by retention. They stay until forgotten by hand, and cost little space because the data is deduplicated. No snapshot of the new path set was seeded with `--parent`, so its first run (2026-11-14, after five missed nights) read all 633.8 GiB in 5 h 18 min. **When you change `EXTRA_PATHS`, seed the new set** (State, below).
+   `backup/vns` and `media/games/saves` were added on 2026-11-15 (follow-up 6, backup at `restic-docker-backup.sh.bak-20261115`). That set was seeded by hand with `--parent ddc07178`: snapshot `1869c220`, 800 GiB processed, 160.5 GiB added (the VNs are 166 GiB), 1 h 22 min. **Run a seed like that as a transient unit** (`sudo systemd-run --unit=<name> -p RequiresMountsFor=/mnt/hdd-4tb -p RequiresMountsFor=/mnt/backup-hdd restic …`). Run in the foreground, it lost its output and left a stale lock when the SSH session closed ([incident](../incidents/2026-11-15-restic-seed-stale-lock-after-logout.md)).
    For either backup, exit code 3 (some files unreadable) counts as a warning. Any other failure ends the script before retention.
 7. **Applies retention:** `forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1`. `forget` groups snapshots by host and path set, so the `docker` and `media` snapshots each keep their own history.
 8. **Checks the repo:** `restic check` every night, and on Sundays re-reads 5% of the data.
@@ -62,6 +65,11 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
 - **The restic password:** `/root/.config/restic/password`, deliberately not on the backup disk, so a stolen disk can't be read. **Both the local repo and B2 are useless without it.** Today it's also in Vaultwarden, relying on the Bitwarden app's offline cache. That's circular, since restoring Vaultwarden needs the password, so it needs a copy that doesn't depend on the server (follow-up 5).
 - **The B2 application key:** in `/home/alice/.config/rclone/rclone.conf` (remote `backblaze`), restricted to the one bucket. The file also still holds an old `onedrive` remote and token.
 - The repo itself contains every `.env` file, encrypted by restic.
+
+### State on 2026-11-15
+
+- No backup ran from 2026-11-10 to 2026-11-14: the backup disk had come unplugged when the server was moved ([incident](../incidents/2026-11-09-backup-disk-missing-after-move.md)). A run by hand on 2026-11-14 exited 0: `docker` 60.4 GiB (1 min 1 s), `media` 633.8 GiB (5 h 18 min, no parent, 97.3 GiB added).
+- The backup disk: 439 GB of 916 GB used (51%) after that run. Adding the VNs and game saves (follow-up 6) took it to **598 GB (69%), 272 GB free**. 28 snapshots.
 
 ### State on 2026-11-02
 
@@ -91,12 +99,14 @@ A bare `latest` is the newest snapshot of any kind, which is usually the `media`
 
 - **Docker named volumes** (in `/var/lib/docker/volumes`): **Invidious's database**, Euro-Office's config and logs, plus leftovers from retired services.
 - **Host configuration:** fstab, the Docker drop-in and `daemon.json`, the restic script and units, ufw rules, Tailscale state, `rclone.conf`, and the restic password itself.
-- **Media:** TV, anime, movies, `backup/vns` and `media/games` on the 4 TB disk.
+- **Media:** TV, anime, movies and `media/games/setups` on the 4 TB disk (on purpose; see "Why this one").
 
 ## Known gaps
 
 - **Downtime still depends on `~/docker`.** A big change there (a large Nextcloud upload, or a stack folder moved or renamed so restic has no parent for it) still keeps every stack down while restic reads it. Media no longer does (follow-up 40, done 2026-11-02).
-- **A failed run alerts nobody.** The service has no `OnFailure=`, and nothing pings ntfy or healthchecks.io (follow-up 28).
+- **A failed run alerts nobody.** The service has no `OnFailure=`, and nothing pings ntfy or healthchecks.io (follow-up 28). Five nights went by unnoticed in November 2026.
+- **The backup disk is 69% full** (2026-11-15), and nothing warns before it fills up (follow-up 49).
+- **The backup disk's USB plug is loose.** A bump unseats it, and nothing mounts the disk again after it's reseated (follow-up 47).
 - **Only one restore has been tested** (Navidrome, 2026-10-15). Not Vaultwarden, not Nextcloud, nothing from B2 (follow-up 30).
 - Disk health (SMART) has never been checked; `smartmontools` isn't installed (follow-up 29).
 
@@ -113,3 +123,5 @@ A bare `latest` is the newest snapshot of any kind, which is usually the `media`
 - [2026-10-11: restore test gave an empty compose file](../incidents/2026-10-11-restore-test-empty-compose-file.md)
 - [2026-10-22: rclone sync to B2 denied](../incidents/2026-10-22-rclone-sync-permission-denied.md)
 - [2026-11-01: backup kept every service down for 1 h 15 min](../incidents/2026-11-01-backup-downtime-after-hardlink-conversion.md)
+- [2026-11-09: backup disk missing after the server was moved](../incidents/2026-11-09-backup-disk-missing-after-move.md) (five nights without a backup)
+- [2026-11-15: a seed run left a stale lock after logout](../incidents/2026-11-15-restic-seed-stale-lock-after-logout.md)

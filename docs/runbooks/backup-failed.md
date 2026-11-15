@@ -15,6 +15,8 @@ systemctl list-timers restic-docker-backup.timer --no-pager
 systemctl status restic-docker-backup.service --no-pager | head -8
 sudo journalctl -u restic-docker-backup.service --since -1d --no-pager | grep -E '\[20|ERROR|WARNING|error' | tail -20
 findmnt /mnt/backup-hdd; ls -la /mnt/backup-hdd/.backup-drive
+lsblk -o NAME,SIZE,MODEL,MOUNTPOINT          # is the 1 TB disk there at all?
+sudo journalctl -k -b --no-pager | grep -i -E 'USB HDD|Attached SCSI|USB disconnect|error -71'
 R="sudo restic -r /mnt/backup-hdd/restic-repo --password-file /root/.config/restic/password"
 $R snapshots --compact | tail -3
 sudo docker ps -a --filter status=exited --format '{{.Names}}'     # did every container come back?
@@ -24,7 +26,7 @@ sudo docker ps -a --filter status=exited --format '{{.Names}}'     # did every c
 
 | Log line | Cause |
 |---|---|
-| `ERROR: backup drive not mounted. Aborting; containers untouched.` | The backup disk isn't mounted, **or the `.backup-drive` marker is missing**. One message covers both. |
+| `ERROR: backup drive not mounted. Aborting; containers untouched.` | One message covers three causes. (1) **The disk isn't attached:** `lsblk` has no 1 TB disk, and the boot's kernel log has only one `USB HDD` (the 4 TB). Its USB plug is loose, and a move or a bump unseats it; fstab's `nofail` lets the boot go on without it. (2) It's attached but not mounted. (3) **The `.backup-drive` marker is missing.** |
 | `ERROR: restic backup failed (exit N)` | Restic itself failed: a stale lock after a power cut, a full disk, or a repo problem. |
 | `ERROR: restic check failed; NOT mirroring to B2` | The local repo has an error. B2 is deliberately left untouched. |
 | `ERROR: B2 sync failed` | rclone couldn't reach B2, or the key or config is wrong. |
@@ -33,8 +35,10 @@ sudo docker ps -a --filter status=exited --format '{{.Names}}'     # did every c
 
 ## Fix
 
-- **Disk or marker:** `sudo mount /mnt/backup-hdd`; if the marker is missing on the right disk, `sudo touch /mnt/backup-hdd/.backup-drive`.
-- **Stale lock** (after a crash or power cut): `$R unlock`, then run again.
+- **Disk not attached:** reseat its USB plug at the server end, and check that the LED comes on and the disk spins. The kernel log should then show `[sdX] Attached SCSI disk`. Nothing mounts it automatically (`nofail`, no automount), so carry on with the next line.
+- **Disk or marker:** `sudo mount /mnt/backup-hdd`; if the marker is missing on the right disk, `sudo touch /mnt/backup-hdd/.backup-drive`. `EXT4-fs (sdX1): recovery complete` on mounting means it lost its connection while mounted. The journal replay is normal, and the run's `restic check` covers the repo.
+- **After several missed nights, if the script's paths changed meanwhile,** the first run reads all the media again ([The nightly backup took long](backup-took-long.md)): 5 h 18 min on 2026-11-14. The services are up by then, so it only costs time.
+- **Stale lock** (after a crash, a power cut, or a run by hand whose SSH session closed): first check with `pgrep -x restic` that no restic is running, then `$R unlock`, then run again.
 - **Check failed:** `$R check` for details. Don't sync to B2 until it's fixed, because B2 is the good copy.
 - **B2 sync:** run rclone as root, with the config:
   ```bash
@@ -57,4 +61,6 @@ The journal ends with "Backup finished (exit 0)", and `$R snapshots --compact | 
 ## Related incidents
 
 - [2026-10-11: backup aborted, drive marker missing](../incidents/2026-10-11-backup-aborted-missing-drive-marker.md)
+- [2026-11-09: backup disk missing after the server was moved](../incidents/2026-11-09-backup-disk-missing-after-move.md) (five nights without a backup)
+- [2026-11-15: a seed run left a stale lock after logout](../incidents/2026-11-15-restic-seed-stale-lock-after-logout.md) (removed before the nightly run)
 - [2026-10-22: rclone sync to B2 denied](../incidents/2026-10-22-rclone-sync-permission-denied.md)

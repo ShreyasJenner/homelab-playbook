@@ -43,3 +43,4 @@ Each night has two `restic backup` runs, `(docker)` and then `(media)`. Only the
 ## Related incidents
 
 - [2026-11-01: backup kept every service down for 1 h 15 min](../incidents/2026-11-01-backup-downtime-after-hardlink-conversion.md)
+- [2026-11-09: backup disk missing after the server was moved](../incidents/2026-11-09-backup-disk-missing-after-move.md): the first run afterwards had `no parent snapshot found` for the media (`media/wns` had been added unseeded) and read 634 GiB in 5 h 18 min, with the services up.

@@ -27,10 +27,12 @@ The original requirements were to run Vaultwarden, Jellyfin (or Plex), Nextcloud
 | Disk | Device | Mount | fstab options | Holds |
 |---|---|---|---|---|
 | Internal NVMe, 512 GB (476.9 GiB) | `nvme0n1` | `/`, `/boot/efi`, swap | default | the OS and `~/docker` (every stack's config and data) |
-| 4 TB USB HDD (3.6 TiB) | `sda1` on 2026-11-13 (`sdb1` before), ext4 | `/mnt/hdd-4tb` | `defaults,nofail,x-systemd.device-timeout=5min` (fsck pass 2) | `media/` (music, light novels, manga, web novels, books, TV shows, anime, movies) |
-| Backup HDD, 1 TB (USB, 931.5 GiB) | `sda1` before 2026-11-13 (not checked since), ext4 | `/mnt/backup-hdd` | `defaults,nofail,x-systemd.device-timeout=10s` (fsck pass 0) | the restic repo (`restic-repo/`) and the `.backup-drive` marker file |
+| 4 TB USB HDD (3.6 TiB) | `sda1` since the 2026-11-09 boot (`sdb1` before), ext4 | `/mnt/hdd-4tb` | `defaults,nofail,x-systemd.device-timeout=5min` (fsck pass 2) | `media/` (music, light novels, manga, web novels, books, TV shows, anime, movies) |
+| Backup HDD, 1 TB (USB, 931.5 GiB) | `sdb1` since it was reseated on 2026-11-14 (`sda1` until 2026-11-09), ext4. **Its USB plug is loose** ([incident](../incidents/2026-11-09-backup-disk-missing-after-move.md), follow-up 47) | `/mnt/backup-hdd` | `defaults,nofail,x-systemd.device-timeout=10s` (fsck pass 0) | the restic repo (`restic-repo/`) and the `.backup-drive` marker file |
 
-fstab mounts everything by UUID, so it doesn't matter which disk comes up as `sda` or `sdb`. There's no `x-systemd.automount`.
+fstab mounts everything by UUID, so it doesn't matter which disk comes up as `sda` or `sdb`. There's no `x-systemd.automount`, so a USB disk that's plugged back in stays unmounted until `sudo mount <mountpoint>`.
+
+The NVMe logged read errors on 2026-10-21 at 01:34 (`I/O Error (sct 0x3 / sc 0x71)`, which the kernel logs for commands it aborted itself, usually during a controller reset). Whether it happened again isn't known (follow-up 48).
 
 **Docker won't start without the 4 TB disk.** `docker.service` has `RequiresMountsFor=/mnt/hdd-4tb`. Before that was added, the disk sometimes enumerated too late at boot and the containers started against the empty mountpoint on the NVMe. Now, if the disk doesn't mount, *every* service is down, not just the media ones. The backup disk isn't required.
 

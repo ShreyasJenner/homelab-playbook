@@ -41,6 +41,16 @@ sudo systemctl edit restic-docker-backup.service
 ```
 `ExecStartPost` runs only if the script succeeds, so a failure means no ping, and healthchecks.io emails. If the Type isn't oneshot, put the curl at the end of the script instead. The ping URL then lives in `/etc/systemd/system/restic-docker-backup.service.d/override.conf` (a credential; host config isn't backed up).
 
+**47. The backup disk's loose plug.** Physical, nothing to run. Replace the USB 3.0 Micro-B cable, and relieve the strain on the connector (tape the cable to the case, or use a right-angle plug). After any move, run `lsblk -o NAME,MODEL,MOUNTPOINT`: both USB disks should be listed, and if `/mnt/backup-hdd` isn't mounted, `sudo mount /mnt/backup-hdd`. Check: after a reboot, the kernel log has two `USB HDD` lines: `sudo journalctl -k -b --no-pager | grep -c 'Product: USB HDD'` prints `2`.
+
+**49. Backup disk space.** About 100 GiB a week (2026-11-15), so it's urgent: full around early December. **Bigger disk** (4 TB): plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1`, mount it at a temporary path, then, with the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. **Stopgap:** `$R snapshots --compact` → `$R forget <ids of the old combined snapshots except the newest>` → `$R prune --dry-run` first, to see how much it frees. Read-only first:
+```bash
+df -h /mnt/backup-hdd | tail -1
+R="sudo restic -r /mnt/backup-hdd/restic-repo --password-file /root/.config/restic/password"
+$R stats --mode raw-data | tail -4
+```
+Simplest guard: before `restic backup` in the script, after a dated `cp -p` backup of it, add `u=$(df --output=pcent /mnt/backup-hdd | tail -1 | tr -dc 0-9); [ "$u" -ge 85 ] && log "WARNING: backup disk ${u}% full"`. A warning in the journal only helps once follow-up 28 alerts on it, so do 28 first, or have the line send an ntfy message. Undo: restore the `.bak`.
+
 **41. healthchecks.io timing:** in the healthchecks.io dashboard, open the Kuma heartbeat check and note Period and Grace. Kuma pings every 60 s, so a grace of about 10 minutes covers a normal backup with margin. Record the values on the Uptime Kuma page.
 
 **5. The restic password.** Airplane-mode test: open Bitwarden offline and unlock with PIN or biometrics. Make a copy that doesn't depend on the server (for example on paper); `sudo cat /root/.config/restic/password` only while writing it down, and never paste it.
@@ -64,6 +74,15 @@ lsblk -o NAME,SIZE,MODEL,MOUNTPOINT
 sudo smartctl -H -d sat /dev/sda; sudo smartctl -H -d sat /dev/sdb; sudo smartctl -H /dev/nvme0n1
 sudo smartctl -A -d sat /dev/sdb | grep -E 'Reallocated|Pending|Uncorrectable|Power_On_Hours'
 ```
+The devices move between boots (the 4 TB disk is `sda` and the backup disk `sdb` since 2026-11-14), so match them by the `MODEL` column, not by the names above.
+
+**48. NVMe errors on 2026-10-21** (after `smartmontools` from 29). Read-only:
+```bash
+for b in $(sudo journalctl --list-boots --no-pager | awk '{print $1}'); do echo "boot $b: $(sudo journalctl -k -b $b --no-pager 2>/dev/null | grep -c -E 'nvme0n1.*I/O Error|nvme nvme0: .*(timeout|reset|controller is down)')"; done
+sudo journalctl -k -b -1 --no-pager | grep -E 'nvme nvme0' | head -10     # the reset or timeout around 2026-10-21 01:34
+sudo smartctl -a /dev/nvme0n1 | grep -E -i 'overall-health|Critical Warning|Media and Data Integrity|Error Information Log Entries|Percentage Used|Unsafe Shutdowns'
+```
+If only that one boot has errors, and SMART shows `PASSED` with 0 media errors, record it as a one-off. Rising media errors, or resets in the current boot, mean the system disk needs a replacement plan: everything in `~/docker` lives on it, and only the nightly backup protects it.
 
 **23. Invidious Postgres into `~/docker`** (or accept the risk: Invidious is used seldom).
 ```bash
@@ -76,8 +95,6 @@ nano docker-compose.yml   # invidious-db: - ./postgresdata:/var/lib/postgresql/d
 sudo docker compose up -d && sudo docker compose logs --tail 20 invidious-db
 ```
 Check: log in, and the subscriptions are there. Once a backup has run, `sudo docker volume rm invidious_postgresdata`.
-
-**6. `backup/vns` and `media/games`:** a decision, not a fix. Size them with `du -sh` on the 4 TB disk (the backup disk is 24% used). To include them, add the paths to the script's `restic backup` line.
 
 ## 3. Maintenance
 
