@@ -1,9 +1,10 @@
 # The nightly backup failed
 
-Nothing alerts on a failed run yet, so this usually starts from a manual check. If the run succeeded but kept the services down for a long time, see [The nightly backup took long](backup-took-long.md).
+Since 2026-11-16 a failed run emails the user: healthchecks.io's check "restic nightly" goes down when the run exits non-zero, or when no run has finished 8 h after it was due ([Restic](../services/restic.md), step 10). If the run succeeded but kept the services down for a long time, see [The nightly backup took long](backup-took-long.md).
 
 ## Symptom
 
+- healthchecks.io emails that "restic nightly" is down. The check's event log shows the exit status (`Exit status 1`, …), or only a `/start` with no ending ping (the run hung or is still running), or no ping at all (the timer never started the run).
 - `systemctl status restic-docker-backup.service` shows "failed", or the last journal lines don't end in "Backup finished (exit 0)".
 - No new snapshot for today.
 - B2 hasn't changed.
@@ -35,6 +36,7 @@ sudo docker ps -a --filter status=exited --format '{{.Names}}'     # did every c
 
 ## Fix
 
+- **The email came, but the journal ends in "Backup finished (exit 0)":** the ping itself failed. Look for `curl:` lines in the journal, and check that `/root/.config/restic/healthchecks.env` exists (`sudo ls -l`; never `cat` it).
 - **Disk not attached:** reseat its USB plug at the server end, and check that the LED comes on and the disk spins. The kernel log should then show `[sdX] Attached SCSI disk`. Nothing mounts it automatically (`nofail`, no automount), so carry on with the next line.
 - **Disk or marker:** `sudo mount /mnt/backup-hdd`; if the marker is missing on the right disk, `sudo touch /mnt/backup-hdd/.backup-drive`. `EXT4-fs (sdX1): recovery complete` on mounting means it lost its connection while mounted. The journal replay is normal, and the run's `restic check` covers the repo.
 - **After several missed nights, if the script's paths changed meanwhile,** the first run reads all the media again ([The nightly backup took long](backup-took-long.md)): 5 h 18 min on 2026-11-14. The services are up by then, so it only costs time.
@@ -56,7 +58,7 @@ journalctl -u restic-docker-backup.service -f
 
 ## Verify
 
-The journal ends with "Backup finished (exit 0)", and `$R snapshots --compact | tail -1` shows today.
+The journal ends with "Backup finished (exit 0)", `$R snapshots --compact | tail -1` shows today, and "restic nightly" is green again (a run by hand pings it too).
 
 ## Related incidents
 

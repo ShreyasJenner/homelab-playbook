@@ -55,7 +55,7 @@ One notification provider, **"Kuma Alert"** (type ntfy), publishes to the ntfy s
 
 - **It only checks `localhost`** (follow-up 11). A broken Caddy route, an expired certificate, or Tailscale or DNS failures all leave every monitor green. And Gitea, Memos, Homepage, Euro-Office, Redlib, Invidious, ntfy itself and the monitoring stack aren't monitored at all. Consider monitors on the real `https://<name>.example.com` URLs (the host can reach them).
 - **Nothing is checked from 02:30 to about 02:34** every night, or until the backup finishes when it runs long. The backup stops Kuma and ntfy along with everything else. Nothing is caught in that window, and a long backup sets off the healthchecks.io email.
-- **Backup failures don't reach Kuma** (follow-up 28).
+- **Backup failures don't go through Kuma.** Since 2026-11-16 (follow-up 28), the backup unit pings its own healthchecks.io check, "restic nightly", and a failed run is emailed from there ([Restic](restic.md)). That is the account's second check, next to the Kuma heartbeat "Healthcheck".
 
 ## Runbooks
 

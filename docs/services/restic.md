@@ -5,11 +5,12 @@ Status:     live (since 2026-10-11)
 Host:       homelab
 Exposure:   n/a (no listener; outbound to Backblaze B2 only)
 Script:     /usr/local/sbin/restic-docker-backup.sh (runs as root)
-Units:      restic-docker-backup.timer → restic-docker-backup.service (/etc/systemd/system/)
+Units:      restic-docker-backup.timer → restic-docker-backup.service (/etc/systemd/system/),
+            drop-in restic-docker-backup.service.d/healthchecks.conf (alerting)
 Repo:       /mnt/backup-hdd/restic-repo (1 TB USB backup disk), mirrored to B2 bucket restic-backups
 Secrets:    restic password: /root/.config/restic/password (600, root); B2 key: rclone.conf (see below)
 Depends on: the backup disk mounted with its .backup-drive marker; the 4 TB disk (media paths); rclone and B2
-Verified:   2026-11-15
+Verified:   2026-11-16
 ```
 
 ## What it's for
@@ -57,6 +58,14 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
 7. **Applies retention:** `forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1`. `forget` groups snapshots by host and path set, so the `docker` and `media` snapshots each keep their own history.
 8. **Checks the repo:** `restic check` every night, and on Sundays re-reads 5% of the data.
 9. **Mirrors to B2**, only if the check passed: `rclone sync` to `backblaze:restic-backups` with `--b2-hard-delete`, under a lock so two syncs can't overlap.
+10. **Reports to healthchecks.io** (since 2026-11-16, follow-up 28). This is done by the drop-in, not the script: `ExecStartPre` pings the check "restic nightly" with `/start`, and `ExecStopPost` pings it with the run's exit code (`/0`, `/1`, …, or `/fail` if the script was killed). Anything but 0 emails the user as soon as the run ends. The check's period is 1 day, with a grace of 8 h, so a run that never starts, or hangs, also emails, once the grace runs out. The 8 h covers the longest run so far (5 h 18 min). The pings go straight from the host, so they don't depend on the stacks the backup stops, or on Tailscale. Both ping lines start with `-`, so an unreachable healthchecks.io can't fail the backup.
+   ```
+   [Service]
+   EnvironmentFile=-/root/.config/restic/healthchecks.env
+   ExecStartPre=-/bin/sh -c '[ -n "$$HC_URL" ] && curl -fsS -m 10 --retry 3 -o /dev/null "$$HC_URL/start"'
+   ExecStopPost=-/bin/sh -c '[ -n "$$HC_URL" ] || exit 0; if [ "$$EXIT_CODE" = exited ]; then s=$$EXIT_STATUS; else s=fail; fi; curl -fsS -m 10 --retry 5 -o /dev/null "$$HC_URL/$$s"'
+   ```
+   The script exits non-zero when the backup disk or its marker is missing, when either `restic backup` fails (other than exit 3), when `restic check` fails, and when the B2 sync fails. It exits 0 on restic's exit 3 (some files unreadable) and when an earlier B2 sync is still running (99). Both of those are warnings in the journal only. `systemctl show` prints `$$` as written; systemd turns it into `$` when it runs the line.
 
 **Excluding something:** put an empty `.nobackup` file in the folder. Loki's and Prometheus's data folders have one (2026-10-28). Their older data stays in existing snapshots until retention removes them.
 
@@ -64,7 +73,13 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
 
 - **The restic password:** `/root/.config/restic/password`, deliberately not on the backup disk, so a stolen disk can't be read. **Both the local repo and B2 are useless without it.** Today it's also in Vaultwarden, relying on the Bitwarden app's offline cache. That's circular, since restoring Vaultwarden needs the password, so it needs a copy that doesn't depend on the server (follow-up 5).
 - **The B2 application key:** in `/home/alice/.config/rclone/rclone.conf` (remote `backblaze`), restricted to the one bucket. The file also still holds an old `onedrive` remote and token.
+- **The healthchecks.io ping URL:** `/root/.config/restic/healthchecks.env` (600, root), one line `HC_URL=<RESTIC_PING_URL>`. It's a credential: anyone with it can mark the check up or down. The real value is also in the healthchecks.io dashboard (check "restic nightly"). It's an `EnvironmentFile` rather than an `Environment=` line, so `systemctl show` lists only the file's path.
 - The repo itself contains every `.env` file, encrypted by restic.
+
+### State on 2026-11-16
+
+- The first nightly run with the healthchecks.io pings: 02:36:57 to 05:00:56, exit 0, no curl errors in the journal. The stacks were all started again by 02:38:41, so services were down for about 1 min 44 s.
+- The run took 2 h 24 min, almost all of it after the stacks were up. The cause wasn't checked. Most likely it's the B2 mirror uploading the 160.5 GiB that the 2026-11-15 seed added (unverified).
 
 ### State on 2026-11-15
 
@@ -98,13 +113,13 @@ A bare `latest` is the newest snapshot of any kind, which is usually the `media`
 ## What isn't backed up
 
 - **Docker named volumes** (in `/var/lib/docker/volumes`): **Invidious's database**, Euro-Office's config and logs, plus leftovers from retired services.
-- **Host configuration:** fstab, the Docker drop-in and `daemon.json`, the restic script and units, ufw rules, Tailscale state, `rclone.conf`, and the restic password itself.
+- **Host configuration:** fstab, the Docker drop-in and `daemon.json`, the restic script and units (with the healthchecks.io drop-in and `healthchecks.env`), ufw rules, Tailscale state, `rclone.conf`, and the restic password itself.
 - **Media:** TV, anime, movies and `media/games/setups` on the 4 TB disk (on purpose; see "Why this one").
 
 ## Known gaps
 
 - **Downtime still depends on `~/docker`.** A big change there (a large Nextcloud upload, or a stack folder moved or renamed so restic has no parent for it) still keeps every stack down while restic reads it. Media no longer does (follow-up 40, done 2026-11-02).
-- **A failed run alerts nobody.** The service has no `OnFailure=`, and nothing pings ntfy or healthchecks.io (follow-up 28). Five nights went by unnoticed in November 2026.
+- **A stack that doesn't start again after the backup doesn't alert.** The script only logs `WARNING: failed to start <dir>`, from its `EXIT` trap, which can't change the exit code, so the run still ends 0 and the "restic nightly" check stays green. Kuma catches it if the stack has a monitor. The other warnings don't alert either: restic's exit 3, and a B2 sync skipped because the last one was still running. Failed runs have emailed since 2026-11-16 (follow-up 28). Before that, five nights in November 2026 went by unnoticed.
 - **The backup disk is 69% full** (2026-11-15), and nothing warns before it fills up (follow-up 49).
 - **The backup disk's USB plug is loose.** A bump unseats it, and nothing mounts the disk again after it's reseated (follow-up 47).
 - **Only one restore has been tested** (Navidrome, 2026-10-15). Not Vaultwarden, not Nextcloud, nothing from B2 (follow-up 30).
