@@ -8,9 +8,10 @@ URL:        https://homelab.tail0000.ts.net:10000 (public, used for share links)
             https://drive.example.com (tailnet)
 Config:     ~/docker/nextcloud/ (docker-compose.yml; data/ → /var/www/html, the whole webroot including user files)
 Depends on: nextcloud_db (MariaDB); Tailscale Funnel; the 4 TB HDD (external storage);
-            Euro-Office for document editing; the host's LAN address (Euro-Office calls)
+            Euro-Office for document editing, over the `office` Docker network
 Per-User:   no; one instance, one account per User (plus admin)
-Verified:   2026-10-28 (config, apps, mounts); 2026-11-05 (2FA, version 35.0.1); compose details unverified
+Verified:   2026-10-28 (config, apps, mounts); 2026-11-05 (2FA, version 35.0.1); 2026-11-18 (trusted_domains,
+            office network); other compose details unverified
 ```
 
 ## What it's for
@@ -35,7 +36,7 @@ The homelab's Google Drive: file storage and sync through the web UI, the deskto
 ### Containers
 
 Two containers from one stack:
-- `nextcloud_app`: `8080→80`. Data is a bind, `~/docker/nextcloud/data → /var/www/html`.
+- `nextcloud_app`: `8080→80`. Data is a bind, `~/docker/nextcloud/data → /var/www/html`. Since 2026-11-18 it's also on the external `office` network with the alias `nextcloud-app`, which is how Euro-Office reaches it ([Euro-Office](euro-office.md#the-address-rule), follow-up 37).
 - `nextcloud_db`: MariaDB.
 
 From the setup notes (unverified): images `nextcloud:latest` and `mariadb:10.6`, with the database in `./db`. No Redis, so Nextcloud uses database file locking.
@@ -46,12 +47,12 @@ User files are at `~/docker/nextcloud/data/data/<user>/files/` on the host. The 
 
 | Setting | Value |
 |---|---|
-| `trusted_domains` | `192.0.2.10:8080`, `homelab.tail0000.ts.net:10000`, `localhost`, `198.51.100.10`, `drive.example.com` |
+| `trusted_domains` | `192.0.2.10:8080`, `homelab.tail0000.ts.net:10000`, `localhost`, `drive.example.com`, `nextcloud-app` (indexes 0, 1, 3, 5, 6; verified 2026-11-18) |
 | `overwrite.cli.url` | `https://homelab.tail0000.ts.net:10000` |
 | `overwriteprotocol` | `https` (`overwritehost` is empty, so both hostnames work) |
 | `trusted_proxies` | `127.0.0.1`, `172.22.0.1` (the `nextcloud_default` gateway, i.e. Caddy reaching the container from the host) |
 
-`198.51.100.10` is there because Euro-Office calls back to Nextcloud on the LAN address. If the address changes, document editing breaks ([runbook](../runbooks/document-editing-broke-after-lan-ip-change.md)).
+`nextcloud-app` is there because Euro-Office calls back to Nextcloud by that name on the `office` network. It replaced the LAN address `198.51.100.10` (index 4) on 2026-11-18 (follow-up 37), so a change of LAN address no longer breaks document editing ([runbook](../runbooks/document-editing-broke-after-lan-ip-change.md)).
 
 **Enabled apps of note:**
 - `eurooffice` 11.0.6: the document connector.

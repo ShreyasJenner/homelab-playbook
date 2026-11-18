@@ -56,7 +56,7 @@ These caused most of the past outages. See the [runbook](../runbooks/service-url
 - **Always give Funnel both the port and the target.** `tailscale funnel --bg <N>` with a bare number doesn't mean "turn on Funnel for port N". It means "funnel public 443 to `localhost:N`", and it overwrites the 443 handler. This broke Nextcloud three times.
 - **Check the target for typos.** `locahost` doesn't resolve, and the result is a 502 with nothing in the service's logs.
 - **`--https` speaks HTTP behind TLS, so SSH through it closes at once.** SSH needs `--tcp`. Funnel can't carry SSH at all.
-- **A container can't reliably reach its own host's Funnel URL** (the request times out). That's why Nextcloud and Euro-Office call each other on the LAN address, and only the browser uses the Funnel URL.
+- **A container can't reliably reach its own host's Funnel URL** (the request times out). That's why Nextcloud and Euro-Office call each other directly, and only the browser uses the Funnel URL. Since 2026-11-18 the direct calls go over the `office` Docker network; before that they used the LAN address ([Euro-Office](euro-office.md#the-address-rule)).
 - **`--set-path` doesn't strip the path prefix,** so apps without a base-URL setting break under a subpath. This sank the Collabora `/collabora` attempt.
 - **Funnel exposes Nextcloud's whole login page**, not only share links. Nextcloud therefore enforces 2FA for every account (follow-up 2, done and verified 2026-11-05).
 - When the text output of `serve status` is unclear, `sudo tailscale serve status --json` shows the exact `Proxy` target.

@@ -83,4 +83,4 @@ ping -c 10 -q 198.51.100.1 | tail -1
 ## Found on the way
 
 - On the server, `dig @100.100.100.100 manga.example.com` returns `SERVFAIL` instantly, so every public lookup falls back to `8.8.8.8`, the second line in `resolv.conf` (follow-up 36).
-- Nextcloud and Euro-Office's dependence on the unreserved LAN address can't be fixed with a reservation (no router access), only by moving them off it (follow-up 37).
+- Nextcloud and Euro-Office's dependence on the unreserved LAN address can't be fixed with a reservation (no router access), only by moving them off it (follow-up 37, done 2026-11-18: they now call each other on the `office` Docker network).

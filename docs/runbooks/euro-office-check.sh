@@ -135,7 +135,7 @@ if [[ ${SKIP_HITL:-0} != 1 ]]; then
   [[ $SYMPTOM_TAILNET == n ]] && check document_opens_tailnet PASS || check document_opens_tailnet FAIL "$SYMPTOM_TAILNET"
   step "On a device OFF the tailnet (phone on mobile data, Tailscale off), open: ${DS_URL%/}/web-apps/apps/api/documents/api.js"
   capture API_JS_BROWSER "Did it show JavaScript source? (y/n, or paste the error)"
-  step "In Nextcloud (same device), open a .docx in the browser. Keep 'sudo docker logs -f ${EO:-<eo>}' open in another terminal."
+  step "In the browser (same device, NOT the iOS app, whose account is on the tailnet-only drive.example.com), open Nextcloud's public URL ($(occ config:system:get overwrite.cli.url)) and open a .docx. Keep 'sudo docker logs -f ${EO:-<eo>}' open in another terminal."
   capture SYMPTOM "Did it show 'Nextcloud Office cannot be reached. Please contact admin'? (y = that error / n = document opened and is editable / or paste what you saw)"
   capture EO_LOGGED "Did the Euro-Office logs print anything during the open? (y/n)"
   [[ $API_JS_BROWSER == y ]] && check api_js_from_browser PASS || check api_js_from_browser FAIL "$API_JS_BROWSER"

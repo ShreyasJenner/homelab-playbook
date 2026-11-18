@@ -1,6 +1,8 @@
 # Document editing broke after the host's LAN address changed
 
-Nextcloud and Euro-Office call each other on homelab's LAN address, because a container can't reliably reach its own host's Funnel URL. The router doesn't reserve that address, so it can change on a DHCP renewal or a network move, and document editing then breaks.
+**Since 2026-11-18 this can't happen as described.** Nextcloud and Euro-Office now call each other on the `office` Docker network (`http://euro-office/`, `http://nextcloud-app/`), not the LAN address (follow-up 37, [Euro-Office](../services/euro-office.md#the-address-rule)). If document editing breaks now, run `docs/runbooks/euro-office-check.sh`. If its `nc_to_eo` or `eo_to_nc` check fails, check that both containers are on `office` (`sudo docker network inspect office`), and that `nextcloud-app` is still in `trusted_domains`. The rest of this page is kept for history, and for the case where the connector is ever pointed at the LAN address again.
+
+Until then, Nextcloud and Euro-Office called each other on homelab's LAN address, because a container can't reliably reach its own host's Funnel URL. The router doesn't reserve that address, so it can change on a DHCP renewal or a network move, and document editing then breaks.
 
 ## Symptom
 
@@ -38,7 +40,7 @@ cd ~/docker/euro-office && sudo docker compose restart
 
 The same fields can be changed in Admin settings → Nextcloud Office.
 
-**Prevention:** reserve the address for homelab in the router (follow-up 1). That removes the cause.
+**Prevention:** done on 2026-11-18. The calls moved off the LAN address (follow-up 37), because the address can't be reserved (no router access, follow-up 1).
 
 ## Verify
 

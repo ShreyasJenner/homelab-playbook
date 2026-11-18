@@ -7,10 +7,10 @@ Exposure:   public (Funnel :8443 → http://localhost:9917); no Caddy route
 URL:        https://homelab.tail0000.ts.net:8443/
 Config:     ~/docker/euro-office/ (docker-compose.yml; ./data bind; named volumes for config and logs)
             Nextcloud side: the `eurooffice` app's settings ("Nextcloud Office" in Admin settings)
-Depends on: Nextcloud (eurooffice connector 11.0.6); Funnel :8443; the host's LAN address;
-            a JWT secret shared with Nextcloud
+Depends on: Nextcloud (eurooffice connector 11.0.6); Funnel :8443; the `office` Docker network
+            (shared with Nextcloud); a JWT secret shared with Nextcloud
 Per-User:   no
-Verified:   2026-10-28 (end-to-end check green; internal addresses and JWT match)
+Verified:   2026-11-18 (internal addresses on the `office` network; end-to-end check green; a save lands)
 ```
 
 ## What it's for
@@ -29,35 +29,43 @@ It's the fourth document server tried in 17 days:
 
 ### The address rule
 
-**Server-to-server calls use the LAN address; only the browser uses the Funnel URL.** A container can't reliably reach its own host's Funnel URL (the request times out). So the connector has three addresses:
+**Server-to-server calls go over the `office` Docker network, by container name; only the browser uses the Funnel URL.** A container can't reliably reach its own host's Funnel URL (the request times out). So the connector has three addresses:
 
-| Connector field (`occ` key) | Value (2026-10-28) | Direction |
+| Connector field (`occ` key) | Value (2026-11-18) | Direction |
 |---|---|---|
 | Document server address (`DocumentServerUrl`) | `https://homelab.tail0000.ts.net:8443/` | browser → Euro-Office |
-| "Nextcloud Office address for internal requests from the server" (`DocumentServerInternalUrl`) | `http://198.51.100.10:9917/` | Nextcloud → Euro-Office |
-| "Server address for internal requests from Nextcloud Office" (`StorageUrl`) | `http://198.51.100.10:8080/` | Euro-Office → Nextcloud |
+| "Nextcloud Office address for internal requests from the server" (`DocumentServerInternalUrl`) | `http://euro-office/` | Nextcloud → Euro-Office |
+| "Server address for internal requests from Nextcloud Office" (`StorageUrl`) | `http://nextcloud-app/` | Euro-Office → Nextcloud |
 | Secret key | `<JWT_SECRET>`, the same value as the container's `JWT_SECRET` | both |
 
 Other connector settings (2026-10-28): `verify_peer_off` false, `jwt_header` empty (the default), the demo server off, and documents open in the same tab. Default open formats are docx, xlsx, pptx, pdf, vsdx and the form formats; csv and txt are editable.
 
-**The LAN address appears in both internal fields and in Nextcloud's `trusted_domains`**, and the router doesn't reserve it. If it changes, document editing breaks ([runbook](../runbooks/document-editing-broke-after-lan-ip-change.md)).
+**The `office` network** (follow-up 37, done 2026-11-18). Until then both internal fields held the host's LAN address (`198.51.100.10`), which the router doesn't reserve and which can't be reserved (no router access). When it changed on 2026-09-12, document editing broke ([runbook](../runbooks/document-editing-broke-after-lan-ip-change.md)). Now:
+- `office` is an external bridge network, created once with `sudo docker network create office`. Compose never removes an external network, so a `down` of either stack leaves it in place.
+- Both compose files put their container on `office` as well as on the stack's own `default` network (Nextcloud needs `default` to reach its database). Nextcloud joins with the alias `nextcloud-app`, because some URL parsers reject the `_` in `nextcloud_app`. Euro-Office is reached by its container name.
+- The calls use port 80 inside the containers, not the published ports. So neither call depends on a host address or on a published port, and `8080` and `9917` can bind `127.0.0.1` (follow-up 4).
+- Nextcloud's `trusted_domains` has `nextcloud-app` (index 6) instead of the LAN address. Without it, Nextcloud answers Euro-Office with a 400.
+- The tailnet IP (`192.0.2.10`) was the other option. It was rejected because a port bound to `127.0.0.1` isn't reachable on it, and binding to the tailnet IP fails at boot if Tailscale comes up after Docker.
 
 How a document open works:
 1. The browser opens the file in Nextcloud and loads the editor (`api.js`) from the Funnel URL. If that fails, the connector says "cannot be reached".
-2. Nextcloud calls Euro-Office on the LAN address for checks and conversion.
-3. Euro-Office fetches the file from Nextcloud and posts save callbacks to the LAN address, signed with the JWT.
+2. Nextcloud calls Euro-Office at `http://euro-office/` for checks and conversion.
+3. Euro-Office fetches the file from `http://nextcloud-app/` and posts save callbacks there, signed with the JWT.
 
 **Euro-Office's container log can stay empty during a document open even when everything works.** An empty log proves nothing.
 
 ### Container
 
-From the setup chat; the final compose file was never pasted, so details are unverified:
+From the setup chat; the final compose file was never pasted, so details are unverified, apart from the port and the `networks:` lines (added 2026-11-18):
 
 ```yaml
 services:
   euro-office:
     image: ghcr.io/euro-office/documentserver:latest
     container_name: euro-office
+    networks:
+      default:
+      office:
     restart: unless-stopped
     ports:
       - "9917:80"
@@ -71,6 +79,9 @@ services:
 volumes:
   euro-office-logs:
   euro-office-config:
+networks:
+  office:
+    external: true
 ```
 
 The port `9917:80` is verified. Inside the image run PostgreSQL, RabbitMQ, Redis, nginx and supervisord (`docservice`, `converter`, `adminpanel`, `metrics`, `example`). The health check is `curl http://localhost:9917/healthcheck`, which returns `true`.
@@ -92,7 +103,7 @@ Run `bash docs/runbooks/euro-office-check.sh` on homelab. It's read-only and pri
 1. It checks that the editor's `api.js` loads from the container.
 2. It checks that `:8443` has Funnel on and the right proxy target.
 3. It checks that `api.js` loads from the host.
-4. It walks you through opening a document on and off the tailnet.
+4. It walks you through opening a document on and off the tailnet. Do the off-tailnet open in a browser at the public URL (`https://homelab.tail0000.ts.net:10000`). The iOS app is logged in to `drive.example.com`, which only works on the tailnet ([2026-11-18](../incidents/2026-11-18-euro-office-check-red-from-ios-app-off-tailnet.md)).
 5. It prints `VERDICT=GREEN` or `VERDICT=RED`.
 
 ## Gaps
@@ -110,3 +121,4 @@ Run `bash docs/runbooks/euro-office-check.sh` on homelab. It's read-only and pri
 
 - [2026-09-12: document editing broke after the LAN address changed](../incidents/2026-09-12-document-editing-broke-after-lan-ip-change.md)
 - [2026-10-28: Euro-Office broken after switching it to Funnel](../incidents/2026-10-28-euro-office-broken-after-funnel-switch.md)
+- [2026-11-18: check RED because the iOS app was tested off the tailnet](../incidents/2026-11-18-euro-office-check-red-from-ios-app-off-tailnet.md)

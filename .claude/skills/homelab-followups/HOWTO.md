@@ -4,7 +4,7 @@ Drafted 2026-10-28 and untested; the numbers are those in [`FOLLOWUPS.md`](FOLLO
 
 ## 1. Security
 
-**4. Bind published ports to `127.0.0.1`, one stack at a time.** The monitoring stack is done (follow-up 10, 2026-11-03); the same `sed` worked there: `sed -i -E 's/- "\$\{([A-Z]+_HOST_PORT)\}:/- "127.0.0.1:${\1}:/' docker-compose.yml`, after a `cp -p` backup and followed by a `diff`. Stacks that write their port lines differently need their own edit. Leave Nextcloud `8080` and Euro-Office `9917` (they call each other on the LAN IP). Ports: ntfy 10230, Gitea 8310/8312, Memos 9418, Mindwtr 6301/6302, Actual Budget 5006, Invidious 3000, Navidrome 4533, Kavita 5000, Jellyfin 8167 (TCP only), Redlib 8943/8941. Before starting, find callers that use the LAN IP (`-o` prints only the match, so no secrets):
+**4. Bind published ports to `127.0.0.1`, one stack at a time.** The monitoring stack is done (follow-up 10, 2026-11-03); the same `sed` worked there: `sed -i -E 's/- "\$\{([A-Z]+_HOST_PORT)\}:/- "127.0.0.1:${\1}:/' docker-compose.yml`, after a `cp -p` backup and followed by a `diff`. Stacks that write their port lines differently need their own edit. Nextcloud `8080` and Euro-Office `9917` can be included since 37 (2026-11-18): they call each other on the `office` network, and Funnel and Caddy use `localhost`. Ports: Nextcloud 8080, Euro-Office 9917, ntfy 10230, Gitea 8310/8312, Memos 9418, Mindwtr 6301/6302, Actual Budget 5006, Invidious 3000, Navidrome 4533, Kavita 5000, Jellyfin 8167 (TCP only), Redlib 8943/8941. Before starting, find callers that use the LAN IP (`-o` prints only the match, so no secrets):
 ```bash
 sudo grep -rno '198\.51\.100\.10:[0-9]*' ~/docker --include='*.yml' --include='*.yaml' --include='.env' --include='*.ini' --include='*.json' --include='*.xml' 2>/dev/null | sort -u
 ```
@@ -129,18 +129,7 @@ Then one change per block, in this order:
 
 Check: Uptime Kuma green, a document opens in Euro-Office from the web and the iOS app, `occ status` clean. Background jobs should be `cron`; if not, decide separately.
 
-**1. Reserve the LAN address:** blocked, no admin access to the router (2026-10-30). Do 37 instead.
-
-**37. Nextcloud ↔ Euro-Office off the LAN address.** Read-only first (`-o` prints only the match):
-```bash
-sudo grep -rno '198\.51\.100\.10[:0-9]*' ~/docker/nextcloud ~/docker/euro-office --include='*.yml' --include='.env' --include='*.json' 2>/dev/null | sort -u
-O="sudo docker exec -u www-data nextcloud_app php occ"
-$O config:system:get trusted_domains
-$O config:app:get eurooffice DocumentServerInternalUrl; $O config:app:get eurooffice StorageUrl
-sudo docker exec nextcloud_app curl -s -o /dev/null -w '%{http_code}\n' http://192.0.2.10:9917/healthcheck
-sudo docker exec euro-office curl -s -o /dev/null -w '%{http_code}\n' http://192.0.2.10:8080/status.php
-```
-If both calls return `200`, the tailnet IP works from inside the containers: add `192.0.2.10` to `trusted_domains` (it's there with `:8080` already; check whether the port matters), then set both internal URLs to `http://192.0.2.10:<port>/` in Nextcloud's Euro-Office settings. The app id may not be `eurooffice`; read it from `app:list` first. Check: a document opens from the web and the iOS app. Undo: set the URLs back to `http://198.51.100.10:<port>/`. Follow `docs/runbooks/document-editing-broke-after-lan-ip-change.md` if it breaks.
+**1. Reserve the LAN address:** blocked, no admin access to the router (2026-10-30), and no longer needed since 37 (2026-11-18).
 
 **35. Detect a stuck Wi-Fi downlink.** Simplest first: an Uptime Kuma **Ping** monitor on `198.51.100.1`, retries 3, with "Kuma Alert" ticked. Kuma doesn't alert on latency alone, so also add a timer script, for example `/usr/local/sbin/wifi-rate-check.sh` every 5 minutes:
 ```bash
