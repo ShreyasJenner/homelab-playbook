@@ -14,7 +14,7 @@ Verified:   2026-11-03
 
 ## What it's for
 
-Fetches synced lyrics for the music library from LRCLIB and writes them as sidecar files next to each track: `track.lrc` when synced lyrics exist, `track.txt` when only plain lyrics do. [Navidrome](navidrome.md) reads those files first (`ND_LYRICSPRIORITY=.lrc,.txt,embedded`). An hourly timer gives each new track **one** try. Tracks LRCLIB doesn't have stay in the UI's "no lyrics" filter, to be fixed by hand.
+Fetches synced lyrics for the music library from LRCLIB and writes them as sidecar files next to each track: `track.lrc` when synced lyrics exist, `track.txt` when only plain lyrics do. [Navidrome](navidrome.md) reads those files first (`ND_LYRICSPRIORITY=.lrc,.txt,embedded`), but only for Subsonic apps such as Amperfy. Navidrome's web player shows embedded lyrics only ([2026-11-18](../incidents/2026-11-18-navidrome-web-player-ignores-lrc.md)). An hourly timer gives each new track **one** try. Tracks LRCLIB doesn't have stay in the UI's "no lyrics" filter, to be fixed by hand.
 
 ## Why this one
 

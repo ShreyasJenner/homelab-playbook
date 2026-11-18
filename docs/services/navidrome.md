@@ -8,7 +8,7 @@ URL:        https://music.example.com
 Config:     ~/docker/navidrome/ (docker-compose.yml; data/ → /data: database, cache, navidrome.toml)
 Depends on: the music library on the 4 TB HDD (/mnt/hdd-4tb/media/music, read-only)
 Per-User:   no; one instance, an account per User
-Verified:   2026-11-14 (version and album grouping; the rest 2026-10-28)
+Verified:   2026-11-18 (lyrics); 2026-11-14 (version and album grouping); the rest 2026-10-28
 ```
 
 ## What it's for
@@ -19,7 +19,7 @@ Streams the music library to the browser and to phones through Subsonic clients.
 
 Lightweight, music-only, and it speaks the Subsonic API, so many iOS clients work with it (play:Sub, Substreamer, Amperfy). It was compared with Jellyfin on 2026-07-18 and kept for music. [Jellyfin](jellyfin.md) came later for video only.
 
-Synced lyrics (`.lrc` files next to the tracks) were researched on 2026-10-30, and again on 2026-11-03 for Japanese and Chinese songs: [Research: synced lyrics](../research/synced-lyrics.md). Since 2026-11-03, [LRCGET web](lrcget.md) writes them, and Navidrome reads them from its read-only mount with no change.
+Synced lyrics (`.lrc` files next to the tracks) were researched on 2026-10-30, and again on 2026-11-03 for Japanese and Chinese songs: [Research: synced lyrics](../research/synced-lyrics.md). Since 2026-11-03, [LRCGET web](lrcget.md) writes them, and Navidrome reads them from its read-only mount with no change. Only Subsonic apps (Amperfy, play:Sub, Feishin…) get them, though: the web player shows embedded lyrics only (Known issues).
 
 ## How it's set up
 
@@ -34,6 +34,8 @@ Synced lyrics (`.lrc` files next to the tracks) were researched on 2026-10-30, a
 - Uptime Kuma checks `http://localhost:4533/ping`.
 
 ## Known issues
+
+**The web player shows no `.lrc`/`.txt` lyrics**, only synced lyrics embedded in the file's tags ([2026-11-18](../incidents/2026-11-18-navidrome-web-player-ignores-lrc.md)). It reads the song's `lyrics` database field instead of asking the server, and that field comes only from embedded tags. Subsonic apps get the sidecar lyrics through `getLyricsBySongId`. This is an upstream limitation ([navidrome#4148](https://github.com/navidrome/navidrome/issues/4148)), waiting on the new web interface or [PR #5733](https://github.com/navidrome/navidrome/pull/5733): follow-up 51. If an app such as Amperfy misses lyrics for a track whose `.lrc` was added later, resync the app's library first.
 
 Albums put together from several copies can have mixed tags, so they split or show a Disc 0 ([runbook](../runbooks/navidrome-album-split-or-disc-0.md)). Still affected on 2026-11-14: Glaston *I Am Whole* and Stevie Wonder *Songs in the Key of Life* (Disc 0), and Sigur Rós *( )* (split). This is follow-up 44.
 
@@ -50,3 +52,4 @@ Albums put together from several copies can have mixed tags, so they split or sh
 ## Incidents
 
 - [2026-10-02: media libraries empty after the HDD mounted late](../incidents/2026-10-02-media-libraries-empty-after-late-hdd-mount.md)
+- [2026-11-18: the web player shows no lyrics from `.lrc` files](../incidents/2026-11-18-navidrome-web-player-ignores-lrc.md) (open)
