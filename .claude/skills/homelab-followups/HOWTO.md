@@ -29,6 +29,27 @@ cd ~/docker/gitea && sudo docker compose restart gitea
 ```
 Check: a push from the laptop works. Then 2FA under Settings → Security (HTTPS git would then need a token; SSH isn't affected).
 
+**55. `guest`'s grant on `C:\Users\alice`** (the Omen's Windows, PowerShell as `alice`). Read-only first. It shows whether `guest` has the grant anywhere else, and whether any of `guest`'s shortcuts or config point into `alice`'s profile:
+```powershell
+& {
+  icacls C:\Users\alice | Select-String guest
+  Get-ChildItem C:\Users\alice -Recurse -Force -Directory -Depth 3 -ErrorAction SilentlyContinue | ForEach-Object { icacls $_.FullName 2>$null | Select-String 'guest:\(' | Where-Object { $_ -notmatch '\(I\)' } | ForEach-Object { "explicit: $_" } }
+} 2>&1 | Tee-Object "$HOME\fu55-check.txt"
+```
+As `guest`, look for anything that uses `alice`'s files (prints only the matching file names):
+```powershell
+& { Get-ChildItem $HOME -Recurse -Force -File -Include *.lnk,*.json,*.ini,*.xml,*.config -ErrorAction SilentlyContinue | Select-String -SimpleMatch 'Users\alice' -List | Select-Object -ExpandProperty Path } 2>&1 | Tee-Object "$HOME\fu55-uses.txt"
+```
+The change (as `alice`). It rewrites the permissions on every file in the profile, so it takes a while:
+```powershell
+& {
+  icacls C:\Users\alice /save C:\Users\alice\profile-acl.bak-YYYYMMDD.txt /t /c /q
+  icacls C:\Users\alice /remove:g guest
+  icacls C:\Users\alice; icacls C:\Users\alice\Desktop | Select-String guest
+} 2>&1 | Tee-Object "$HOME\fu55-change.txt"
+```
+Check: no `guest` line on either. As `guest`, `Get-ChildItem C:\Users\alice` gives "Access is denied", and `ssh homelab` still works from both accounts. Undo: `icacls C:\Users /restore C:\Users\alice\profile-acl.bak-YYYYMMDD.txt /c`. `/save` on a folder stores paths relative to its parent, so the restore runs from `C:\Users`.
+
 ## 2. Backups
 
 **47. The backup disk's loose plug.** Physical, nothing to run. Replace the USB 3.0 Micro-B cable, and relieve the strain on the connector (tape the cable to the case, or use a right-angle plug). After any move, run `lsblk -o NAME,MODEL,MOUNTPOINT`: both USB disks should be listed, and if `/mnt/backup-hdd` isn't mounted, `sudo mount /mnt/backup-hdd`. Check: after a reboot, the kernel log has two `USB HDD` lines: `sudo journalctl -k -b --no-pager | grep -c 'Product: USB HDD'` prints `2`.

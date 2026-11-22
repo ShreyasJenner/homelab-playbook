@@ -73,18 +73,19 @@ The leftovers are recorded, not cleaned up.
 
 Verified 2026-11-22 with `sshd -T`: sshd listens on `0.0.0.0:2207` and `[::]:2207`. It's key only (`pubkeyauthentication yes`, `passwordauthentication no`, `kbdinteractiveauthentication no`), with no `AllowUsers` or `AllowGroups`, and reads keys from `~/.ssh/authorized_keys`. There's no router port forward, so it's reached over the tailnet.
 
-Keys in `~/.ssh/authorized_keys` (verified 2026-11-22):
+Keys in `~/.ssh/authorized_keys` (verified 2026-11-22, five keys). The user has two accounts on each machine, ShreyasJenner (dev) and bob (leisure), and each needs its own key and alias:
 
 | Comment | Fingerprint | Device | Client side |
 |---|---|---|---|
 | `alice@laptop-2` | `SHA256:zzl2…` | the Omen's Linux (`laptop-2`) | not checked |
 | `alice@laptop-2` | `SHA256:kldX…` | the Omen's Linux (`laptop-2`) | not checked |
 | `alice@laptop-1` | `SHA256:1gCC…` | the Surface's Linux | `~/.ssh/id_homelab`, alias `homeserver`. The full host name is refused, because ssh doesn't try this key without the alias. |
-| `guest@desktop-pc` | `SHA256:0PCg…` | the Omen's Windows (since 2026-11-22) | `~/.ssh/id_ed25519_homelab`, alias `homelab` |
+| `guest@desktop-pc` | `SHA256:0PCg…` | the Omen's Windows, ShreyasJenner's account `guest` (since 2026-11-22) | `~/.ssh/id_ed25519_homelab`, alias `homelab` |
+| `alice@desktop-pc` | `SHA256:C961…` | the Omen's Windows, bob's account `alice` (since 2026-11-22) | `~/.ssh/id_ed25519_homelab`, alias `homelab`; `.ssh` doesn't inherit the profile's permissions |
 
 **Which key is used from where:** sshd logs every key login with its source address and fingerprint, and the ssh journal goes back to 2026-07-18. `sudo journalctl -u ssh --no-pager | grep 'Accepted publickey' | grep -o 'from [0-9a-f.:]* .*SHA256:[A-Za-z0-9+/]*' | awk '{print $2, $NF}' | sort | uniq -c | sort -rn` counts them. On 2026-11-22 that showed that a fifth key, commented with the owner's Gmail address (`SHA256:7mfx…`), had never logged in, so it was removed (follow-up 54; backup `authorized_keys.bak-20261122-54`). An older key, `SHA256:w3G7…`, was used from `laptop-2` and the pre-move `203.0.113.x` network and is no longer installed.
 
-**Adding a device** ([2026-11-22](../incidents/2026-11-22-omen-windows-no-ssh-key.md)): password login is off, so a new device can't install its own key. Generate an `ed25519` key on the device, under its own file name. Taildrop the `.pub` to a device that already has access. From there, append it to `authorized_keys` after a dated backup, and check that `ssh-keygen -lf ~/.ssh/authorized_keys` lists every old key plus the new one. Before the new device's first login, compare the host key it's offered with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` read over the existing login. On Windows, `ssh-keyscan` can't negotiate with this sshd, so read the `Server host key:` line from `ssh -v -o BatchMode=yes <alias> true` instead.
+**Adding a device** ([2026-11-22](../incidents/2026-11-22-omen-windows-no-ssh-key.md)): password login is off, so a new device can't install its own key. Generate an `ed25519` key on the device, under its own file name. Taildrop the `.pub` to a device that already has access. From there, append it to `authorized_keys` after a dated backup, and check that `ssh-keygen -lf ~/.ssh/authorized_keys` lists every old key plus the new one. Before the new device's first login, compare the host key it's offered with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` read over the existing login. On Windows, `ssh-keyscan` can't negotiate with this sshd, so read the `Server host key:` line from `ssh -v -o BatchMode=yes <alias> true` instead. A second account on a device counts as a new device ([2026-11-22](../incidents/2026-11-22-omen-bob-ssh-port-22.md)). On Windows, check that no other account has rights on its `~/.ssh` (`icacls $HOME\.ssh`), or ssh refuses the config. When something fails, see the runbook [Can't SSH into homelab](../runbooks/ssh-to-homelab-fails.md).
 
 ## Docker
 
@@ -155,9 +156,11 @@ Outside Docker, since 2026-11-13 (details on the [Kavita page](../services/kavit
 - [The nightly backup failed](../runbooks/backup-failed.md)
 - [The nightly backup took long](../runbooks/backup-took-long.md)
 - [Restoring from the backup](../runbooks/restoring-from-backup.md)
+- [Can't SSH into homelab](../runbooks/ssh-to-homelab-fails.md)
 
 ## Incidents
 
+- [2026-11-22: bob's Windows account on the Omen couldn't SSH in: it had no SSH config](../incidents/2026-11-22-omen-bob-ssh-port-22.md) (resolved)
 - [2026-11-22: the Omen's Windows couldn't SSH in: it had no key on the server](../incidents/2026-11-22-omen-windows-no-ssh-key.md) (resolved)
 - [Tailnet-only services are reachable from the home LAN](../incidents/2026-10-28-services-reachable-from-home-lan.md) (open)
 - [2026-10-30: everything slow under heavy traffic: the router sent to the server at 7.3 Mbit/s](../incidents/2026-10-30-server-wifi-downlink-stuck-at-mcs0.md) (resolved)

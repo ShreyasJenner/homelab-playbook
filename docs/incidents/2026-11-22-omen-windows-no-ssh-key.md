@@ -3,11 +3,11 @@
 - **Date:** 2026-11-22
 - **Status:** resolved
 - **Service:** SSH on [homelab](../hosts/homelab.md) (port 2207)
-- **Runbook:** none (one-off). The steps for a new device are in [homelab § SSH](../hosts/homelab.md#ssh).
+- **Runbook:** [Can't SSH into homelab](../runbooks/ssh-to-homelab-fails.md) (written after the [second failure the same day](2026-11-22-omen-bob-ssh-port-22.md)). The steps for a new device are in [homelab § SSH](../hosts/homelab.md#ssh).
 
 ## Symptom
 
-Only the Linux laptops could SSH into homelab. The Omen's Windows (`desktop-pc`) had never been set up for it. The user expected a login to fail for lack of a key.
+Only the Linux laptops could SSH into homelab. The Omen's Windows (`desktop-pc`, the account `guest`) had never been set up for it. The user expected a login to fail for lack of a key.
 
 ## Cause
 
