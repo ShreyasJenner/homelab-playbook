@@ -18,7 +18,7 @@ Repo numbers are from the GitHub API on 2026-11-22 unless dated otherwise. "Open
 
 ## Summary
 
-**Decided 2026-11-22:** the recommended setup below, with plain wrapped shortcuts, no Playnite and no GOG Galaxy cloud (Brief, Q16–Q23). Syncthing is to be installed with `/homelab-install syncthing`. Nothing is installed yet.
+**Decided 2026-11-22:** the recommended setup below, with plain wrapped shortcuts, no Playnite and no GOG Galaxy cloud (Brief, Q16–Q23). **Installed 2026-11-22:** [Syncthing](../services/syncthing.md) on homelab. No laptop is paired yet, and the Omen's setup is follow-up 52.
 
 1. **Recommended: Ludusavi on each laptop, wrapped around every game launch, with its backup folder synced by Syncthing through a new Syncthing container on homelab.**
    - [Ludusavi](https://github.com/mtkennerly/ludusavi) knows where saves live, from a manifest built from PCGamingWiki. It also handles registry saves, which no file-sync tool can.
@@ -93,6 +93,8 @@ Target of each game's desktop/Start-menu shortcut:
 
 ### Compose outline on homelab (for the install skill)
 
+As installed, the image follows `:2` instead of the pin, the folder mounts at `/saves`, and `STNOPORTPROBING=1` is added. See the [service page](../services/syncthing.md).
+
 High level only, from [README-Docker.md](https://github.com/syncthing/syncthing/blob/main/README-Docker.md):
 
 ```yaml
@@ -114,8 +116,8 @@ services:
       test: curl -fkLsS -m 2 127.0.0.1:8384/rest/noauth/health | grep -o --color=never OK || exit 1
 ```
 
-- **GUI:** stays on `127.0.0.1:8384`. [Caddy](../services/caddy.md) serves it on a tailnet-only hostname, per [ADR 0004](../adr/0004-tailnet-by-default-funnel-for-documents.md). The image's GUI listens on `0.0.0.0:8384` unless `STGUIADDRESS` is unset, and an exposed GUI needs auth and TLS (README-Docker). The GUI password is a secret: write `<SYNCTHING_GUI_PASSWORD>` in the Playbook ([ADR 0001](../adr/0001-no-secrets-in-the-playbook.md)), with the real value in Vaultwarden (proposal). The Host-header setting for running behind a proxy is Unverified ([reverse proxy docs](https://docs.syncthing.net/users/reverseproxy.html)).
-- **Firewall:** 22000/tcp+udp has to be allowed on the tailnet interface. The current ufw rules are unknown here (Unverified).
+- **GUI:** stays on `127.0.0.1:8384`. [Caddy](../services/caddy.md) serves it on a tailnet-only hostname, per [ADR 0004](../adr/0004-tailnet-by-default-funnel-for-documents.md). The image's GUI listens on `0.0.0.0:8384` unless `STGUIADDRESS` is unset, and an exposed GUI needs auth and TLS (README-Docker). The GUI password is a secret: write `<SYNCTHING_GUI_PASSWORD>` in the Playbook ([ADR 0001](../adr/0001-no-secrets-in-the-playbook.md)), with the real value in Vaultwarden (proposal). Behind Caddy it needs `header_up Host {upstream_hostport}` ([reverse proxy docs](https://docs.syncthing.net/users/reverseproxy.html)). Verified 2026-11-22: `sync.example.com` answers 200.
+- **Firewall:** 22000/tcp+udp has to be allowed on the tailnet interface. ufw already allows all traffic on `tailscale0`, so no rule was needed (verified 2026-11-22).
 - **Permissions:** Syncthing writes as uid 1000, the folders' owner. Nextcloud (uid 33) can read those files through `/mnt/games`, but not change them unless a shared group or `UMASK=002` is set (README-Docker). It shouldn't change them anyway. Treat `saves/ludusavi` as hands-off in Nextcloud, because a third writer there would only cause conflicts.
 - **Backups:** `media/games/saves` is already in restic's `EXTRA_PATHS`, so the new subfolder (with `.stversions`) is covered with no change. The container stops with every stack at about 02:30 for 1–2 minutes ([restic](../services/restic.md)). That's harmless.
 
@@ -239,10 +241,10 @@ Out of scope. Ludusavi runs on Linux, but it "does not automatically support bac
 ## Open questions and Unverified
 
 - Whether the Windows user names on the HP Omen and the Surface match. If not, redirects are needed.
-- What the existing 1.1 GB in `media/games/saves` is, and its layout. The plan puts the new data in a `ludusavi/` subfolder so it's left alone.
+- ~~What the existing 1.1 GB in `media/games/saves` is~~: per-game folders from before, mostly non-VN games (ArmoredCore6, EldenRing, Falcom, Team Cherry and others; listed 2026-11-22). The new data is in `ludusavi/`, and the archive is left alone.
 - Whether Nextcloud can write to `media/games/saves` as uid 33, and the games mount's name in Nextcloud (runner-up and option C).
 - Whether Nextcloud keeps versions for files on this External storage (runner-up).
-- The ufw rules for 22000 on the tailnet interface, and Syncthing's Host-header setting behind Caddy (recommendation).
+- ~~The ufw rules for 22000 and the Host header behind Caddy~~: both settled at the install (2026-11-22).
 - Whether Ludusavi finds store-tagged paths (Tokyo Necro) for non-Steam copies. Run `ludusavi backup --preview "<title>"`.
 - Wrapped shortcuts: whether a console window flashes, the working directory, and games whose exe is only a launcher.
 - Whether the zip format reduces sync conflicts compared with the simple format.

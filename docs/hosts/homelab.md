@@ -91,6 +91,7 @@ Every stack is a Compose project in `~/docker/<stack>/`, with its config and dat
 | `nextcloud` | `nextcloud_app`, `nextcloud_db` | [Nextcloud](../services/nextcloud.md) |
 | `ntfy` | `ntfy` | [ntfy](../services/ntfy.md) |
 | `redlib` | `redlib-shreyas`, `redlib-bob` | [Redlib](../services/redlib.md) (one instance per User) |
+| `syncthing` | `syncthing` | [Syncthing](../services/syncthing.md) (game saves; host network) |
 | `uptime-kuma` | `uptime-kuma` | [Uptime Kuma](../services/uptime-kuma.md) |
 | `vaultwarden` | `vaultwarden` | [Vaultwarden](../services/vaultwarden.md) |
 
@@ -107,7 +108,7 @@ The procedure is in the runbook [Updating containers](../runbooks/updating-conta
 
 Commands: `up` (`up -d`), `stop`, `down`, `restart` (doesn't pick up compose changes; use `up`), `pull`, `update` (`pull`, then `up -d`; after the loop, `docker image prune -f`), `ps`, `logs` (`-f --tail 50`), `list`. With no stack names it acts on the `DEFAULT_STACKS` list in the script. A stack that fails prints `!! <stack> failed` and the loop carries on; the exit code is 1 if anything failed.
 
-Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every live stack (17, with `gitea` and `vaultwarden` added; `materialious` is commented out). `lrcget` was added on 2026-11-03, making 18. The same day, unused images (51 GB) and build cache (20 GB) were pruned: `/` went from 170 GB to 104 GB used. The leftover stack folders above no longer have images.
+Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every live stack (17, with `gitea` and `vaultwarden` added; `materialious` is commented out). `lrcget` was added on 2026-11-03, making 18, and `syncthing` on 2026-11-22, making 19. The same day, unused images (51 GB) and build cache (20 GB) were pruned: `/` went from 170 GB to 104 GB used. The leftover stack folders above no longer have images.
 
 Known gaps in the script:
 - Almost every image follows `latest` (Gitea is pinned), so an update can pull a release with breaking config changes.

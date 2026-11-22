@@ -233,3 +233,23 @@ PY
 } 2>&1 | tee ~/kavita-blank-50-fix.txt
 ```
 Check: rerun the read-only block. Each first image should now be the real cover, and the link count should be 1. Undo: copy the files in `$B` back for a folder of its own files. If a phone or browser still shows white, clear its site data (Kavita page, Known issues).
+
+**52/53. A Windows laptop joins the game-save sync.** Mostly GUI steps on the laptop. Commands for homelab are marked.
+1. On the laptop, install Tailscale and log in. Install SyncTrayzor v2 from [GermanCoding/SyncTrayzor](https://github.com/GermanCoding/SyncTrayzor/releases) and Ludusavi from its [releases](https://github.com/mtkennerly/ludusavi/releases) (or `winget install mtkennerly.ludusavi`).
+2. In SyncTrayzor's Syncthing, under Settings → Connections, turn off global discovery, local discovery, relaying and NAT traversal, matching the server.
+3. Under Add Remote Device, enter homelab's ID `AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA` with address `tcp://192.0.2.10:22000`. In the server's GUI (`https://sync.example.com`), accept the laptop and leave its address at `dynamic`. On homelab, check:
+```bash
+{ sudo docker exec syncthing syncthing cli show connections | grep -E '"connected"|"address"|"clientVersion"'; } 2>&1 | tee ~/fu52-connect.txt
+```
+4. For the first laptop only (52): in the server's GUI, Add Folder with ID `ludusavi`, path `/saves`, File Versioning "Staggered" (max age 365 days), shared with the laptop. On the laptop, accept it at `C:\GameSaves\ludusavi`. For 53, share the existing folder with the Surface instead. On homelab, check:
+```bash
+{ sudo docker exec syncthing syncthing cli config folders list; sudo docker exec syncthing syncthing cli config folders ludusavi versioning type get; ls -la /mnt/hdd-4tb/media/games/saves/ludusavi; } 2>&1 | tee ~/fu52-folder.txt
+```
+5. In Ludusavi, set the backup and restore path to `C:\GameSaves\ludusavi`, add an "Other" root `C:\Games`, and add the secondary manifest `C:/GameSaves/ludusavi/vn-manifest.yaml` (an empty file is fine to start).
+6. Install one VN to `C:\Games\<Title>`, run `ludusavi backup --preview "<Title>"`, and make its wrapped shortcut. The target is `"<path>\ludusavi.exe" wrap --name "<Title>" --force --ask-downgrade --gui -- "C:\Games\<Title>\<game>.exe"`, with "Start in" set to the game folder. Play, save, quit. Check that `C:\GameSaves\ludusavi\<Title>\` exists, then on homelab:
+```bash
+{ find /mnt/hdd-4tb/media/games/saves/ludusavi -maxdepth 2 -newermt '-1 hour' | head; } 2>&1 | tee ~/fu52-backup.txt
+```
+7. For 53: on the Omen, play and quit. On the Surface, launch the same shortcut and check that it continues from the Omen's save.
+
+Undo: remove the device and folder in both GUIs. The data in `saves/ludusavi` stays, and restic has it.
