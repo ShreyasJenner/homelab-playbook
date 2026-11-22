@@ -77,11 +77,12 @@ Keys in `~/.ssh/authorized_keys` (verified 2026-11-22):
 
 | Comment | Fingerprint | Device | Client side |
 |---|---|---|---|
-| `alice@laptop-2` | `SHA256:zzl2…` | `laptop-2` | not checked |
-| `alice@laptop-2` | `SHA256:kldX…` | `laptop-2` | not checked |
-| the owner's Gmail address | `SHA256:7mfx…` | unknown (follow-up 54) | |
+| `alice@laptop-2` | `SHA256:zzl2…` | the Omen's Linux (`laptop-2`) | not checked |
+| `alice@laptop-2` | `SHA256:kldX…` | the Omen's Linux (`laptop-2`) | not checked |
 | `alice@laptop-1` | `SHA256:1gCC…` | the Surface's Linux | `~/.ssh/id_homelab`, alias `homeserver`. The full host name is refused, because ssh doesn't try this key without the alias. |
 | `guest@desktop-pc` | `SHA256:0PCg…` | the Omen's Windows (since 2026-11-22) | `~/.ssh/id_ed25519_homelab`, alias `homelab` |
+
+**Which key is used from where:** sshd logs every key login with its source address and fingerprint, and the ssh journal goes back to 2026-07-18. `sudo journalctl -u ssh --no-pager | grep 'Accepted publickey' | grep -o 'from [0-9a-f.:]* .*SHA256:[A-Za-z0-9+/]*' | awk '{print $2, $NF}' | sort | uniq -c | sort -rn` counts them. On 2026-11-22 that showed that a fifth key, commented with the owner's Gmail address (`SHA256:7mfx…`), had never logged in, so it was removed (follow-up 54; backup `authorized_keys.bak-20261122-54`). An older key, `SHA256:w3G7…`, was used from `laptop-2` and the pre-move `203.0.113.x` network and is no longer installed.
 
 **Adding a device** ([2026-11-22](../incidents/2026-11-22-omen-windows-no-ssh-key.md)): password login is off, so a new device can't install its own key. Generate an `ed25519` key on the device, under its own file name. Taildrop the `.pub` to a device that already has access. From there, append it to `authorized_keys` after a dated backup, and check that `ssh-keygen -lf ~/.ssh/authorized_keys` lists every old key plus the new one. Before the new device's first login, compare the host key it's offered with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` read over the existing login. On Windows, `ssh-keyscan` can't negotiate with this sshd, so read the `Server host key:` line from `ssh -v -o BatchMode=yes <alias> true` instead.
 

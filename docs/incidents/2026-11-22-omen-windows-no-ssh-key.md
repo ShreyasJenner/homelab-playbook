@@ -32,6 +32,6 @@ None of the Omen's Windows keys was in `~/.ssh/authorized_keys`. Its only key wa
 - **From the Surface, `alice@homelab.tail0000.ts.net` is refused** (`Permission denied (publickey)`). Its working key is `~/.ssh/id_homelab`, which only the `homeserver` alias names. The full host name makes ssh try only the default `id_*` files, which don't exist, plus the agent's GitHub key, which the server doesn't have. Use `ssh homeserver`.
 - **Windows OpenSSH 9.5's `ssh-keyscan` can't read this server's host key** (`choose_kex: unsupported KEX method sntrup761x25519-sha512@openssh.com`). The `ssh` client itself negotiates `curve25519-sha256` and works. To see the host key from Windows, use `ssh -v -o BatchMode=yes <host> true` and read the `Server host key:` line.
 
-## Left open
+## Found on the way, then fixed
 
-The server has a key commented with the owner's Gmail address (`SHA256:7mfx…`). It's on neither the Omen's Windows nor the Surface's Linux; the Surface's Gmail-commented key is a different one (`SHA256:3nzx…`, for GitHub). Follow-up 54.
+The server had a fifth key, commented with the owner's Gmail address (`SHA256:7mfx…`). It wasn't on the Omen's Windows, its WSL Ubuntu (no `~/.ssh`), or the Surface's Linux; the Surface's Gmail-commented key is a different one (`SHA256:3nzx…`, for GitHub). The ssh journal, which goes back to 2026-07-18, had no login with it from any address. It was removed the same day (follow-up 54), leaving four keys. Backup: `~/.ssh/authorized_keys.bak-20261122-54`.
