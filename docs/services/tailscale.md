@@ -19,7 +19,7 @@ The private network that lets your own devices reach the homelab without opening
 - **Serve and Funnel** handle the three exceptions that bypass Caddy (below).
 - **SSH** to homelab (port 2207) goes over the tailnet as well. Tailscale limits *who can even try*; the SSH key decides *who gets in*.
 
-Devices on the tailnet (2026-10-28): `homelab`, `desktop-pc` (Windows), `laptop-2`, `laptop-1` (Linux), `phone`.
+Devices on the tailnet (2026-10-28, unchanged on 2026-11-22): `homelab`, `desktop-pc` (the HP Omen's Windows), `laptop-2` (Linux), `laptop-1` (the Surface's Linux, user `alice`), `phone`. Which laptop is which was confirmed on 2026-11-22 from `$env:COMPUTERNAME` and `whoami`.
 
 ## Why this one
 

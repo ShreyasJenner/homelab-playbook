@@ -7,7 +7,7 @@ Hardware:   Lenovo IdeaCentre Tower 08IAS10 (firmware M5WKT1FA, 2026-01-20)
 CPU:        Intel Core Ultra 5 225
 RAM:        16 GB (15 GiB usable), 15 GiB swap
 OS:         Debian 13 (trixie), kernel 6.12.95+deb13-amd64
-Login:      alice, SSH on port 2207
+Login:      alice, SSH on port 2207, key only
 Tailnet:    homelab.tail0000.ts.net, 192.0.2.10
 LAN:        198.51.100.10 (DHCP over Wi-Fi, not reserved)
 Config:     ~/docker/<stack>/ (one Compose project per stack)
@@ -68,6 +68,22 @@ Default deny incoming, allow outgoing, deny routed. Rules:
 The leftovers are recorded, not cleaned up.
 
 **ufw doesn't cover ports that Docker publishes.** Docker's own iptables rules come first, so a port published on `0.0.0.0` is reachable from the home LAN at `198.51.100.10:<port>`, bypassing Caddy and Tailscale. Host-network services (Caddy, Uptime Kuma, Homepage) are filtered correctly. So are Vaultwarden, invidious-companion and the [monitoring stack](../services/monitoring.md) (since 2026-11-03), which bind `127.0.0.1`. See the open incident [Tailnet-only services are reachable from the home LAN](../incidents/2026-10-28-services-reachable-from-home-lan.md).
+
+### SSH
+
+Verified 2026-11-22 with `sshd -T`: sshd listens on `0.0.0.0:2207` and `[::]:2207`. It's key only (`pubkeyauthentication yes`, `passwordauthentication no`, `kbdinteractiveauthentication no`), with no `AllowUsers` or `AllowGroups`, and reads keys from `~/.ssh/authorized_keys`. There's no router port forward, so it's reached over the tailnet.
+
+Keys in `~/.ssh/authorized_keys` (verified 2026-11-22):
+
+| Comment | Fingerprint | Device | Client side |
+|---|---|---|---|
+| `alice@laptop-2` | `SHA256:zzl2…` | `laptop-2` | not checked |
+| `alice@laptop-2` | `SHA256:kldX…` | `laptop-2` | not checked |
+| the owner's Gmail address | `SHA256:7mfx…` | unknown (follow-up 54) | |
+| `alice@laptop-1` | `SHA256:1gCC…` | the Surface's Linux | `~/.ssh/id_homelab`, alias `homeserver`. The full host name is refused, because ssh doesn't try this key without the alias. |
+| `guest@desktop-pc` | `SHA256:0PCg…` | the Omen's Windows (since 2026-11-22) | `~/.ssh/id_ed25519_homelab`, alias `homelab` |
+
+**Adding a device** ([2026-11-22](../incidents/2026-11-22-omen-windows-no-ssh-key.md)): password login is off, so a new device can't install its own key. Generate an `ed25519` key on the device, under its own file name. Taildrop the `.pub` to a device that already has access. From there, append it to `authorized_keys` after a dated backup, and check that `ssh-keygen -lf ~/.ssh/authorized_keys` lists every old key plus the new one. Before the new device's first login, compare the host key it's offered with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` read over the existing login. On Windows, `ssh-keyscan` can't negotiate with this sshd, so read the `Server host key:` line from `ssh -v -o BatchMode=yes <alias> true` instead.
 
 ## Docker
 
@@ -141,6 +157,7 @@ Outside Docker, since 2026-11-13 (details on the [Kavita page](../services/kavit
 
 ## Incidents
 
+- [2026-11-22: the Omen's Windows couldn't SSH in: it had no key on the server](../incidents/2026-11-22-omen-windows-no-ssh-key.md) (resolved)
 - [Tailnet-only services are reachable from the home LAN](../incidents/2026-10-28-services-reachable-from-home-lan.md) (open)
 - [2026-10-30: everything slow under heavy traffic: the router sent to the server at 7.3 Mbit/s](../incidents/2026-10-30-server-wifi-downlink-stuck-at-mcs0.md) (resolved)
 - [Euro-Office broken after switching it to Funnel](../incidents/2026-10-28-euro-office-broken-after-funnel-switch.md) (resolved)

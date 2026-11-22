@@ -29,6 +29,21 @@ cd ~/docker/gitea && sudo docker compose restart gitea
 ```
 Check: a push from the laptop works. Then 2FA under Settings → Security (HTTPS git would then need a token; SSH isn't affected).
 
+**54. The unclaimed SSH key (`SHA256:7mfx…`).** On each device not yet checked (`laptop-2` as each of its users; an SSH app on the iPhone shows its key's fingerprint in its settings), read-only:
+```bash
+{ for p in ~/.ssh/*.pub; do ssh-keygen -lf "$p"; done | grep 7mfx || echo 'not here'; } 2>&1 | tee ~/ssh-54-check.txt
+```
+If no device has it, remove it on homelab. Keep the current SSH session open, and test a fresh login from the Surface (`ssh homeserver`) and the Omen (`ssh homelab`) before closing it:
+```bash
+{
+  cp -p ~/.ssh/authorized_keys ~/.ssh/authorized_keys.bak-YYYYMMDD
+  while IFS= read -r l; do printf '%s\n' "$l" | ssh-keygen -lf - 2>/dev/null | grep -q 'SHA256:7mfx' || printf '%s\n' "$l"; done < ~/.ssh/authorized_keys > ~/authorized_keys.new
+  ssh-keygen -lf ~/authorized_keys.new          # expect 4 keys, no 7mfx
+  install -m 600 ~/authorized_keys.new ~/.ssh/authorized_keys && rm ~/authorized_keys.new
+} 2>&1 | tee ~/ssh-54-remove.txt
+```
+Undo: `cp -p ~/.ssh/authorized_keys.bak-YYYYMMDD ~/.ssh/authorized_keys`. Then mark the key's row on the host page removed.
+
 ## 2. Backups
 
 **47. The backup disk's loose plug.** Physical, nothing to run. Replace the USB 3.0 Micro-B cable, and relieve the strain on the connector (tape the cable to the case, or use a right-angle plug). After any move, run `lsblk -o NAME,MODEL,MOUNTPOINT`: both USB disks should be listed, and if `/mnt/backup-hdd` isn't mounted, `sudo mount /mnt/backup-hdd`. Check: after a reboot, the kernel log has two `USB HDD` lines: `sudo journalctl -k -b --no-pager | grep -c 'Product: USB HDD'` prints `2`.
