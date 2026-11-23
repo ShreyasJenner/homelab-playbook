@@ -11,7 +11,8 @@ Depends on: nextcloud_db (MariaDB); Tailscale Funnel; the 4 TB HDD (external sto
             Euro-Office for document editing, over the `office` Docker network
 Per-User:   no; one instance, one account per User (plus admin)
 Verified:   2026-10-28 (config, apps, mounts); 2026-11-05 (2FA, version 35.0.1); 2026-11-18 (trusted_domains,
-            office network); 2026-11-22 (Surface desktop client); other compose details unverified
+            office network); 2026-11-22 (Surface desktop client, classic sync; external mounts); other compose
+            details unverified
 ```
 
 ## What it's for
@@ -82,9 +83,9 @@ To add an external folder, the path must first be mounted into `nextcloud_app` a
 
 | Device | Account | Server URL | Mode |
 |---|---|---|---|
-| the Surface's Windows (`laptop-3`), Windows account `alice` | `bob` | `https://drive.example.com` | virtual files (`virtualFilesMode=wincfapi`), sync root `C:\Users\alice\Nextcloud`; verified 2026-11-22 |
+| the Surface's Windows (`laptop-3`), Windows account `alice` | `bob` | `https://drive.example.com` | classic sync (`virtualFilesMode=off`) with selective sync: Documents, Photos, Videos and VN Save Data are local; Games, LNs, Manga and VNs are unticked. Sync root `C:\Users\alice\Nextcloud`; verified 2026-11-22 |
 
-The tailnet URL needs Tailscale on. The client is Nextcloud Desktop 35.0.3 from winget (`Nextcloud.NextcloudDesktop`). The Omen's Windows has no client. Virtual files keep the Surface's small Windows partition free: files download when opened. The client's config is `%APPDATA%\Nextcloud\nextcloud.cfg`. It holds no password, but filter it (`Select-String` for `url`, `dav_user`, `virtualFilesMode`) rather than showing it whole.
+The tailnet URL needs Tailscale on. The client is Nextcloud Desktop 35.0.3 from winget (`Nextcloud.NextcloudDesktop`). The Omen's Windows has no client. The Surface started on virtual files, which download a file when it's opened. It was moved to classic sync on 2026-11-22 because of the `?` names in LNs and Manga (see Gotchas, [incident](../incidents/2026-11-22-nextcloud-desktop-question-mark-folder-names.md)). An unticked folder isn't on the Surface at all, so use the web UI (or Kavita and Jellyfin) for it. C: has 99.8 GB and about 42 GB free, so the big folders can't be ticked: Manga is 275 GB, VNs 175 GB and Games 16 GB. Kavita's LNs are 4.1 GB. The client's config is `%APPDATA%\Nextcloud\nextcloud.cfg`. It holds no password, but filter it (`Select-String` for `url`, `dav_user`, `virtualFilesMode`) rather than showing it whole.
 
 ### Day-to-day commands
 
@@ -116,6 +117,7 @@ Skipping the `chown` caused the [2026-10-06 incident](../incidents/2026-10-06-ne
 - Don't run scans around 02:30, when the nightly backup stops every stack.
 - `docker compose restart` doesn't pick up compose changes such as new volumes. Use `up -d`.
 - Installing an app and restarting straight away once left Nextcloud in maintenance mode. `occ upgrade`, then `occ maintenance:mode --off`.
+- **A Windows client can't sync a name containing `\ : * ? " < > |`**, and its ignore list can't hide one: the character check runs before the user's patterns. On 2026-11-22 two Kavita series had a `?`: `LNs/So I'm a Spider, So What?` and `Manga/That Girl Is Cute... But Dangerous?` (the folder and its `.cbz` files). The names were kept so as not to disturb Kavita, so a Windows client has to untick LNs and Manga in selective sync, which virtual files don't offer. To list such names: `find /mnt/hdd-4tb/media -name '*[\\:*?"<>|]*'`. ([2026-11-22](../incidents/2026-11-22-nextcloud-desktop-question-mark-folder-names.md))
 - Changing the server URL means changing it on every client: log out, re-add the account, and point it at the existing local folder.
 
 ## Updating
@@ -151,3 +153,5 @@ Through `stacks.sh update` (`nextcloud` is in the default list). Nextcloud doesn
 - [2026-10-04: files:scan blocked by a stale lock again](../incidents/2026-10-04-nextcloud-scan-blocked-by-stale-lock-again.md)
 - [2026-10-06: imported files had the wrong owner](../incidents/2026-10-06-nextcloud-files-imported-with-wrong-owner.md)
 - [2026-10-28: document editing broke after Euro-Office was switched to Funnel](../incidents/2026-10-28-euro-office-broken-after-funnel-switch.md)
+- [2026-11-18: Euro-Office check RED because the iOS app was tested off the tailnet](../incidents/2026-11-18-euro-office-check-red-from-ios-app-off-tailnet.md)
+- [2026-11-22: the Surface's desktop client couldn't sync folder names containing "?"](../incidents/2026-11-22-nextcloud-desktop-question-mark-folder-names.md)
