@@ -125,7 +125,7 @@ Every game is installed to `C:\Games\<Title>`, the same path on both laptops, an
 - **LeyLine** (set up 2026-11-23 with `addgame`) is at `C:\Games\A Clockwork Ley-Line The Borderline of Dusk`. It needs no `vn-manifest.yaml` entry: Ludusavi's manifest has it as `A Clockwork Ley-Line: The Borderline of Dusk`, with 23 save files (3.4 MB) in `Documents\UNiSONSHiFT\A Clockwork Ley-Line - The Borderline of Dusk\save`. Its first backup is `backup-20261123T081039Z`.
   - It was moved from `C:\Games\LeyLine-old\LeyLine\` to that folder, flattened like Hentai Prison. The new folder name is the manifest's `installDir`. With the old name, the setup script's fuzzy match offered only "Valley".
   - Its shortcut is `Desktop\A Clockwork Ley-Line The Borderline of Dusk.lnk` → `wrap --name "A Clockwork Ley-Line: The Borderline of Dusk" … -- "…\LeyLine.exe"`, Start in the game folder.
-  - The old unwrapped `LeyLine - Shortcut.lnk` is in `~\ludusavi-retired-shortcuts-20261123\`. The old copy in `Desktop\Logs` (game files only, 1.88 GB, no saves) was deleted on 2026-11-23. The game folder in `C:\Games` is now the only copy.
+  - The old unwrapped `LeyLine - Shortcut.lnk` was retired, then deleted with its folder on 2026-11-23. The old copy in `Desktop\Logs` (game files only, 1.88 GB, no saves) was deleted on 2026-11-23. The game folder in `C:\Games` is now the only copy.
   - Not set up on the Surface yet. Install it to the same folder there.
 - **Tested 2026-11-22:** a wrapped launch restored, ran the game and backed up when it quit (`backup-…-diff`). The new `save0014` reached `saves/ludusavi/Hentai Prison/` on homelab within seconds, with no conflict files.
 - **Known behaviour:**
