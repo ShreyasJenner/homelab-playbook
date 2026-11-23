@@ -24,7 +24,7 @@ On the client, as the account that failed. Windows PowerShell:
 } 2>&1 | Tee-Object "$HOME\ssh-check.txt"
 ```
 
-Linux (use the alias that device has, such as `homeserver` on the Surface):
+Linux (use the alias that device has, such as `homeserver` on the Surface's Linux):
 
 ```bash
 { hostname; whoami; ssh -G homeserver | grep -E '^(hostname|port|user|identityfile) '; nc -zv homelab.tail0000.ts.net 2207; } 2>&1 | tee ~/ssh-check.txt
@@ -50,7 +50,7 @@ Then `ssh -v -o BatchMode=yes <alias> true` shows which keys were offered and ho
   icacls "$HOME\.ssh" /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" "$($env:USERNAME):(OI)(CI)F"
   ```
   Undo: `icacls $HOME /restore "$HOME\ssh-acl.bak-YYYYMMDD.txt"`.
-- **Wrong key tried:** connect with the alias (`ssh homelab` on the Omen's Windows, `ssh homeserver` on the Surface).
+- **Wrong key tried:** connect with the alias (`ssh homelab` on either laptop's Windows, `ssh homeserver` on the Surface's Linux).
 
 ## Related incidents
 

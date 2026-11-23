@@ -11,7 +11,7 @@ Depends on: nextcloud_db (MariaDB); Tailscale Funnel; the 4 TB HDD (external sto
             Euro-Office for document editing, over the `office` Docker network
 Per-User:   no; one instance, one account per User (plus admin)
 Verified:   2026-10-28 (config, apps, mounts); 2026-11-05 (2FA, version 35.0.1); 2026-11-18 (trusted_domains,
-            office network); other compose details unverified
+            office network); 2026-11-22 (Surface desktop client); other compose details unverified
 ```
 
 ## What it's for
@@ -77,6 +77,14 @@ Local folders on the 4 TB HDD, mounted into `nextcloud_app` and added with the E
 Nextcloud runs as `www-data` (uid 33) inside the container, while the host folders belong to `alice` (uid 1000). A folder Nextcloud has to write to needs write access for uid 33. Both `o+w` and a shared group were applied at some point, and it isn't known which one made it work; `stat`/`getfacl` on the folders shows the current state.
 
 To add an external folder, the path must first be mounted into `nextcloud_app` as a compose volume. In Nextcloud you then enter the container path. Apply the compose change with `sudo docker compose up -d`, not `restart`.
+
+### Desktop clients
+
+| Device | Account | Server URL | Mode |
+|---|---|---|---|
+| the Surface's Windows (`laptop-3`), Windows account `alice` | `bob` | `https://drive.example.com` | virtual files (`virtualFilesMode=wincfapi`), sync root `C:\Users\alice\Nextcloud`; verified 2026-11-22 |
+
+The tailnet URL needs Tailscale on. The client is Nextcloud Desktop 35.0.3 from winget (`Nextcloud.NextcloudDesktop`). The Omen's Windows has no client. Virtual files keep the Surface's small Windows partition free: files download when opened. The client's config is `%APPDATA%\Nextcloud\nextcloud.cfg`. It holds no password, but filter it (`Select-String` for `url`, `dav_user`, `virtualFilesMode`) rather than showing it whole.
 
 ### Day-to-day commands
 

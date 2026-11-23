@@ -14,7 +14,7 @@ Verified:   2026-11-22
 
 ## What it's for
 
-Game saves follow the user between the two Windows laptops: the HP Omen, and the Surface once it has a Windows install. [Ludusavi](https://github.com/mtkennerly/ludusavi) runs on each laptop. It restores a game's saves before each launch and backs them up into `C:\GameSaves\ludusavi` when the game exits. Syncthing keeps that folder the same on both laptops and on homelab. homelab is the always-on peer, because only one laptop is on at a time. It keeps staggered file versions, and its copy sits in `media/games/saves`, which restic backs up every night.
+Game saves follow the user between the two Windows laptops: the HP Omen, and the Surface (Windows since 2026-11-22, `laptop-3`; not paired yet, follow-up 53). [Ludusavi](https://github.com/mtkennerly/ludusavi) runs on each laptop. It restores a game's saves before each launch and backs them up into `C:\GameSaves\ludusavi` when the game exits. Syncthing keeps that folder the same on both laptops and on homelab. homelab is the always-on peer, because only one laptop is on at a time. It keeps staggered file versions, and its copy sits in `media/games/saves`, which restic backs up every night.
 
 ## Why this one
 

@@ -256,7 +256,7 @@ PY
 Check: rerun the read-only block. Each first image should now be the real cover, and the link count should be 1. Undo: copy the files in `$B` back for a folder of its own files. If a phone or browser still shows white, clear its site data (Kavita page, Known issues).
 
 **52/53. A Windows laptop joins the game-save sync.** Mostly GUI steps on the laptop. Commands for homelab are marked.
-1. On the laptop, install Tailscale and log in. Install SyncTrayzor v2 from [GermanCoding/SyncTrayzor](https://github.com/GermanCoding/SyncTrayzor/releases) and Ludusavi from its [releases](https://github.com/mtkennerly/ludusavi/releases) (or `winget install mtkennerly.ludusavi`).
+1. On the laptop, install Tailscale and log in (the Surface already has it, follow-up 65). Install SyncTrayzor v2 from [GermanCoding/SyncTrayzor](https://github.com/GermanCoding/SyncTrayzor/releases) and Ludusavi from its [releases](https://github.com/mtkennerly/ludusavi/releases) (or `winget install mtkennerly.ludusavi`).
 2. In SyncTrayzor's Syncthing, under Settings → Connections, turn off global discovery, local discovery, relaying and NAT traversal, matching the server.
 3. Under Add Remote Device, enter homelab's ID `AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA` with address `tcp://192.0.2.10:22000`. In the server's GUI (`https://sync.example.com`), accept the laptop and leave its address at `dynamic`. On homelab, check:
 ```bash
@@ -274,27 +274,3 @@ Check: rerun the read-only block. Each first image should now be the real cover,
 7. For 53: on the Omen, play and quit. On the Surface, launch the same shortcut and check that it continues from the Omen's save.
 
 Undo: remove the device and folder in both GUIs. The data in `saves/ludusavi` stays, and restic has it.
-
-**65. `alice` on the Surface's Windows, like the Omen's.** Run the steps as `alice` on `LAPTOP-3` unless marked.
-1. **Tailscale.** Install it from tailscale.com (or `winget install tailscale.tailscale`) and log in as the tailnet owner. In the tray menu, turn on **Run unattended**, so tailscaled isn't tied to one Windows account (on the Omen it's owned by `guest`, which refuses `alice`'s CLI). Check: `tailscale status` lists `homelab` and this device as `laptop-3`, and `Test-NetConnection homelab.tail0000.ts.net -Port 2207` gives `TcpTestSucceeded : True`.
-2. **SSH key.** On the Surface (PowerShell):
-```powershell
-ssh-keygen -t ed25519 -C "alice@LAPTOP-3" -f $HOME\.ssh\id_ed25519_homelab
-icacls $HOME\.ssh
-tailscale file cp $HOME\.ssh\id_ed25519_homelab.pub desktop-pc:
-```
-   `icacls` should list only `alice`, `SYSTEM` and `Administrators`. With the Omen's Windows online, the `.pub` lands in `guest`'s Downloads, because tailscaled there is owned by `guest`. As `guest` on the Omen, append it with a dated backup, then list the keys:
-```powershell
-Get-Content $HOME\Downloads\id_ed25519_homelab.pub | ssh homelab 'cp -p ~/.ssh/authorized_keys ~/.ssh/authorized_keys.bak-YYYYMMDD-65 && { [ -z "$(tail -c1 ~/.ssh/authorized_keys)" ] || echo >> ~/.ssh/authorized_keys; } && tr -d "\r" >> ~/.ssh/authorized_keys && ssh-keygen -lf ~/.ssh/authorized_keys && ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'
-```
-   Expect the five keys from before plus `alice@LAPTOP-3`, and the host key `SHA256:SKyc…`. Delete the `.pub` from Downloads. Undo: `ssh homelab 'cp -p ~/.ssh/authorized_keys.bak-YYYYMMDD-65 ~/.ssh/authorized_keys'`.
-3. **SSH alias.** On the Surface, write the same block as the Omen's, without a BOM:
-```powershell
-[IO.File]::WriteAllText("$HOME\.ssh\config", "Host homelab`n  HostName homelab.tail0000.ts.net`n  Port 2207`n  User alice`n  IdentityFile ~/.ssh/id_ed25519_homelab`n  IdentitiesOnly yes`n")
-ssh -v -o BatchMode=yes homelab true 2>&1 | Select-String 'Server host key'
-```
-   The host key must be `SHA256:SKyc…` (as printed in step 2). Then `ssh -o StrictHostKeyChecking=accept-new homelab 'whoami; hostname'` should print `alice` / `homelab`. Add the row to the key table in `docs/hosts/homelab.md#ssh`.
-4. **Git and this repo.** `winget install Git.Git`, then clone this repo from `https://gitea.example.com/` and sign in as bob when Git Credential Manager asks. Set `git config --global user.name` and `user.email` to match the Omen's `alice` (`git config --global --list` there).
-5. **Nextcloud** (new; the Omen's `alice` has no client). `winget install Nextcloud.NextcloudDesktop`, server `https://drive.example.com`, account `bob`, 2FA in the browser login. Decide the folders first: virtual files (on-demand) keep the 99 GB Windows partition free. Record the client in `docs/services/nextcloud.md`.
-6. **The rest, as wanted:** Jellyfin Desktop, KeePassXC, Steam, and the Bitwarden browser extension with its server URL set to Vaultwarden (`https://vault.example.com`, or the `DOMAIN` it still uses, follow-up 16). Then the game-save sync (follow-up 53).
-7. **Record.** Add `laptop-3` to the device list in `docs/services/tailscale.md` (dual-boots with `laptop-1`, never online together).

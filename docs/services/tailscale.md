@@ -8,7 +8,7 @@ URL:        homelab.tail0000.ts.net, 192.0.2.10
 Config:     no config file; Serve/Funnel state lives in tailscaled (`sudo tailscale serve status`).
             Admin console: MagicDNS on, HTTPS certificates on, `funnel` node attribute in the ACLs
 Depends on: Tailscale's coordination servers; the host's DNS setup (/etc/resolv.conf)
-Verified:   2026-10-28
+Verified:   2026-10-28; 2026-11-22 (device list, laptop-3)
 ```
 
 ## What it's for
@@ -19,7 +19,9 @@ The private network that lets your own devices reach the homelab without opening
 - **Serve and Funnel** handle the three exceptions that bypass Caddy (below).
 - **SSH** to homelab (port 2207) goes over the tailnet as well. Tailscale limits *who can even try*; the SSH key decides *who gets in*.
 
-Devices on the tailnet (2026-10-28, unchanged on 2026-11-22): `homelab`, `desktop-pc` (the HP Omen's Windows), `laptop-2` (the HP Omen's Linux), `laptop-1` (the Surface's Linux, user `alice`), `phone`. The Omen dual-boots, so `desktop-pc` and `laptop-2` are never online together; both have used `198.51.100.151` on the home LAN. Which laptop is which was confirmed on 2026-11-22 from `$env:COMPUTERNAME`, `whoami`, the ssh journal and the user.
+Devices on the tailnet (verified 2026-11-22): `homelab`, `desktop-pc` (the HP Omen's Windows), `laptop-2` (the HP Omen's Linux), `laptop-3` (the Surface's Windows, `192.0.2.12`, since 2026-11-22), `laptop-1` (the Surface's Linux, user `alice`), `phone`. Both laptops dual-boot, so `desktop-pc` and `laptop-2` are never online together, and neither are `laptop-3` and `laptop-1`. The Omen's two have both used `198.51.100.151` on the home LAN. both have used `198.51.100.151` on the home LAN. Which laptop is which was confirmed on 2026-11-22 from `$env:COMPUTERNAME`, `whoami`, the ssh journal and the user.
+
+**On Windows, use unattended mode**, so tailscaled isn't tied to the Windows account that logged in. The Omen's isn't in it: tailscaled there is owned by `guest`, which refuses `alice`'s CLI, and Taildrop files land in `guest`'s Downloads. On `laptop-3` it is (`"ForceDaemon": true` in `tailscale debug prefs`, 2026-11-22), set with `tailscale set --unattended`. Install with `winget install --id Tailscale.Tailscale -e --source winget`; `-e` matches the ID case-sensitively.
 
 ## Why this one
 
