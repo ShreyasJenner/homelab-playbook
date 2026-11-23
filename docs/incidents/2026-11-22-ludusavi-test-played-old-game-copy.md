@@ -21,7 +21,7 @@ The game was started from the old Desktop shortcut, `HENPRI - Shortcut.lnk`, not
 4. The old copy was renamed `Desktop\Logs\Hentai Prison-OLD-do-not-play`, so it can't be launched by habit. It's deleted once the user is happy.
 5. `ludusavi backup --force "Hentai Prison"` made `backup-20261123T060945Z-diff` with the merged save. The wrapped test was then rerun and passed: `save0014` reached homelab in `backup-20261123T061104Z-diff`.
 
-Left as it is: LeyLine's old copy and shortcut. LeyLine isn't set up in Ludusavi yet, and retiring its old copy is part of setting it up.
+Left as it is at first: LeyLine's old copy and shortcut. LeyLine wasn't set up in Ludusavi yet, and retiring its old copy is part of setting it up. Both were retired on 2026-11-23, when LeyLine was set up ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)). Its saves live in Documents, not in the install folder, so this problem couldn't have happened with it.
 
 Undo for steps 2–4: `Copy-Item "$HOME\fu52-bak-20261122\savedata\*" 'C:\Games\Hentai Prison\savedata' -Force; Rename-Item "$HOME\Desktop\Logs\Hentai Prison-OLD-do-not-play" 'Hentai Prison'; Move-Item "$HOME\fu52-bak-20261122\HENPRI - Shortcut.lnk" "$HOME\Desktop"`.
 

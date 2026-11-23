@@ -339,7 +339,7 @@ try {
     if (-not (Test-Path -LiteralPath $p)) { throw "Missing: $p" }
   }
   $cfg = Join-Path $env:APPDATA 'ludusavi\config.yaml'
-  if (-not (Test-Path -LiteralPath $cfg) -or -not (Select-String -LiteralPath $cfg -Pattern 'GameSaves[\\/]ludusavi' -Quiet)) {
+  if (-not (Test-Path -LiteralPath $cfg) -or -not (Select-String -LiteralPath $cfg -Pattern 'GameSaves[\\/]+ludusavi' -Quiet)) {
     Write-Warning "Ludusavi's config.yaml doesn't mention GameSaves/ludusavi: check backup.path and restore.path before -Apply."
   }
 

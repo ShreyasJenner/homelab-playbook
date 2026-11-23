@@ -122,7 +122,11 @@ Every game is installed to `C:\Games\<Title>`, the same path on both laptops, an
   - Retention is 2 full and 5 differential backups, in the simple format. The retention setting didn't save from the GUI, so it was set in `config.yaml`.
   - Cloud sync is off (`remote: ~`).
 - **Games set up:** Hentai Prison, a portable game (no uninstall entry) with its saves in its install folder, `<base>/savedata` (32 files, about 2 MB). It has no entry in Ludusavi's manifest, so it has one in `vn-manifest.yaml`. It was flattened from `…\hp_fullmaster_20250630\` to `C:\Games\Hentai Prison\HENPRI.exe`, so the save path stays `<base>/savedata` whatever build folder a later version comes in. Its shortcut is `Desktop\Hentai Prison.lnk`, with Start in `C:\Games\Hentai Prison`.
-- **Not set up yet:** LeyLine (`C:\Games\LeyLine-old`). Its old copy in `Desktop\Logs` and its `LeyLine - Shortcut.lnk` still work and are unwrapped, so its saves aren't synced.
+- **LeyLine** (set up 2026-11-23 with `addgame`) is at `C:\Games\A Clockwork Ley-Line The Borderline of Dusk`. It needs no `vn-manifest.yaml` entry: Ludusavi's manifest has it as `A Clockwork Ley-Line: The Borderline of Dusk`, with 23 save files (3.4 MB) in `Documents\UNiSONSHiFT\A Clockwork Ley-Line - The Borderline of Dusk\save`. Its first backup is `backup-20261123T081039Z`.
+  - It was moved from `C:\Games\LeyLine-old\LeyLine\` to that folder, flattened like Hentai Prison. The new folder name is the manifest's `installDir`. With the old name, the setup script's fuzzy match offered only "Valley".
+  - Its shortcut is `Desktop\A Clockwork Ley-Line The Borderline of Dusk.lnk` → `wrap --name "A Clockwork Ley-Line: The Borderline of Dusk" … -- "…\LeyLine.exe"`, Start in the game folder.
+  - The old unwrapped `LeyLine - Shortcut.lnk` is in `~\ludusavi-retired-shortcuts-20261123\`. The old copy was renamed `Desktop\Logs\LeyLine-old-OLD-do-not-play`, and is deleted once the user is happy. Undo: `Rename-Item "$HOME\Desktop\Logs\LeyLine-old-OLD-do-not-play" 'LeyLine-old'; Move-Item "$HOME\ludusavi-retired-shortcuts-20261123\LeyLine - Shortcut.lnk" "$HOME\Desktop"`.
+  - Not set up on the Surface yet. Install it to the same folder there.
 - **Tested 2026-11-22:** a wrapped launch restored, ran the game and backed up when it quit (`backup-…-diff`). The new `save0014` reached `saves/ludusavi/Hentai Prison/` on homelab within seconds, with no conflict files.
 - **Known behaviour:**
   - **A console window opens with each wrapped launch** (user, 2026-11-22).
