@@ -67,7 +67,7 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     - **Hentai Prison:** the user's `HENTAI PRISON Update.zip` (build `hp_fullmaster_20250701`; the Omen has `…0630`) was moved to `C:\Games\Hentai Prison`, with a wrapped Desktop shortcut.
     - **Switch test** Omen → Surface → Omen: each laptop loaded the other's save, with no dialog and no conflict files.
     - **On the way:** usage reporting was on (`urAccepted 3`) on all three devices. It's now off everywhere (`docs/incidents/2026-11-22-syncthing-usage-reporting-on.md`).
-    - **Not done:** `Downloads\HENTAI PRISON Update.zip` and its two empty folders are still there. Moving the Omen to build `0701` is optional.
+    - **Afterwards:** the setup zip was deleted (user's choice), so no copy of build `0701` is kept outside `C:\Games`. Moving the Omen to `0701` is optional.
 
     Pages: `docs/services/syncthing.md`, `docs/research/game-save-sync.md`.
 54. ~~Identify the SSH key on homelab that no device claims~~: **done (2026-11-22).** The key commented with the owner's Gmail address (`SHA256:7mfx…`) wasn't on the Omen's Windows, its WSL Ubuntu, or the Surface's Linux, and the ssh journal (back to 2026-07-18) had no login with it from any address. Removed; `authorized_keys` now holds four keys, and the backup is `authorized_keys.bak-20261122-54`. On the way: `laptop-2` is the Omen's Linux (user, and its key logged in from the Omen's LAN address). Pages: `docs/hosts/homelab.md`, `docs/services/tailscale.md`, `docs/incidents/2026-11-22-omen-windows-no-ssh-key.md`.
