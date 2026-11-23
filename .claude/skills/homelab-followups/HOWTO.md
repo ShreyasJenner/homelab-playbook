@@ -109,6 +109,43 @@ Check: log in, and the subscriptions are there. Once a backup has run, `sudo doc
 
 ## 3. Maintenance
 
+**66. Ludusavi for `guest` on the Omen.** Read-only, in PowerShell **as `guest`**. It shows whether `guest` can write to the shared folders and the install-folder saves, where its `Documents` is, and what's set up already:
+```powershell
+& {
+  whoami
+  foreach ($p in 'C:\GameSaves\ludusavi', 'C:\Games') { $p; icacls $p | Select-String 'Authenticated Users|BUILTIN\\Users|guest' }
+  Get-ChildItem C:\Games -Directory -Recurse -Depth 2 -Force -ErrorAction SilentlyContinue | Where-Object Name -match '^(savedata|saves?|save)$' | ForEach-Object { $_.FullName; icacls $_.FullName | Select-String 'Authenticated Users|BUILTIN\\Users|guest' }
+  "Documents: " + [Environment]::GetFolderPath('MyDocuments')
+  "own config: " + (Test-Path "$env:APPDATA\ludusavi\config.yaml")
+  "alice's config readable: " + (Test-Path C:\Users\alice\AppData\Roaming\ludusavi\config.yaml)
+  "PATH: " + (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -match 'ludusavi')
+  Get-ChildItem "$HOME\Desktop" -Filter *.lnk | Select-Object -ExpandProperty Name
+} 2>&1 | Tee-Object "$HOME\fu66-check.txt"
+```
+Run `[Environment]::GetFolderPath('MyDocuments')` as `alice` too. If the two `Documents` paths differ by more than the user name (one is in OneDrive, say), a second redirect is needed for `Documents`. `(M)` or `(F)` for `Authenticated Users` or `Users` means `guest` can write. If a folder has neither, grant `guest` Modify on it as `alice` (`icacls <folder> /save <folder>.acl.bak-YYYYMMDD` first).
+
+The change, as `guest`. If 55 is done already, first copy `config.yaml` to `C:\Users\Public\` as `alice`, and copy it from there:
+```powershell
+& {
+  $d = "$env:APPDATA\ludusavi"; $f = "$d\config.yaml"
+  if (Test-Path $f) { Copy-Item $f "$f.bak-YYYYMMDD" }
+  New-Item -ItemType Directory -Force $d | Out-Null
+  Copy-Item C:\Users\alice\AppData\Roaming\ludusavi\config.yaml $f
+  [Environment]::GetEnvironmentVariable('Path', 'User') | Set-Content -Encoding utf8 "$HOME\user-path.bak-YYYYMMDD.txt"
+  [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';C:\Tools\ludusavi', 'User')
+  Copy-Item 'C:\Users\alice\Desktop\Add game.lnk', 'C:\Users\alice\Desktop\Hentai Prison.lnk', 'C:\Users\alice\Desktop\A Clockwork Ley-Line The Borderline of Dusk.lnk' "$HOME\Desktop\"
+  Select-String -Path $f -Pattern 'path:|secondary|redirects' | Select-Object -ExpandProperty Line
+} 2>&1 | Tee-Object "$HOME\fu66-change.txt"
+```
+Then add the redirect in Ludusavi's GUI (`C:\Tools\ludusavi\ludusavi.exe`, as `guest`): Other → Redirects → add one, kind **Bidirectional**, source `C:/Users/guest`, target `C:/Users/alice`. On backup it writes `guest`'s paths as alice's, so the backups match the ones made as `alice` on both laptops. On restore it maps them back. Check, as `guest`:
+```powershell
+& {
+  Select-String -Path "$env:APPDATA\ludusavi\config.yaml" -Pattern 'kind:|source:|target:' | Select-Object -ExpandProperty Line
+  C:\Tools\ludusavi\ludusavi.exe restore --preview "A Clockwork Ley-Line: The Borderline of Dusk" | Select-String -SimpleMatch 'Users\' | Select-Object -First 3
+} 2>&1 | Tee-Object "$HOME\fu66-verify.txt"
+```
+The preview's paths should be under `C:\Users\guest\Documents\…`, not `alice`. Then launch LeyLine from `guest`'s wrapped shortcut, save, quit, and check that a new `backup-…` reached homelab (`ls -t /mnt/hdd-4tb/media/games/saves/ludusavi/'A Clockwork Ley-Line*'/ | head -3`) while alice was still signed in. Undo: `Remove-Item "$env:APPDATA\ludusavi\config.yaml"` (or put the `.bak` back), `[Environment]::SetEnvironmentVariable('Path', (Get-Content "$HOME\user-path.bak-YYYYMMDD.txt"), 'User')`, and delete the three copied shortcuts. Later games: `addgame` creates the wrapped shortcut only on the Desktop of the account that runs it, so copy it to the other account's Desktop.
+
 **20/25. Redlib healthcheck.**
 ```bash
 cd ~/docker/redlib && cp -p docker-compose.yml docker-compose.yml.bak-20261028
