@@ -8,7 +8,7 @@ URL:        https://movies.example.com
 Config:     ~/docker/jellyfin/ (docker-compose.yml, .env, config/, cache/)
 Depends on: the media folders on the 4 TB HDD
 Per-User:   no; one instance, an account per User
-Verified:   2026-11-19 (mounts, library paths, playback); the rest 2026-10-28
+Verified:   2026-11-23 (five films' external subtitles); 2026-11-19 (mounts, library paths, playback); the rest 2026-10-28
 ```
 
 ## What it's for
@@ -26,6 +26,7 @@ For watching movies. [Navidrome](navidrome.md) stays the music server; Jellyfin 
 - **Identity mounts** (read-only, host path = container path): `/mnt/hdd-4tb/media/{anime,anime_movies,tv_shows,movies}`, set in `.env` as `MEDIA_PATH_1` to `MEDIA_PATH_4`. **Library paths in Jellyfin are these full paths**, not `/media` ([2026-09-04](../incidents/2026-09-04-jellyfin-symlinked-show-not-found.md)). Verified 2026-11-19: the four libraries point at exactly these folders.
 - **The media is hardlinks, not symlinks.** TV and anime were converted on 2026-10-22, and movies and anime movies on 2026-11-01. The mounts that only existed so that symlinks resolved were removed on 2026-11-19, along with their `MEDIA_SYMLINK_PATH_1..3` variables. Backups: `docker-compose.yml.bak-20261119`, `.env.bak-20261119`. Before the change, the four folders held 0 symlinks. After it, 0 links dangle inside the container, `/health` is `Healthy`, and a film, an episode and an anime movie play (user, 2026-11-19). **A symlink added to `media/` now dangles inside Jellyfin**, so use hardlinks ([runbook](../runbooks/media-file-missing-in-container.md)).
 - **Naming:** series folders `<Title> (<Year>) [tvdbid-<id>]`, seasons `Season 01`, episodes `… - S01E01 - …`. Jellyfin matches on `SxxExx` and the `[tvdbid-…]` tag.
+- **External subtitles must start with the video's file name**, for example `Parasite (2019).en.srt` next to `Parasite (2019).mp4`. The `.en` sets the language. A subtitle with any other name is ignored, with no warning..
 - **The TheTVDB plugin is installed** (`config/plugins/TheTVDB_24.0.0.0`), for anime episode numbering.
 - Uptime Kuma checks `http://localhost:8167/health`.
 - **Not backed up on purpose:** the TV, anime and movie files are too large. `config/` is backed up with `~/docker`.
