@@ -141,6 +141,7 @@ A systemd timer runs `/usr/local/sbin/restic-docker-backup.sh` as root at about 
 Outside Docker, since 2026-11-13 (details on the [Kavita page](../services/kavita.md)):
 
 - **The repo's tools** (`make-cbz`, `split-epub`) are copied into `~/tools/` and linked into `~/.local/bin`.
+- **`mkvtoolnix`** (Debian's package, since 2026-11-22): `mkvmerge` and `mkvextract`, used to join a two-part episode and to read MKV subtitle headers.
 
 ## Gaps
 

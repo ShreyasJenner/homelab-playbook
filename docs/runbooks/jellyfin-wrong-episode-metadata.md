@@ -5,6 +5,7 @@
 - A season is misidentified, or anime episodes are numbered oddly ("3.1, 3.2…").
 - A show is "unable to find media file", or seasons are empty.
 - One file won't play while others do.
+- An episode plays the story of the one before it.
 
 ## Check
 
@@ -14,6 +15,10 @@
    ```bash
    sudo docker exec jellyfin ls -l "<path to the show>" | head
    find /mnt/hdd-4tb/media/movies -maxdepth 2 -type l | head       # symlinks whose targets must be mounted
+   ```
+4. **For an episode that seems off by one:** read the title card from its subtitles:
+   ```bash
+   sudo docker exec jellyfin /usr/lib/jellyfin-ffmpeg/ffmpeg -v error -i "<file>" -t 900 -map 0:s:0 -f ass - | grep -o -i -E '<arc name>.{0,20}' | sort -u
    ```
 
 ## Likely causes
