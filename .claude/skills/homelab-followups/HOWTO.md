@@ -109,32 +109,6 @@ Check: log in, and the subscriptions are there. Once a backup has run, `sudo doc
 
 ## 3. Maintenance
 
-**67. Kavita's other reading profiles and Implicit profiles.** Read-only, on homelab. For each User profile, it lists the series it's bound to, their devices, and every Implicit profile that hides it on some device:
-```bash
-{
-sudo python3 - "$HOME/docker/kavita/config/kavita.db" <<'EOF'
-import sqlite3, json, sys
-db = sqlite3.connect('file:%s?mode=ro' % sys.argv[1], uri=True)
-name = lambda i: (db.execute("SELECT Name FROM Series WHERE Id=?", (i,)).fetchone() or ['?'])[0]
-mode = {0: 'LeftRight', 1: 'UpDown', 2: 'Webtoon'}
-imp = [(r[0], json.loads(r[1]), r[2], r[3]) for r in db.execute("SELECT Id, SeriesIds, DeviceIds, ReaderMode FROM AppUserReadingProfiles WHERE Kind=2")]
-for pid, pname, sids, devs, rm in db.execute("SELECT Id, Name, SeriesIds, DeviceIds, ReaderMode FROM AppUserReadingProfiles WHERE Kind=1"):
-    print(f'--- {pid} {pname}: {mode.get(rm)} devices {devs}')
-    for s in json.loads(sids):
-        print(f'  {s} {name(s)}')
-        for i, isids, idevs, irm in imp:
-            if s in isids: print(f'    hidden on devices {idevs} by implicit {i} ({mode.get(irm)})')
-print('--- implicit profiles on series bound to no profile')
-bound = {s for (x,) in db.execute("SELECT SeriesIds FROM AppUserReadingProfiles WHERE Kind=1") for s in json.loads(x)}
-for i, isids, idevs, irm in imp:
-    if not set(isids) & bound: print(f'  {i} {isids} {name(isids[0])} devices {idevs} {mode.get(irm)}')
-print('--- devices: id | name | last seen')
-for r in db.execute("SELECT Id, FriendlyName, LastSeenUtc FROM ClientDevice ORDER BY Id"): print(' | '.join(map(str, r)))
-EOF
-} 2>&1 | tee ~/fu67-check.txt
-```
-For each `hidden on devices … by implicit …` line, decide with the user which setting is wanted. Then, in Kavita's UI, use the series' ⋯ → Clear Reading Profile, then ⋯ → Set Reading Profile → the profile. Clearing also unbinds the series. Do the same for the device lists: clear the list unless the profile really is meant for one device. Implicit profiles on unbound series are the user's own per-series tweaks, so leave them alone unless one looks wrong. Stale devices (4, 5 and 6 on 2026-11-23) can be removed in Kavita's device settings, if 0.9.1.4 offers that. Check where first, and tell the user whether it does. Undo: set the profile and devices back as listed in `~/fu67-check.txt`.
-
 **66. Ludusavi for `guest` on the Omen.** Read-only, in PowerShell **as `guest`**. It shows whether `guest` can write to the shared folders and the install-folder saves, where its `Documents` is, and what's set up already:
 ```powershell
 & {
