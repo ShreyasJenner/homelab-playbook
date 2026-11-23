@@ -1,7 +1,7 @@
 # Syncthing
 
 ```
-Status:     live (since 2026-11-22; no devices paired yet)
+Status:     live (since 2026-11-22; the Omen paired, the Surface not yet)
 Host:       homelab
 Exposure:   tailnet-only (host network: the GUI binds 127.0.0.1:8384 behind Caddy; the sync port *:22000
             is filtered by ufw, which only lets it in on tailscale0)
@@ -15,6 +15,42 @@ Verified:   2026-11-22
 ## What it's for
 
 Game saves follow the user between the two Windows laptops: the HP Omen, and the Surface (Windows since 2026-11-22, `laptop-3`; not paired yet, follow-up 53). [Ludusavi](https://github.com/mtkennerly/ludusavi) runs on each laptop. It restores a game's saves before each launch and backs them up into `C:\GameSaves\ludusavi` when the game exits. Syncthing keeps that folder the same on both laptops and on homelab. homelab is the always-on peer, because only one laptop is on at a time. It keeps staggered file versions, and its copy sits in `media/games/saves`, which restic backs up every night.
+
+### How a save moves between laptops
+
+Two programs on each laptop share the work:
+- **Ludusavi** knows where each game keeps its saves. It copies them into one backup folder, `C:\GameSaves\ludusavi`, and back out again.
+- **Syncthing** (inside SyncTrayzor) keeps that one folder the same on every device.
+
+homelab is the always-on peer in the middle, so the two laptops never need to be on at the same time:
+
+```
+ Omen                          homelab                       Surface
+ C:\Games\<Title>\<saves>      (always on)                         C:\Games\<Title>\<saves>
+        │  ▲                                                               ▲  │
+  backup│  │restore  (Ludusavi)                                 (Ludusavi) │  │backup
+        ▼  │                                                               │  ▼
+ C:\GameSaves\ludusavi ◄─ Syncthing ─► media/games/saves/ludusavi ◄─ Syncthing ─► C:\GameSaves\ludusavi
+                                       (+ .stversions, + restic nightly)
+```
+
+Double-clicking a game's wrapped shortcut does four things:
+1. Ludusavi **restores** the newest backup from `C:\GameSaves\ludusavi` into the game's save location. If the live save is newer than that backup, it asks first (`--ask-downgrade`) and doesn't overwrite it.
+2. The game runs, with a console window behind it.
+3. When the game quits, Ludusavi **backs up** the saves into `C:\GameSaves\ludusavi`.
+4. Syncthing sends the new files to homelab within seconds. The other laptop pulls them from there the next time it's online.
+
+**What is synced:** only `C:\GameSaves\ludusavi`. That folder holds Ludusavi's backups of each game's save files, one `mapping.yaml` index per game, and the shared `vn-manifest.yaml`. For Hentai Prison that's about 2 MB, not the 6.6 GB game.
+
+**What isn't synced:**
+- **The game installs.** Each laptop has its own copy, installed by hand to the same `C:\Games\<Title>`.
+- **The live save folders.** Ludusavi copies them in and out at launch and quit, and that step is what lets it catch an older save about to replace a newer one.
+
+**Two rules:**
+- **Always start a game from its wrapped shortcut.** A game started any other way is neither restored nor backed up ([2026-11-22](../incidents/2026-11-22-ludusavi-test-played-old-game-copy.md)).
+- **Before switching laptops, quit the game and wait until SyncTrayzor shows the folder as synced.** Only then shut the laptop down.
+
+A game is synced only once it has been set up: it's in `C:\Games`, Ludusavi finds its saves (from its manifest or an entry in `vn-manifest.yaml`), and it has a wrapped shortcut. The steps are in the [research note](../research/game-save-sync.md#adding-a-new-vn). A forgotten step or two diverged laptops end up as conflict copies, explained in its [switching section](../research/game-save-sync.md#switching-from-laptop-a-to-laptop-b).
 
 ## Why this one
 
@@ -45,7 +81,10 @@ Researched on 2026-11-22: [Research: game save sync](../research/game-save-sync.
   - The CLI has no `get` for list options such as `raw-listen-addresses`. Read those with `grep -o '<listenAddress>[^<]*' data/config/config.xml`.
 - **GUI login:** user and password set in the GUI on 2026-11-22 (user). The password is `<SYNCTHING_GUI_PASSWORD>`. Its real value is in Vaultwarden, and only its hash is in `config.xml`. `config.xml` also holds the API key, so filter it with `grep -o` for the one tag you need and never print it whole.
 - **Device ID** of homelab: `AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA`. It isn't a secret: a device can only connect once the other side has accepted it.
-- **Folders:** none yet. The `ludusavi` folder, with path `/saves` and staggered versioning at upstream's default 365 days, gets created when the Omen is paired (follow-up 52).
+- **Devices** (verified 2026-11-22, follow-up 52):
+  - `omen`: the Omen's Windows (`desktop-pc`, `192.0.2.11`), ID `BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB`. On homelab its address is `dynamic`, and it dials in from its own port 22000 (`"connected": true`, client `v2.1.7`). The extra connections from high ports are Syncthing v2's parallel connections.
+  - The Surface isn't paired yet (follow-up 53).
+- **Folders:** one, `ludusavi` (label and ID), path `/saves`, type `sendreceive`, staggered versioning with `maxAge` `31536000` (365 days, upstream's default), shared with `omen` (verified 2026-11-22). Versions go to `/saves/.stversions`. On the first day it kept the replaced `vn-manifest.yaml` and `Hentai Prison/mapping.yaml` there. The laptops have no versioning, because homelab keeps the history.
 - **Caddy:** `@sync host sync.example.com` → `reverse_proxy localhost:8384 { header_up Host {upstream_hostport} }`. Syncthing only accepts a localhost `Host` header while its GUI is bound to localhost, and the header rewrite satisfies that check, as in upstream's [reverse proxy docs](https://docs.syncthing.net/users/reverseproxy.html) and the [`gui.insecureSkipHostcheck`](https://docs.syncthing.net/users/config.html) entry. `curl -sI https://sync.example.com` gave `HTTP/2 200` on 2026-11-22.
 - **Homepage:** a tile in instance a, under Management & Development, with `siteMonitor: http://localhost:8384/rest/noauth/health`.
 - **Uptime Kuma:** an HTTP monitor on `http://localhost:8384/rest/noauth/health` with "Kuma Alert" ticked (user, 2026-11-22).
@@ -69,4 +108,26 @@ Each laptop gets:
 - **SyncTrayzor v2** (GermanCoding's fork), for Syncthing.
 - **Tailscale.**
 
-Every game is installed to `C:\Games\<Title>`, the same path on both laptops, and the Windows user name is the same on both. Each game's shortcut runs `ludusavi wrap --name "<title>" --force --ask-downgrade --gui -- "C:\Games\<Title>\<game>.exe"`. The steps for adding a VN and for switching laptops are in the [research note](../research/game-save-sync.md#adding-a-new-vn). The Omen's setup is follow-up 52, and the Surface's is follow-up 53.
+Every game is installed to `C:\Games\<Title>`, the same path on both laptops, and the Windows user name is the same on both. Each game's shortcut runs `ludusavi wrap --name "<title>" --force --ask-downgrade --gui -- "C:\Games\<Title>\<game>.exe"`. The steps for adding a VN and for switching laptops are in the [research note](../research/game-save-sync.md#adding-a-new-vn). The Surface's setup is follow-up 53.
+
+**The Omen's Windows** (set up 2026-11-22, follow-up 52, everything run as `alice`, bob's account):
+- **SyncTrayzor** 2.2.0 (x64) is in `C:\Program Files\SyncTrayzor\`. It bundles Syncthing v2.1.7, at `%APPDATA%\SyncTrayzor\syncthing.exe`. The installer isn't code-signed, but its SHA-512 matched the release's `sha512sum.txt.asc`. Syncthing's home is `C:\Users\alice\AppData\Local\Syncthing\`, and its `config.xml` holds an API key, so filter it with `Select-String` for the tag you need.
+- **Syncthing options:** `globalAnnounceEnabled`, `localAnnounceEnabled`, `relaysEnabled` and `natEnabled` are all `false`, and homelab's address is `tcp://192.0.2.10:22000` (verified 2026-11-22).
+- **Ludusavi** v0.31.0 is portable, at `C:\Tools\ludusavi\ludusavi.exe`. Its config is `%APPDATA%\ludusavi\config.yaml`:
+  - `backup.path` and `restore.path` are `C:\GameSaves\ludusavi`.
+  - A root with `store: other`, `C:\Games`, sits next to the auto-detected Steam, Epic, Ubisoft and Microsoft roots.
+  - The secondary manifest is `C:\GameSaves\ludusavi\vn-manifest.yaml`.
+  - Retention is 2 full and 5 differential backups, in the simple format. The retention setting didn't save from the GUI, so it was set in `config.yaml`.
+  - Cloud sync is off (`remote: ~`).
+- **Games set up:** Hentai Prison, a portable game (no uninstall entry) with its saves in its install folder, `<base>/savedata` (32 files, about 2 MB). It has no entry in Ludusavi's manifest, so it has one in `vn-manifest.yaml`. It was flattened from `…\hp_fullmaster_20250630\` to `C:\Games\Hentai Prison\HENPRI.exe`, so the save path stays `<base>/savedata` whatever build folder a later version comes in. Its shortcut is `Desktop\Hentai Prison.lnk`, with Start in `C:\Games\Hentai Prison`.
+- **Not set up yet:** LeyLine (`C:\Games\LeyLine-old`). Its old copy in `Desktop\Logs` and its `LeyLine - Shortcut.lnk` still work and are unwrapped, so its saves aren't synced.
+- **Tested 2026-11-22:** a wrapped launch restored, ran the game and backed up when it quit (`backup-…-diff`). The new `save0014` reached `saves/ludusavi/Hentai Prison/` on homelab within seconds, with no conflict files.
+- **Known behaviour:**
+  - **A console window opens with each wrapped launch** (user, 2026-11-22).
+  - **`--gui` shows no dialog when there's nothing to ask.**
+- **What was done for a new game:** a `ludusavi backup --force "<title>"` before its first wrapped launch, so the first restore finds a backup equal to the live save. Whether `wrap` copes with a game that has no backup yet wasn't tested.
+- **Retire the old copy when a game moves into `C:\Games`.** A copy left elsewhere, with its own shortcut, is played without Ludusavi ([2026-11-22](../incidents/2026-11-22-ludusavi-test-played-old-game-copy.md)).
+
+## Incidents
+
+- [2026-11-22: the first Ludusavi test played the old copy of the game](../incidents/2026-11-22-ludusavi-test-played-old-game-copy.md)

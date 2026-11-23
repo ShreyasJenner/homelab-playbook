@@ -255,22 +255,19 @@ PY
 ```
 Check: rerun the read-only block. Each first image should now be the real cover, and the link count should be 1. Undo: copy the files in `$B` back for a folder of its own files. If a phone or browser still shows white, clear its site data (Kavita page, Known issues).
 
-**52/53. A Windows laptop joins the game-save sync.** Mostly GUI steps on the laptop. Commands for homelab are marked.
-1. On the laptop, install Tailscale and log in (the Surface already has it, follow-up 65). Install SyncTrayzor v2 from [GermanCoding/SyncTrayzor](https://github.com/GermanCoding/SyncTrayzor/releases) and Ludusavi from its [releases](https://github.com/mtkennerly/ludusavi/releases) (or `winget install mtkennerly.ludusavi`).
-2. In SyncTrayzor's Syncthing, under Settings → Connections, turn off global discovery, local discovery, relaying and NAT traversal, matching the server.
-3. Under Add Remote Device, enter homelab's ID `AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA` with address `tcp://192.0.2.10:22000`. In the server's GUI (`https://sync.example.com`), accept the laptop and leave its address at `dynamic`. On homelab, check:
+**53. The Surface joins the game-save sync.** This is how the Omen was done on 2026-11-22 (follow-up 52; the details are in `docs/services/syncthing.md`, On the laptops). Everything runs as `alice` on `laptop-3`, which already has Tailscale (follow-up 65). Commands for homelab are marked.
+1. Install SyncTrayzor v2 from [GermanCoding/SyncTrayzor](https://github.com/GermanCoding/SyncTrayzor/releases) (`SyncTrayzorSetup-x64.exe`). It isn't code-signed, so check its SHA-512 against the release's `sha512sum.txt.asc`. Save that file with `Invoke-WebRequest -OutFile`: in PowerShell 5.1, `.Content` comes back as bytes and the comparison fails silently. Put Ludusavi's portable `win64.zip` in `C:\Tools\ludusavi`, the path the shortcuts use. Don't start SyncTrayzor from the installer's last page.
+2. Start SyncTrayzor. Cancel the Windows Firewall prompt, because the laptop only dials out. Under Settings → Connections, turn off global discovery, local discovery, relaying and NAT traversal. Remove the default folder.
+3. Add Remote Device: homelab's ID `AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA`, address `tcp://192.0.2.10:22000`. In the server's GUI (`https://sync.example.com`), accept it as `surface` with address `dynamic`, then edit the `ludusavi` folder → Sharing → tick `surface`. On the Surface, accept the folder at `C:\GameSaves\ludusavi`, without versioning. On homelab, check:
 ```bash
-{ sudo docker exec syncthing syncthing cli show connections | grep -E '"connected"|"address"|"clientVersion"'; } 2>&1 | tee ~/fu52-connect.txt
+{ sudo docker exec syncthing syncthing cli config devices list; sudo docker exec syncthing syncthing cli show connections | grep -E '"connected"|"address"|"clientVersion"'; sudo docker exec syncthing syncthing cli config folders ludusavi devices list; } 2>&1 | tee ~/fu53-connect.txt
 ```
-4. For the first laptop only (52): in the server's GUI, Add Folder with ID `ludusavi`, path `/saves`, File Versioning "Staggered" (max age 365 days), shared with the laptop. On the laptop, accept it at `C:\GameSaves\ludusavi`. For 53, share the existing folder with the Surface instead. On homelab, check:
+4. Ludusavi: set backup and restore to `C:\GameSaves\ludusavi`, add an "Other" root `C:\Games`, and add the secondary manifest `C:\GameSaves\ludusavi\vn-manifest.yaml`, which arrives through the sync. Retention didn't save from the GUI on the Omen, so check `%APPDATA%\ludusavi\config.yaml` for `full: 2` and `differential: 5`, and set them there if needed (back the file up first).
+5. Hentai Prison: install it from the user's setup to `C:\Games\Hentai Prison`, or copy the Omen's folder without `savedata`. Either way, `HENPRI.exe` must end up at the top, as on the Omen. If the installer adds its own subfolder, flatten it. Don't launch the game from the installer or from a shortcut it creates. Delete that shortcut, so the first launch is the wrapped one. Then compare the build with the Omen's (`hp_fullmaster_20250630`), because a different build might not load the Omen's saves. Make the same wrapped shortcut: target `C:\Tools\ludusavi\ludusavi.exe`, arguments `wrap --name "Hentai Prison" --force --ask-downgrade --gui -- "C:\Games\Hentai Prison\HENPRI.exe"`, Start in `C:\Games\Hentai Prison`. Don't keep a second copy of the game anywhere else (incident `2026-11-22-ludusavi-test-played-old-game-copy`).
+6. The switch test: on the Omen, play from the wrapped shortcut, save, quit, and wait for SyncTrayzor to show the folder as synced. On the Surface, launch the wrapped shortcut: the save from the Omen should be in the load list. Make a save, quit, and on homelab:
 ```bash
-{ sudo docker exec syncthing syncthing cli config folders list; sudo docker exec syncthing syncthing cli config folders ludusavi versioning type get; ls -la /mnt/hdd-4tb/media/games/saves/ludusavi; } 2>&1 | tee ~/fu52-folder.txt
+{ ls -la "/mnt/hdd-4tb/media/games/saves/ludusavi/Hentai Prison"; find /mnt/hdd-4tb/media/games/saves/ludusavi -name '*.sync-conflict-*'; } 2>&1 | tee ~/fu53-switch.txt
 ```
-5. In Ludusavi, set the backup and restore path to `C:\GameSaves\ludusavi`, add an "Other" root `C:\Games`, and add the secondary manifest `C:/GameSaves/ludusavi/vn-manifest.yaml` (an empty file is fine to start).
-6. Install one VN to `C:\Games\<Title>`, run `ludusavi backup --preview "<Title>"`, and make its wrapped shortcut. The target is `"<path>\ludusavi.exe" wrap --name "<Title>" --force --ask-downgrade --gui -- "C:\Games\<Title>\<game>.exe"`, with "Start in" set to the game folder. Play, save, quit. Check that `C:\GameSaves\ludusavi\<Title>\` exists, then on homelab:
-```bash
-{ find /mnt/hdd-4tb/media/games/saves/ludusavi -maxdepth 2 -newermt '-1 hour' | head; } 2>&1 | tee ~/fu52-backup.txt
-```
-7. For 53: on the Omen, play and quit. On the Surface, launch the same shortcut and check that it continues from the Omen's save.
+A new `backup-…-diff` should appear, with no conflict files. Then back on the Omen, its wrapped launch should continue from the Surface's save.
 
-Undo: remove the device and folder in both GUIs. The data in `saves/ludusavi` stays, and restic has it.
+Undo: remove the Surface device in both GUIs, and unshare the folder. The data in `saves/ludusavi` stays, and restic has it.

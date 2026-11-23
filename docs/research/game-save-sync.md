@@ -18,7 +18,7 @@ Repo numbers are from the GitHub API on 2026-11-22 unless dated otherwise. "Open
 
 ## Summary
 
-**Decided 2026-11-22:** the recommended setup below, with plain wrapped shortcuts, no Playnite and no GOG Galaxy cloud (Brief, Q16–Q23). **Installed 2026-11-22:** [Syncthing](../services/syncthing.md) on homelab. No laptop is paired yet, and the Omen's setup is follow-up 52.
+**Decided 2026-11-22:** the recommended setup below, with plain wrapped shortcuts, no Playnite and no GOG Galaxy cloud (Brief, Q16–Q23). **Installed 2026-11-22:** [Syncthing](../services/syncthing.md) on homelab. **The Omen's Windows was set up the same day** (follow-up 52): SyncTrayzor, Ludusavi, and one VN tested end to end. The Surface is follow-up 53.
 
 1. **Recommended: Ludusavi on each laptop, wrapped around every game launch, with its backup folder synced by Syncthing through a new Syncthing container on homelab.**
    - [Ludusavi](https://github.com/mtkennerly/ludusavi) knows where saves live, from a manifest built from PCGamingWiki. It also handles registry saves, which no file-sync tool can.
@@ -246,7 +246,7 @@ Out of scope. Ludusavi runs on Linux, but it "does not automatically support bac
 - Whether Nextcloud keeps versions for files on this External storage (runner-up).
 - ~~The ufw rules for 22000 and the Host header behind Caddy~~: both settled at the install (2026-11-22).
 - Whether Ludusavi finds store-tagged paths (Tokyo Necro) for non-Steam copies. Run `ludusavi backup --preview "<title>"`.
-- Wrapped shortcuts: whether a console window flashes, the working directory, and games whose exe is only a launcher.
+- Wrapped shortcuts: ~~whether a console window flashes~~ (it does: a console window opens with each wrapped launch, 2026-11-22). ~~The working directory~~: with "Start in" set to the game folder, Hentai Prison ran and its install-folder saves were backed up (2026-11-22). Still open: games whose exe is only a launcher.
 - Whether the zip format reduces sync conflicts compared with the simple format.
 - The pre-launch "wait for Syncthing" check: not written and not tested.
 - GOG Galaxy: that it syncs only when the game is launched from Galaxy, and importing offline installs into it.
