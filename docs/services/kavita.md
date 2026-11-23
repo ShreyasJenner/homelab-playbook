@@ -8,7 +8,7 @@ URL:        https://manga.example.com
 Config:     ~/docker/kavita/ (docker-compose.yml, .env, config/)
 Depends on: media/manga, media/lns, media/books and media/wns on the 4 TB HDD
 Per-User:   no; one instance, an account per User
-Verified:   2026-11-15
+Verified:   2026-11-23
 ```
 
 ## What it's for
@@ -33,14 +33,14 @@ Compared with Komga, Stump, Mango and Atsumeru on 2026-08-15. Kavita handles man
   | `/mnt/hdd-4tb/media/wns` | `WN_DIR_PATH` | `/wns` (since 2026-11-13) |
 
   An unused `MANGA_RAW_DIR_PATH` (`media/manga_raw`), which no compose line read, was removed from `.env` on 2026-11-13 (user).
-- **Classic novels** are EPUBs downloaded by hand on the laptop, from Standard Ebooks ("Compatible epub", proofread and with clean metadata) or Project Gutenberg ("EPUB3"), one folder per book. They're copied with `rsync -rt --chmod=D775,F664 <folder>/ homeserver:/mnt/hdd-4tb/media/books/`. The library over `/books` is of type Book, so Kavita uses its EPUB reader and takes each book's title and author from the EPUB's metadata. Verified 2026-11-13: the first books showed up in Kavita (user).
+- **Classic novels** are EPUBs downloaded by hand on the laptop, from Standard Ebooks ("Compatible epub", proofread and with clean metadata) or Project Gutenberg ("EPUB3"), one folder per book. **Before copying, run [`tools/epub-drop-sets.py`](../../tools/epub-drop-sets.py)** (linked as `~/.local/bin/epub-drop-sets` on both) on the folder: `epub-drop-sets <folder>`. Standard Ebooks tags each book with every reading list it is on (`belongs-to-collection` typed `set`), and Kavita would take the last list as the series (see Known issues). The tool removes those lists and keeps the real series. They're copied with `rsync -rt --chmod=D775,F664 <folder>/ homeserver:/mnt/hdd-4tb/media/books/`. The library over `/books` is of type Book, so Kavita uses its EPUB reader and takes each book's title and author from the EPUB's metadata. Verified 2026-11-13: the first books showed up in Kavita (user). Verified 2026-11-23: after `epub-drop-sets` on the server, the 9 Sherlock Holmes books showed as one series, volumes 1–9 (user).
 - **Web novels** go to `media/wns/<series>/`, one folder per series, in volume EPUBs, since reading apps can't open one EPUB of a whole long novel. The library over `/wns` is of type Book.
 
 - **Folder Watching is on** (Settings → General; it was off until 2026-10-31). New files are picked up within minutes without a manual scan: Tanya showed up under "Recently updated" on 2026-10-31. Per-library overrides were never touched.
 - **Lucky★Star's CBZs had a blank first page**, so every cover was white. The page was removed from each CBZ on 2026-11-15 ([2026-11-15](../incidents/2026-11-15-kavita-white-volume-covers.md)).
 - **Uploads from a phone** go through [Nextcloud](nextcloud.md)'s external storage (`/mnt/manga`), which needed write access for Nextcloud's uid 33 on the manga folder.
 - **Series from chapter folders of images** are packed on the laptop by [`tools/make-cbz.py`](../../tools/make-cbz.py) (linked as `~/.local/bin/make-cbz`): one CBZ per volume, one per chapter not yet in a volume, each with a `ComicInfo.xml`, from a `series.toml` in the source folder. It writes to `./<folder>/` and prints the `rsync` to `media/manga/<folder>/`. An image in the source folder's `covers/`, named by volume number (`v01.jpg`), is packed into that volume as `!cover.<ext>`: Kavita takes the first image whose name matches `cover` or `folder` as the cover, else the first image in natural order, and still shows it as a page, so it is page 1 (Kavita `develop`, `Kavita.Services/ArchiveService.cs` `FindCoverImageFilename`, `Scanner/Parser.cs` `CoverImageRegex`, read 2026-11-13; unverified on the server). Kavita reads `<Series> v01` and `<Series> c001` file names, and a chapter number with only one decimal digit. ComicInfo `Series` overrides the file name, so `series` must be the name Kavita already shows for that series. `Count` (set only for completed series) marks the series Completed when it equals the highest volume. Source: Kavita `develop` at `9e17770`, read 2026-11-02 (`Kavita.Services/Scanner/Parser.cs`, `ProcessSeries.cs`). Verified 2026-11-02: My Girl, packed and rsynced this way, showed in Kavita with its volumes and metadata.
-- **The tools also run on homelab** (since 2026-11-13): `make-cbz.py` is copied to `~/tools/` with `rsync -t` (not a git checkout, so copy them again after a change) and linked into `~/.local/bin`.
+- **The tools also run on homelab** (since 2026-11-13): `make-cbz.py` and `epub-drop-sets.py` (since 2026-11-23) are copied to `~/tools/` with `rsync -t` (not a git checkout, so copy them again after a change) and linked into `~/.local/bin`.
   - **Packing on the server:** run make-cbz from the library folder, so it writes the CBZs straight into it: `cd /mnt/hdd-4tb/media/manga && make-cbz <chapter folder>`. Then run `chmod -R u=rwX,g=rwX,o=rX "<series folder>"` so the permissions match the laptop's `rsync --chmod=D775,F664`, which keeps Nextcloud's uploads able to write into the folder. The `rsync` line make-cbz prints at the end is meant for the laptop; on the server it would copy the folder onto itself. Verified 2026-11-14: *Kubera* (no `[volumes]`) packed into 742 one-chapter CBZs (c000–c740 and c032.5, 2.5 GB) in `media/manga/Kubera/`, and Folder Watching queued `ScanFolder for /manga/Kubera` right away.
 - Layout: one folder per series, volumes as CBZ (manga, light novels) or EPUB (web novels, classics). The manga and light-novel libraries are of type Manga, pointed at `/manga` and `/lns`. The classics library is of type Book, pointed at `/books`, and the web-novel library is of type Book, pointed at `/wns`.
 - **A series must live in exactly one folder.** Kavita takes the series name from the file names, so two folders whose files parse to the same series become one series bound to one folder. Each scan drops the other folder's volumes, and the log says `Volume cleanup code was trying to remove a volume with a file still existing on disk`. Merge the files into one folder ([2026-11-01](../incidents/2026-11-01-kavita-series-split-across-two-folders.md)).
@@ -49,12 +49,14 @@ Compared with Komga, Stump, Mango and Atsumeru on 2026-08-15. Kavita handles man
 
 ## Known issues
 
+- **An EPUB's last collection becomes its series.** Kavita takes the last `belongs-to-collection` as the series and the last `group-position` as the volume, and ignores `collection-type` (`Kavita.Services/BookService.cs` `ParseInfo`, `develop`, read 2026-11-23). Standard Ebooks lists reading lists (`set`) after the series, so its books land under a list's name. Books with the same list position collapse into one book: 8 Sherlock Holmes books showed as one ([2026-11-23](../incidents/2026-11-23-kavita-classics-filed-under-reading-lists.md)). `epub-drop-sets` fixes the files.
 - **A white cover means a blank first page.** Kavita uses the first image named `cover` or `folder`, else the first image in natural order. Some files put a blank page first (Lucky★Star had `000.jpg` before the real `0000.jpg`). Check the first images in the archive before blaming Kavita. Remove the page in a new copy rather than in place ([2026-11-15](../incidents/2026-11-15-kavita-white-volume-covers.md)). Other folders that may have this: follow-up 50.
 - **Browsers keep old covers.** After a cover changes, a browser that showed the old one keeps showing it. A scan shows the new cover until the page is reloaded. A private window shows what the server has. Clearing the site's data in that browser fixes it.
 
 ## Runbooks
 
 - [Media libraries are empty, or nothing runs, after a reboot](../runbooks/media-libraries-empty-after-reboot.md)
+- [Kavita shows fewer books or volumes than are on disk](../runbooks/kavita-missing-volumes.md)
 
 ## Incidents
 
@@ -62,3 +64,4 @@ Compared with Komga, Stump, Mango and Atsumeru on 2026-08-15. Kavita handles man
 - [2026-10-30: slow to open manga under heavy traffic (server's Wi-Fi downlink at 7.3 Mbit/s)](../incidents/2026-10-30-server-wifi-downlink-stuck-at-mcs0.md)
 - [2026-11-01: only the last volume showed, because the series was split across two folders](../incidents/2026-11-01-kavita-series-split-across-two-folders.md)
 - [2026-11-15: white cover on every Lucky★Star volume (a blank first page in each CBZ)](../incidents/2026-11-15-kavita-white-volume-covers.md)
+- [2026-11-23: classic novels filed under reading-list names, one Sherlock Holmes book shown for eight](../incidents/2026-11-23-kavita-classics-filed-under-reading-lists.md)

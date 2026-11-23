@@ -3,7 +3,7 @@
 - **Date:** 2026-11-01
 - **Status:** resolved
 - **Service:** Kavita
-- **Runbook:** none (first occurrence)
+- **Runbook:** [Kavita shows fewer books or volumes than are on disk](../runbooks/kavita-missing-volumes.md) (written at the second occurrence, 2026-11-23)
 
 ## Symptom
 
