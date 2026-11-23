@@ -14,9 +14,11 @@
        the same path on both laptops is what lets saves restore).
     1. Reports it as already set up if a wrapped Ludusavi shortcut for it is on the Desktop.
     2. Works out the game's Ludusavi title: exact title, the manifest's installDir, normalized
-       title, then fuzzy matches (asks you to pick). If Ludusavi doesn't know the game and its
-       folder has a save folder (savedata, saves, ...), offers to add an entry to vn-manifest.yaml
-       (asks first; a dated copy of the file goes to your home folder).
+       title, then fuzzy matches (asks you to pick). If Ludusavi doesn't know the game, asks where
+       its saves are (offering save-like folders it finds in the game folder, or you drag/type the
+       path), turns that into a manifest path (<base>/..., <winAppData>/..., <winDocuments>/...,
+       <home>/AppData/LocalLow/...) and adds the entry to vn-manifest.yaml after you confirm
+       (a dated copy of the file goes to your home folder first).
     3. Previews a backup to see whether Ludusavi finds the saves, and lists the existing backups.
     4. Picks the game's exe: from an existing shortcut into the folder, else from the folder's
        exes (asks you when there's more than one).
@@ -191,37 +193,101 @@ function Get-SaveDirs([string]$GameDir) {
 
 function ConvertTo-YamlKey([string]$s) { '"' + (($s -replace '\\', '\\') -replace '"', '\"') + '"' }
 
-function Format-ManifestEntry([string]$Title, [string]$Rel) {
-  # Same shape as the existing entries in vn-manifest.yaml.
+# Same shape as the existing entries in vn-manifest.yaml; one "files" key per save path.
+function Format-ManifestEntry([string]$Title, [string[]]$Paths) {
   $t = ConvertTo-YamlKey $Title
-  (@(
-    "${t}:",
-    "  installDir:",
-    "    ${t}: {}",
-    "  files:",
-    ("    " + (ConvertTo-YamlKey "<base>/$Rel") + ":"),
-    "      tags:",
-    "        - save"
-  ) -join "`n") + "`n"
+  $lines = @("${t}:", "  installDir:", "    ${t}: {}", "  files:")
+  foreach ($p in $Paths) {
+    $lines += ("    " + (ConvertTo-YamlKey $p) + ":")
+    $lines += "      tags:"
+    $lines += "        - save"
+  }
+  ($lines -join "`n") + "`n"
 }
 
-# Offers to add the game to vn-manifest.yaml. Returns $true once Ludusavi knows it.
+# Manifest paths are globs: a literal [ or ] has to be written [[] or []].
+function ConvertTo-GlobLiteral([string]$s) {
+  -join ($s.ToCharArray() | ForEach-Object { if ($_ -eq '[') { '[[]' } elseif ($_ -eq ']') { '[]]' } else { [string]$_ } })
+}
+
+# C:\Users\alice\AppData\Roaming\Foo\Saves -> <winAppData>/Foo/Saves, C:\Games\X\savedata -> <base>/savedata, ...
+# The placeholders resolve to the right folder on each laptop, so the entry works on both.
+function ConvertTo-ManifestPath([string]$Path, [string]$GameDir) {
+  $p = [IO.Path]::GetFullPath($Path).TrimEnd('\')
+  $map = @(   # most specific first: Documents can sit under the home folder (OneDrive), and so on
+    @($GameDir, '<base>'),
+    @((Join-Path $env:USERPROFILE 'AppData\LocalLow'), '<home>/AppData/LocalLow'),
+    @([Environment]::GetFolderPath('LocalApplicationData'), '<winLocalAppData>'),
+    @([Environment]::GetFolderPath('ApplicationData'), '<winAppData>'),
+    @([Environment]::GetFolderPath('MyDocuments'), '<winDocuments>'),
+    @($env:PUBLIC, '<winPublic>'),
+    @($env:ProgramData, '<winProgramData>'),
+    @($env:windir, '<winDir>'),
+    @($env:USERPROFILE, '<home>')
+  )
+  foreach ($m in $map) {
+    $d = $m[0]; if (-not $d) { continue }
+    $d = $d.TrimEnd('\')
+    if ($p -ieq $d) { return $m[1] }
+    if (Test-Under $p $d) { return $m[1] + '/' + (ConvertTo-GlobLiteral ($p.Substring($d.Length + 1) -replace '\\', '/')) }
+  }
+  ConvertTo-GlobLiteral ($p -replace '\\', '/')
+}
+
+# Asks for one or more save paths (dragged or typed) and returns them as manifest paths.
+function Read-SavePaths([string]$GameDir) {
+  $paths = New-Object System.Collections.Generic.List[string]
+  Write-Host "  Where does it keep its saves? Drag the save folder (or file) into this window, or type its path,"
+  Write-Host "  then Enter. %APPDATA% and the like work, and a path without a drive letter means inside the game folder."
+  Write-Host "  Not sure? PCGamingWiki's 'Game data' section for the game lists it."
+  while ($true) {
+    $q = if ($paths.Count) { '  Another save path (or just Enter when done)' } else { '  Save path' }
+    $a = (Read-Host $q).Trim().Trim('"').Trim()
+    if (-not $a) { break }
+    $a = [Environment]::ExpandEnvironmentVariables($a)
+    if (-not [IO.Path]::IsPathRooted($a)) { $a = Join-Path $GameDir $a }
+    try { $a = [IO.Path]::GetFullPath($a).TrimEnd('\') } catch { Write-Warning "  Not a valid path: $a"; continue }
+    if ($a -ieq $GameDir.TrimEnd('\')) { Write-Warning "  That's the whole game folder. Give the save folder inside it."; continue }
+    if (Test-Path -LiteralPath $a -PathType Container) {
+      $bytes = (Get-ChildItem -LiteralPath $a -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+      if ($bytes -gt 500MB -and -not (Confirm-Step ("$a holds {0:N1} GB, a lot for saves. Use it anyway?" -f ($bytes / 1GB)))) { continue }
+    } elseif (-not (Test-Path -LiteralPath $a)) {
+      if (-not (Confirm-Step "$a doesn't exist (yet). Add it anyway?")) { continue }
+    }
+    $mp = ConvertTo-ManifestPath $a $GameDir
+    if ($mp -notmatch '^<') { Write-Warning "  It's outside the game folder and your user folders, so it's kept as a fixed path: the other laptop needs the same one." }
+    Write-Host "    -> $mp"
+    $paths.Add($mp)
+  }
+  $paths.ToArray()
+}
+
+# Asks where the saves are and adds the game to vn-manifest.yaml. Returns $true once Ludusavi knows it.
 function Add-ManifestEntry([string]$Folder, [string]$GameDir) {
-  $cand = @(Get-SaveDirs $GameDir)
-  if ($cand.Count -eq 0) {
-    Write-Host "  Ludusavi doesn't know this game, and its folder has no save folder (savedata, saves, ...)."
-    Write-Host "  - Never played it? Start it once from its own exe, save, quit, then run this again."
-    Write-Host "  - Saves in AppData or Documents? Find the path on PCGamingWiki and add it to $manifest"
-    Write-Host "    by hand, like this (with <winAppData>/..., <winDocuments>/... instead of <base>/...):"
-    Write-Host ((Format-ManifestEntry $Folder 'savedata') -replace '(?m)^(?=.)', '      ')
+  $cand = @(Get-SaveDirs $GameDir | ForEach-Object { Join-Path $GameDir ($_ -replace '/', '\') })
+  Write-Host "  Ludusavi doesn't know this game."
+  if (-not $Apply) {
+    Write-Host "  With -Apply it asks where the saves are and adds the game to vn-manifest.yaml."
+    if ($cand.Count) { Write-Host ("  Save-like folders in the game folder: " + ($cand -join ', ')) }
     return $false
   }
-  $rel = if ($cand.Count -eq 1) { $cand[0] } else { Select-Option "Which folder holds the saves?" $cand }
-  if (-not $rel) { return $false }
-  $entry = Format-ManifestEntry $Folder $rel
-  Write-Host "  Ludusavi doesn't know this game. Entry for vn-manifest.yaml (saves in $GameDir\$($rel -replace '/', '\')):"
+  if ($NoPrompt) { Write-Host "  Skipped (-NoPrompt): it needs the save path from you."; return $false }
+
+  $paths = @()
+  if ($cand.Count) {
+    $other = 'Somewhere else (drag or type the path)'
+    $pick = Select-Option "Where are its saves? Found in the game folder:" (@($cand) + $other)
+    if (-not $pick) { return $false }
+    if ($pick -ne $other) { $paths = @(ConvertTo-ManifestPath $pick $GameDir) }
+  } else {
+    Write-Host "  (Never played it, and no idea where it saves? Play once, save, quit, then run this again.)"
+  }
+  if ($paths.Count -eq 0) { $paths = @(Read-SavePaths $GameDir) }
+  if ($paths.Count -eq 0) { Write-Host "  No save path given: skipped."; return $false }
+
+  $entry = Format-ManifestEntry $Folder $paths
+  Write-Host "  Entry for ${manifest}:"
   Write-Host ($entry -replace '(?m)^(?=.)', '    ')
-  if (-not $Apply) { Write-Host "  Would add it (with -Apply)."; return $false }
   if (-not (Confirm-Step "Add it?")) { return $false }
 
   if (-not $script:ManifestBackedUp) {
