@@ -1,7 +1,7 @@
 # Syncthing
 
 ```
-Status:     live (since 2026-11-22; the Omen paired, the Surface not yet)
+Status:     live (since 2026-11-22; the Omen and the Surface both paired)
 Host:       homelab
 Exposure:   tailnet-only (host network: the GUI binds 127.0.0.1:8384 behind Caddy; the sync port *:22000
             is filtered by ufw, which only lets it in on tailscale0)
@@ -14,7 +14,7 @@ Verified:   2026-11-22
 
 ## What it's for
 
-Game saves follow the user between the two Windows laptops: the HP Omen, and the Surface (Windows since 2026-11-22, `laptop-3`; not paired yet, follow-up 53). [Ludusavi](https://github.com/mtkennerly/ludusavi) runs on each laptop. It restores a game's saves before each launch and backs them up into `C:\GameSaves\ludusavi` when the game exits. Syncthing keeps that folder the same on both laptops and on homelab. homelab is the always-on peer, because only one laptop is on at a time. It keeps staggered file versions, and its copy sits in `media/games/saves`, which restic backs up every night.
+Game saves follow the user between the two Windows laptops: the HP Omen, and the Surface (Windows since 2026-11-22, `laptop-3`; paired the same day, follow-up 53). [Ludusavi](https://github.com/mtkennerly/ludusavi) runs on each laptop. It restores a game's saves before each launch and backs them up into `C:\GameSaves\ludusavi` when the game exits. Syncthing keeps that folder the same on both laptops and on homelab. homelab is the always-on peer, because only one laptop is on at a time. It keeps staggered file versions, and its copy sits in `media/games/saves`, which restic backs up every night.
 
 ### How a save moves between laptops
 
@@ -83,8 +83,8 @@ Researched on 2026-11-22: [Research: game save sync](../research/game-save-sync.
 - **Device ID** of homelab: `AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA-AAAAAAA`. It isn't a secret: a device can only connect once the other side has accepted it.
 - **Devices** (verified 2026-11-22, follow-up 52):
   - `omen`: the Omen's Windows (`desktop-pc`, `192.0.2.11`), ID `BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB-BBBBBBB`. On homelab its address is `dynamic`, and it dials in from its own port 22000 (`"connected": true`, client `v2.1.7`). The extra connections from high ports are Syncthing v2's parallel connections.
-  - The Surface isn't paired yet (follow-up 53).
-- **Folders:** one, `ludusavi` (label and ID), path `/saves`, type `sendreceive`, staggered versioning with `maxAge` `31536000` (365 days, upstream's default), shared with `omen` (verified 2026-11-22). Versions go to `/saves/.stversions`. On the first day it kept the replaced `vn-manifest.yaml` and `Hentai Prison/mapping.yaml` there. The laptops have no versioning, because homelab keeps the history.
+  - `surface`: the Surface's Windows (`laptop-3`, `192.0.2.12`), ID `CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC-CCCCCCC`. Added on 2026-11-22 (follow-up 53) with `syncthing cli config devices add --device-id … --name surface`, address `dynamic`. It dials in from its port 22000 (`"connected": true`, client `v2.1.7`). The backup from before is `config.xml.bak-20261122-53`.
+- **Folders:** one, `ludusavi` (label and ID), path `/saves`, type `sendreceive`, staggered versioning with `maxAge` `31536000` (365 days, upstream's default), shared with `omen` and `surface` (verified 2026-11-22; `surface` added with `syncthing cli config folders ludusavi devices add --device-id …`). Versions go to `/saves/.stversions`. On the first day it kept the replaced `vn-manifest.yaml` and `Hentai Prison/mapping.yaml` there. The laptops have no versioning, because homelab keeps the history.
 - **Caddy:** `@sync host sync.example.com` → `reverse_proxy localhost:8384 { header_up Host {upstream_hostport} }`. Syncthing only accepts a localhost `Host` header while its GUI is bound to localhost, and the header rewrite satisfies that check, as in upstream's [reverse proxy docs](https://docs.syncthing.net/users/reverseproxy.html) and the [`gui.insecureSkipHostcheck`](https://docs.syncthing.net/users/config.html) entry. `curl -sI https://sync.example.com` gave `HTTP/2 200` on 2026-11-22.
 - **Homepage:** a tile in instance a, under Management & Development, with `siteMonitor: http://localhost:8384/rest/noauth/health`.
 - **Uptime Kuma:** an HTTP monitor on `http://localhost:8384/rest/noauth/health` with "Kuma Alert" ticked (user, 2026-11-22).
@@ -108,7 +108,9 @@ Each laptop gets:
 - **SyncTrayzor v2** (GermanCoding's fork), for Syncthing.
 - **Tailscale.**
 
-Every game is installed to `C:\Games\<Title>`, the same path on both laptops, and the Windows user name is the same on both. Each game's shortcut runs `ludusavi wrap --name "<title>" --force --ask-downgrade --gui -- "C:\Games\<Title>\<game>.exe"`. The steps for adding a VN and for switching laptops are in the [research note](../research/game-save-sync.md#adding-a-new-vn). The Surface's setup is follow-up 53.
+Every game is installed to `C:\Games\<Title>`, the same path on both laptops, and the Windows user name is the same on both. Each game's shortcut runs `ludusavi wrap --name "<title>" --force --ask-downgrade --gui -- "C:\Games\<Title>\<game>.exe"`. The steps for adding a VN and for switching laptops are in the [research note](../research/game-save-sync.md#adding-a-new-vn). Both laptops are set up (the Omen in follow-up 52, the Surface in 53).
+
+**Usage reporting is off on every device**, as are discovery, relays and NAT traversal: `urAccepted` is `-1`. On 2026-11-22 it was found on (`3`) on all three ([incident](../incidents/2026-11-22-syncthing-usage-reporting-on.md)). On a new device, check it in the GUI under Settings → General, or read `<urAccepted>` from `config.xml` with a filter (`grep -o` / `Select-String`).
 
 **The Omen's Windows** (set up 2026-11-22, follow-up 52, everything run as `alice`, bob's account):
 - **SyncTrayzor** 2.2.0 (x64) is in `C:\Program Files\SyncTrayzor\`. It bundles Syncthing v2.1.7, at `%APPDATA%\SyncTrayzor\syncthing.exe`. The installer isn't code-signed, but its SHA-512 matched the release's `sha512sum.txt.asc`. Syncthing's home is `C:\Users\alice\AppData\Local\Syncthing\`, and its `config.xml` holds an API key, so filter it with `Select-String` for the tag you need.
@@ -128,6 +130,25 @@ Every game is installed to `C:\Games\<Title>`, the same path on both laptops, an
 - **What was done for a new game:** a `ludusavi backup --force "<title>"` before its first wrapped launch, so the first restore finds a backup equal to the live save. Whether `wrap` copes with a game that has no backup yet wasn't tested.
 - **Retire the old copy when a game moves into `C:\Games`.** A copy left elsewhere, with its own shortcut, is played without Ludusavi ([2026-11-22](../incidents/2026-11-22-ludusavi-test-played-old-game-copy.md)).
 
+**The Surface's Windows** (`LAPTOP-3`, an Intel Surface Laptop 5, so x64 builds; set up 2026-11-22, follow-up 53, everything run as `alice`):
+- **SyncTrayzor** 2.2.0 (x64) is in `C:\Program Files\SyncTrayzor\`, the same release as the Omen's. It bundles Syncthing v2.1.7. The installer's SHA-512 matched `sha512sum.txt.asc`. The installer and checksum file are in `Downloads\fu53\`. Syncthing's home is `C:\Users\alice\AppData\Local\Syncthing\`, with the GUI on `127.0.0.1:8384`. The backup of its first config is `config.xml.bak-20261122`.
+- **Syncthing options**, set through the local REST API (`PATCH /rest/config/options`, with the API key read from `config.xml` and never printed): `globalAnnounceEnabled`, `localAnnounceEnabled`, `relaysEnabled`, `natEnabled` and `announceLANAddresses` are `false`, and `urAccepted` is `-1`. homelab is added at `tcp://192.0.2.10:22000`. There was no default folder to remove (verified 2026-11-22).
+- **The `ludusavi` folder** is at `C:\GameSaves\ludusavi`: Send & Receive, shared with homelab only, no versioning. It synced 42 files (2.8 MB) within seconds.
+- **Ludusavi** v0.31.0 is portable, at `C:\Tools\ludusavi\ludusavi.exe`. The zip's SHA-256 matched the GitHub release's digest. `%APPDATA%\ludusavi\config.yaml` matches the Omen's:
+  - `backup.path` and `restore.path` are `C:/GameSaves/ludusavi`.
+  - A `store: other` root `C:/Games` sits next to the auto-detected Steam and Microsoft roots. There's no Epic or Ubisoft here.
+  - `manifest.secondary` is `C:/GameSaves/ludusavi/vn-manifest.yaml`.
+  - Retention is 2 full and 5 differential.
+  - The defaults it replaced are in `config.yaml.bak-20261122`. The file was edited by hand, and `ludusavi config show` read it back.
+- **Games set up:** Hentai Prison, from the user's `HENTAI PRISON Update.zip`, extracted in `Downloads`. Its inner build folder `hp_fullmaster_20250701` was **moved** to `C:\Games\Hentai Prison`, so `HENPRI.exe` is at the top and no second copy exists (22 files, 6.65 GB). The zip and its two empty folders are left in `Downloads`. The game had never been started there. Its shortcut is `Desktop\Hentai Prison.lnk`: target `C:\Tools\ludusavi\ludusavi.exe`, the same `wrap` arguments as the Omen's, and Start in `C:\Games\Hentai Prison`. Its first launch was the wrapped one, which restored the Omen's 30 save files into `savedata`.
+- **The builds differ:** the Surface has `hp_fullmaster_20250701`, the Omen `…20250630`. Saves load both ways (switch test below). Moving the Omen to the same build keeps it that way for later patches, but isn't needed.
+- **Switch test, 2026-11-22.** All three steps passed, with no Ludusavi dialog and no conflict files:
+  1. On the Omen, a new save was made. It arrived on the Surface as `backup-20261123T065252Z-diff`.
+  2. On the Surface, the wrapped launch restored it, and the Omen's save loaded. The new `save0016` reached homelab in `backup-20261123T065423Z-diff`, and `.stversions` kept each replaced `mapping.yaml`.
+  3. Back on the Omen, `save0016` loaded.
+
 ## Incidents
+
+- [2026-11-22: Syncthing usage reporting was on, on every device](../incidents/2026-11-22-syncthing-usage-reporting-on.md)
 
 - [2026-11-22: the first Ludusavi test played the old copy of the game](../incidents/2026-11-22-ludusavi-test-played-old-game-copy.md)

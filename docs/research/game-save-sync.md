@@ -18,7 +18,7 @@ Repo numbers are from the GitHub API on 2026-11-22 unless dated otherwise. "Open
 
 ## Summary
 
-**Decided 2026-11-22:** the recommended setup below, with plain wrapped shortcuts, no Playnite and no GOG Galaxy cloud (Brief, Q16–Q23). **Installed 2026-11-22:** [Syncthing](../services/syncthing.md) on homelab. **The Omen's Windows was set up the same day** (follow-up 52): SyncTrayzor, Ludusavi, and one VN tested end to end. The Surface is follow-up 53.
+**Decided 2026-11-22:** the recommended setup below, with plain wrapped shortcuts, no Playnite and no GOG Galaxy cloud (Brief, Q16–Q23). **Installed 2026-11-22:** [Syncthing](../services/syncthing.md) on homelab. **The Omen's Windows was set up the same day** (follow-up 52): SyncTrayzor, Ludusavi, and one VN tested end to end. **The Surface's Windows followed that evening** (follow-up 53), and a switch test went Omen → Surface → Omen with Hentai Prison without a conflict ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)).
 
 1. **Recommended: Ludusavi on each laptop, wrapped around every game launch, with its backup folder synced by Syncthing through a new Syncthing container on homelab.**
    - [Ludusavi](https://github.com/mtkennerly/ludusavi) knows where saves live, from a manifest built from PCGamingWiki. It also handles registry saves, which no file-sync tool can.
@@ -240,7 +240,7 @@ Out of scope. Ludusavi runs on Linux, but it "does not automatically support bac
 
 ## Open questions and Unverified
 
-- Whether the Windows user names on the HP Omen and the Surface match. If not, redirects are needed.
+- ~~Whether the Windows user names on the HP Omen and the Surface match~~: both are `alice` (Q18), and the Omen's backups restored on the Surface without redirects (2026-11-22).
 - ~~What the existing 1.1 GB in `media/games/saves` is~~: per-game folders from before, mostly non-VN games (ArmoredCore6, EldenRing, Falcom, Team Cherry and others; listed 2026-11-22). The new data is in `ludusavi/`, and the archive is left alone.
 - Whether Nextcloud can write to `media/games/saves` as uid 33, and the games mount's name in Nextcloud (runner-up and option C).
 - Whether Nextcloud keeps versions for files on this External storage (runner-up).
