@@ -14,7 +14,7 @@ Verified:   2026-10-28
 
 ## What it's for
 
-Push notifications to the iPhone. Today the only sender is [Uptime Kuma](uptime-kuma.md): "Kuma Alert" publishes when a monitor goes down or comes back. bob gets no alerts; they're a User, not an operator.
+Push notifications to the iPhone. Two senders, both to Kuma's topic. [Uptime Kuma](uptime-kuma.md): "Kuma Alert" publishes when a monitor goes down or comes back. Since 2026-11-23, `wifi-rate-check.timer` on the host also publishes, when the Wi-Fi downlink rate is stuck low (follow-up 35; [host page, Network](../hosts/homelab.md#network)). bob gets no alerts; they're a User, not an operator.
 
 ## Why this one
 
@@ -36,7 +36,7 @@ Self-hostable, with an iOS app, and Uptime Kuma has a built-in provider for it. 
   | `NTFY_CACHE_FILE` | `/var/cache/ntfy/cache.db` | host: `~/docker/ntfy/cache/cache.db` |
   | `NTFY_CACHE_DURATION` | `12h` | messages older than this are gone |
 
-- **Users:** only `alice`, declared in `.env`. `.env` holds just its bcrypt hash; the plaintext password is in Vaultwarden. Uptime Kuma logs in with it or with a token, stored in Kuma's notification settings.
+- **Users:** only `alice`, declared in `.env`. `.env` holds just its bcrypt hash; the plaintext password is in Vaultwarden. Uptime Kuma logs in with the password, stored in Kuma's notification settings: ntfy had no tokens before 2026-11-23. **Tokens** (verified 2026-11-23): one, labelled `wifi-rate-check`, for `alice`. It's kept in `/etc/wifi-rate-check.env` on the host. Made with `sudo docker exec ntfy ntfy token add --label=<label> alice`, which works although the user is declared in `.env` (ntfy 2.28.0). Count them without printing them: `sudo docker exec ntfy ntfy token list | grep -c tk_`.
 - **Data:** `cache/` is disposable. `lib/user.db` holds users and tokens. Both are bind mounts inside `~/docker`, so restic backs them up.
 
 ### The phone

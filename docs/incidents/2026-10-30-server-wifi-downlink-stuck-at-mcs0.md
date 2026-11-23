@@ -78,7 +78,9 @@ iw dev wlp130s0 link | grep -E 'signal|rx bitrate|tx bitrate'
 ping -c 10 -q 198.51.100.1 | tail -1
 ```
 
-`rx bitrate` under about 50 Mbit/s (HE-MCS 0–2) together with a router ping in the tens of ms means the same thing. Reconnect Wi-Fi as above. Detecting it automatically is follow-up 35.
+`rx bitrate` under about 50 Mbit/s (HE-MCS 0–2) together with a router ping in the tens of ms means the same thing. Reconnect Wi-Fi as above.
+
+Since 2026-11-23 it's detected automatically (follow-up 35, done). `wifi-rate-check.timer` checks `rx bitrate` every 5 minutes. After two readings in a row under 50 Mbit/s, it sends "homelab Wi-Fi slow" to the phone through ntfy. Details are in the [host page's Network section](../hosts/homelab.md#network).
 
 ## Found on the way
 
