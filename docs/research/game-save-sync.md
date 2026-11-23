@@ -123,6 +123,8 @@ services:
 
 ### Adding a new VN
 
+Since 2026-11-22, [`tools/ludusavi-setup-games.ps1`](../../tools/ludusavi-setup-games.ps1) does steps 2, 4 and the first backup for every game in `C:\Games` ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)). By hand:
+
 1. Install it from `media/games/setups` to `C:\Games\<Title>` on the laptop you're on.
 2. In the Ludusavi GUI, search the title and run a backup preview. If the save files show up, there's nothing to configure.
 3. If not, add an entry to `C:\GameSaves\ludusavi\vn-manifest.yaml`. Use the [manifest format](https://github.com/mtkennerly/ludusavi-manifest#format) placeholders (`<base>`, `<winAppData>`, `<winDocuments>`, …). Find the save folder from the PCGamingWiki page or the engine table below.
