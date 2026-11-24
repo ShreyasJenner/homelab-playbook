@@ -30,7 +30,7 @@
 
 ## Fix
 
-- **Causes 1 and 2:** rename the files to the anime naming format. In Jellyfin, put TheTVDB first for that library, then the show's ⋯ → Identify, or Refresh metadata → Replace all metadata.
+- **Causes 1 and 2:** rename the files with absolute episode numbers. Jellyfin kept watch progress through a rename after a library scan (27 series, 2026-11-24). In Jellyfin, put TheTVDB first for that library, then the show's ⋯ → Identify, or Refresh metadata → Replace all metadata.
 - **Cause 3:** point the library at the identity-mounted path. For symlinks, mount the target folder at its own host path in `~/docker/jellyfin/docker-compose.yml`, then `sudo docker compose up -d`.
 - **Cause 4:**
   ```bash
