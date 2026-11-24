@@ -32,6 +32,8 @@ The original requirements were to run Vaultwarden, Jellyfin (or Plex), Nextcloud
 
 fstab mounts everything by UUID, so it doesn't matter which disk comes up as `sda` or `sdb`. There's no `x-systemd.automount`, so a USB disk that's plugged back in stays unmounted until `sudo mount <mountpoint>`.
 
+**The 4 TB disk's root reserve is 1%** (9,767,457 blocks, about 37 GiB), down from ext4's default 5% (48,837,286 blocks, 186 GiB) on 2026-11-24 with `tune2fs -m 1` (follow-up 70). The reserve is only usable by root, and every container writes as UID 1000, so on a media disk it was wasted space. Free space went from 1.1 to 1.3 TiB (68% → 66% used). Verified 2026-11-24. The same day's clean-up left it at **2.1 of 3.6 TiB (59%), 1.5 TiB free**. It deleted Twin Peaks, unneeded extras and six game installers (follow-up 70). Undo: `sudo tune2fs -m 5 "$(findmnt -no SOURCE /mnt/hdd-4tb)"`.
+
 The NVMe logged read errors on 2026-10-21 at 01:34 (`I/O Error (sct 0x3 / sc 0x71)`, which the kernel logs for commands it aborted itself, usually during a controller reset). Whether it happened again isn't known (follow-up 48).
 
 **Docker won't start without the 4 TB disk.** `docker.service` has `RequiresMountsFor=/mnt/hdd-4tb`. Before that was added, the disk sometimes enumerated too late at boot and the containers started against the empty mountpoint on the NVMe. Now, if the disk doesn't mount, *every* service is down, not just the media ones. The backup disk isn't required.
