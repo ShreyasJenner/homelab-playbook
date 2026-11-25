@@ -36,4 +36,4 @@ Ports published by Docker get Docker's own iptables rules, which apply before uf
 Bind each published port to loopback (`"127.0.0.1:<host>:<container>"` in each compose file), so Caddy, which reaches services on `localhost`, is the only way in. Exceptions to check before changing anything:
 
 - ~~**Nextcloud `8080` and Euro-Office `9917`**: they call each other on the LAN IP.~~ No longer an exception since 2026-11-18. They call each other on the `office` Docker network (follow-up 37), and Funnel and Caddy reach them on `localhost`, so both ports can bind `127.0.0.1` like the rest.
-- **Jellyfin `7359/udp`** (client discovery on the LAN) and anything else that's meant to be found on the LAN.
+- ~~**Jellyfin `7359/udp`** (client discovery on the LAN)~~: no longer an exception. The discovery port (published as `7461/udp` by mistake) was removed on 2026-11-24 (follow-up 24), so Jellyfin publishes only `8167/tcp`. Check anything else that's meant to be found on the LAN.

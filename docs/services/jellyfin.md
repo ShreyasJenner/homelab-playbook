@@ -3,12 +3,12 @@
 ```
 Status:     live
 Host:       homelab
-Exposure:   tailnet-only (intended); 8167/tcp and 7461/udp are published on 0.0.0.0, so also reachable from the home LAN
+Exposure:   tailnet-only (intended); 8167/tcp is published on 0.0.0.0, so also reachable from the home LAN
 URL:        https://movies.example.com
 Config:     ~/docker/jellyfin/ (docker-compose.yml, .env, config/, cache/)
 Depends on: the media folders on the 4 TB HDD
 Per-User:   no; one instance, an account per User
-Verified:   2026-11-23 (five films' external subtitles); 2026-11-19 (mounts, library paths, playback); the rest 2026-10-28
+Verified:   2026-11-24 (published ports); 2026-11-23 (five films' external subtitles); 2026-11-19 (mounts, library paths, playback); the rest 2026-10-28
 ```
 
 ## What it's for
@@ -21,7 +21,8 @@ For watching movies. [Navidrome](navidrome.md) stays the music server; Jellyfin 
 
 ## How it's set up
 
-- Image `jellyfin/jellyfin` (untagged, so `latest`), `user: ${UID}:${GID}` (1000), host port `8167` → `8096`, and `7461/udp` → `7359/udp` for client discovery.
+- Image `jellyfin/jellyfin` (untagged, so `latest`), `user: ${UID}:${GID}` (1000), host port `8167` → `8096` (`TCP_HOST_PORT`/`TCP_CONTAINER_PORT` in `.env`).
+- **No discovery port (since 2026-11-24, follow-up 24).** It had been published as `7461/udp` → `7359/udp`. It was dropped rather than fixed: Jellyfin is tailnet-only, LAN discovery doesn't cross Tailscale, follow-up 4 will bind published ports to `127.0.0.1` anyway, and a broadcast probably isn't forwarded into a bridge-network container. Apps connect by typing `https://movies.example.com`. The compose line `${UDP_HOST_PORT}:${UDP_CONTAINER_PORT}/udp` and both `.env` variables are gone. After the recreate, `docker port` shows only `8096/tcp -> 8167`, nothing listens on UDP `7359` or `7461`, and `/health` is `Healthy` locally and returns 200 through Caddy. Backups: `docker-compose.yml.bak-20261124`, `.env.bak-20261124`.
 - `./config` (including plugins) and `./cache` are bind mounts. `extra_hosts: host.docker.internal:host-gateway`.
 - **Identity mounts** (read-only, host path = container path): `/mnt/hdd-4tb/media/{anime,anime_movies,tv_shows,movies}`, set in `.env` as `MEDIA_PATH_1` to `MEDIA_PATH_4`. **Library paths in Jellyfin are these full paths**, not `/media` ([2026-09-04](../incidents/2026-09-04-jellyfin-symlinked-show-not-found.md)). Verified 2026-11-19: the four libraries point at exactly these folders.
 - **The media is hardlinks, not symlinks.** TV and anime were converted on 2026-10-22, and movies and anime movies on 2026-11-01. The mounts that only existed so that symlinks resolved were removed on 2026-11-19, along with their `MEDIA_SYMLINK_PATH_1..3` variables. Backups: `docker-compose.yml.bak-20261119`, `.env.bak-20261119`. Before the change, the four folders held 0 symlinks. After it, 0 links dangle inside the container, `/health` is `Healthy`, and a film, an episode and an anime movie play (user, 2026-11-19). **A symlink added to `media/` now dangles inside Jellyfin**, so use hardlinks ([runbook](../runbooks/media-file-missing-in-container.md)).
@@ -30,10 +31,6 @@ For watching movies. [Navidrome](navidrome.md) stays the music server; Jellyfin 
 - **The TheTVDB plugin is installed** (`config/plugins/TheTVDB_24.0.0.0`), for anime episode numbering.
 - Uptime Kuma checks `http://localhost:8167/health`.
 - **Not backed up on purpose:** the TV, anime and movie files are too large. `config/` is backed up with `~/docker`.
-
-## Gaps
-
-- **The discovery port is published as `7461`**, not `7359`, so apps on the LAN probably can't find the server automatically. Typing the address works. It's set by `UDP_HOST_PORT` in `.env`.
 
 ## Runbooks
 
