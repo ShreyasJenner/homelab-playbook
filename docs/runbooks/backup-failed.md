@@ -31,6 +31,7 @@ sudo docker ps -a --filter status=exited --format '{{.Names}}'     # did every c
 | `ERROR: restic backup failed (exit N)` | Restic itself failed: a stale lock after a power cut, a full disk, or a repo problem. |
 | `ERROR: restic check failed; NOT mirroring to B2` | The local repo has an error. B2 is deliberately left untouched. |
 | `ERROR: B2 sync failed` | rclone couldn't reach B2, or the key or config is wrong. |
+| `WARNING: backup disk N% full (85% or more)` | The backup and B2 sync worked, but the backup disk is 85% full or more, so the run ends with exit 1 to send the email (since 2026-11-24). |
 | `WARNING: previous B2 sync still running` | The last sync was still uploading (not a failure). |
 | `WARNING: failed to start <dir>` | A project didn't come back up after the backup. |
 
@@ -47,6 +48,7 @@ sudo docker ps -a --filter status=exited --format '{{.Names}}'     # did every c
   sudo rclone --config /home/alice/.config/rclone/rclone.conf lsd backblaze:
   ```
   rclone as a normal user gets "permission denied", because the repo is root-only.
+- **Backup disk 85% full:** today's snapshot is fine. Time for the bigger disk (follow-up 71). Until it arrives, the space is freed by forgetting snapshots retention doesn't thin, then pruning. `$R snapshots --group-by paths --compact` lists the groups, and old path sets no longer get new snapshots. **Before any `forget`, copy the snapshot files, and make the `forget` stop unless the copy succeeded.** Run the copy inside `sudo sh -c '…'`, because a glob into the root-only repo expands to nothing in your own shell ([incident](../incidents/2026-11-24-restic-forget-ran-after-failed-backup-copy.md)). Run `prune --dry-run` first, then `prune` in a transient unit.
 - **A project didn't restart:** `cd ~/docker/<stack> && sudo docker compose up -d`.
 
 Run the whole backup again by hand:
@@ -66,3 +68,4 @@ The journal ends with "Backup finished (exit 0)", `$R snapshots --compact | tail
 - [2026-11-09: backup disk missing after the server was moved](../incidents/2026-11-09-backup-disk-missing-after-move.md) (five nights without a backup)
 - [2026-11-15: a seed run left a stale lock after logout](../incidents/2026-11-15-restic-seed-stale-lock-after-logout.md) (removed before the nightly run)
 - [2026-10-22: rclone sync to B2 denied](../incidents/2026-10-22-rclone-sync-permission-denied.md)
+- [2026-11-24: a `forget` ran after its backup copy had failed](../incidents/2026-11-24-restic-forget-ran-after-failed-backup-copy.md) (freeing space; recovered from B2)

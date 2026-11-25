@@ -54,14 +54,6 @@ Check: no `guest` line on either. As `guest`, `Get-ChildItem C:\Users\alice` giv
 
 **47. The backup disk's loose plug.** Physical, nothing to run. Replace the USB 3.0 Micro-B cable, and relieve the strain on the connector (tape the cable to the case, or use a right-angle plug). After any move, run `lsblk -o NAME,MODEL,MOUNTPOINT`: both USB disks should be listed, and if `/mnt/backup-hdd` isn't mounted, `sudo mount /mnt/backup-hdd`. Check: after a reboot, the kernel log has two `USB HDD` lines: `sudo journalctl -k -b --no-pager | grep -c 'Product: USB HDD'` prints `2`.
 
-**49. Backup disk space.** About 100 GiB a week (2026-11-15), so it's urgent: full around early December. **Bigger disk** (4 TB): plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1`, mount it at a temporary path, then, with the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. **Stopgap:** `$R snapshots --compact` → `$R forget <ids of the old combined snapshots except the newest>` → `$R prune --dry-run` first, to see how much it frees. Read-only first:
-```bash
-df -h /mnt/backup-hdd | tail -1
-R="sudo restic -r /mnt/backup-hdd/restic-repo --password-file /root/.config/restic/password"
-$R stats --mode raw-data | tail -4
-```
-Simplest guard: before `restic backup` in the script, after a dated `cp -p` backup of it, add `u=$(df --output=pcent /mnt/backup-hdd | tail -1 | tr -dc 0-9); [ "$u" -ge 85 ] && log "WARNING: backup disk ${u}% full"`. A warning in the journal reaches nobody: follow-up 28 (done) only emails when the run exits non-zero. So either set `final_rc=1` when it fires, so the run still backs up but ends non-zero and the "restic nightly" check emails, or have the line send an ntfy message. Undo: restore the `.bak`.
-
 **41. healthchecks.io timing:** in the healthchecks.io dashboard, open the Kuma heartbeat check and note Period and Grace. Kuma pings every 60 s, so a grace of about 10 minutes covers a normal backup with margin. Record the values on the Uptime Kuma page.
 
 **5. The restic password.** Airplane-mode test: open Bitwarden offline and unlock with PIN or biometrics. Make a copy that doesn't depend on the server (for example on paper); `sudo cat /root/.config/restic/password` only while writing it down, and never paste it.
@@ -106,6 +98,8 @@ nano docker-compose.yml   # invidious-db: - ./postgresdata:/var/lib/postgresql/d
 sudo docker compose up -d && sudo docker compose logs --tail 20 invidious-db
 ```
 Check: log in, and the subscriptions are there. Once a backup has run, `sudo docker volume rm invidious_postgresdata`.
+
+**71. A bigger backup disk** (4 TB), once the script's 85% warning fires. Read-only first: `df -h /mnt/backup-hdd | tail -1`, then `lsblk -o NAME,SIZE,MODEL,LABEL,MOUNTPOINT` to find the new disk. Plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1` (check the device twice: `sdX` changes between boots), and mount it at a temporary path. With the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move -p RequiresMountsFor=/mnt/backup-hdd rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, run `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. Keep the old disk untouched until a nightly run on the new one has passed.
 
 ## 3. Maintenance
 

@@ -10,7 +10,7 @@ Units:      restic-docker-backup.timer → restic-docker-backup.service (/etc/sy
 Repo:       /mnt/backup-hdd/restic-repo (1 TB USB backup disk), mirrored to B2 bucket restic-backups
 Secrets:    restic password: /root/.config/restic/password (600, root); B2 key: rclone.conf (see below)
 Depends on: the backup disk mounted with its .backup-drive marker; the 4 TB disk (media paths); rclone and B2
-Verified:   2026-11-16
+Verified:   2026-11-24
 ```
 
 ## What it's for
@@ -65,7 +65,7 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
    ExecStartPre=-/bin/sh -c '[ -n "$$HC_URL" ] && curl -fsS -m 10 --retry 3 -o /dev/null "$$HC_URL/start"'
    ExecStopPost=-/bin/sh -c '[ -n "$$HC_URL" ] || exit 0; if [ "$$EXIT_CODE" = exited ]; then s=$$EXIT_STATUS; else s=fail; fi; curl -fsS -m 10 --retry 5 -o /dev/null "$$HC_URL/$$s"'
    ```
-   The script exits non-zero when the backup disk or its marker is missing, when either `restic backup` fails (other than exit 3), when `restic check` fails, and when the B2 sync fails. It exits 0 on restic's exit 3 (some files unreadable) and when an earlier B2 sync is still running (99). Both of those are warnings in the journal only. `systemctl show` prints `$$` as written; systemd turns it into `$` when it runs the line.
+   The script exits non-zero when the backup disk or its marker is missing, when either `restic backup` fails (other than exit 3), when `restic check` fails, when the B2 sync fails, and, since 2026-11-24, when the backup disk is 85% full or more (follow-up 49). That check is one line just before `log "Backup finished`, so it runs after the backup and the sync. It logs `WARNING: backup disk N% full (85% or more)` and sets the exit code to 1 unless an earlier failure has already set one. It exits 0 on restic's exit 3 (some files unreadable) and when an earlier B2 sync is still running (99). Both of those are warnings in the journal only. `systemctl show` prints `$$` as written; systemd turns it into `$` when it runs the line.
 
 **Excluding something:** put an empty `.nobackup` file in the folder. Loki's and Prometheus's data folders have one (2026-10-28). Their older data stays in existing snapshots until retention removes them.
 
@@ -75,6 +75,13 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
 - **The B2 application key:** in `/home/alice/.config/rclone/rclone.conf` (remote `backblaze`), restricted to the one bucket. The file also still holds an old `onedrive` remote and token.
 - **The healthchecks.io ping URL:** `/root/.config/restic/healthchecks.env` (600, root), one line `HC_URL=<RESTIC_PING_URL>`. It's a credential: anyone with it can mark the check up or down. The real value is also in the healthchecks.io dashboard (check "restic nightly"). It's an `EnvironmentFile` rather than an `Environment=` line, so `systemctl show` lists only the file's path.
 - The repo itself contains every `.env` file, encrypted by restic.
+
+### State on 2026-11-24
+
+- **The backup disk: 592 of 916 GB (68%), 279 GB free**, after follow-up 49. 28 snapshots, `restic check` clean.
+- **Growth is about 1.7 GB a night,** not the ~100 GiB a week estimated on 2026-11-15: 598 → 613 GB from 11-15 to 11-24. `docker` adds mostly under 1 GiB a night (9.8 GiB on 11-23, when `syncthing` first appeared), and `media` adds nothing most nights (3.4 GiB on 11-19, 4.3 GiB on 11-23). The earlier estimate came from manga bursts and the VN seed, and one burst can still add about 100 GiB in a night.
+- **The 9 oldest combined snapshots (2026-10-11 to 10-31) were forgotten and pruned:** 21.6 GiB freed, 613 → 592 GB. `065ab845` (2026-11-01) is kept as the last combined snapshot, the oldest restore point for `~/docker`. The step meant to back up their snapshot files failed unnoticed, and the undo was recovered from B2 ([incident](../incidents/2026-11-24-restic-forget-ran-after-failed-backup-copy.md)).
+- The script backup from that change is `restic-docker-backup.sh.bak-20261124`.
 
 ### State on 2026-11-16
 
@@ -90,7 +97,7 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
 
 - Each night now makes two snapshots: `docker` (`~/docker`, 63.9 GiB) and `media` (329.0 GiB). The first split run, on 2026-11-02, took 42 s for `~/docker` and 2 s for the media.
 - The first `docker` and `media` snapshots were seeded by hand on 2026-11-01 with `--parent` set to the last combined snapshot. Without that, neither new path set would have had a parent, and the first `~/docker` run would have read all 64 GiB with the stacks stopped. The `docker` seed was taken with the databases live, so it was forgotten once the 2026-11-02 run had worked.
-- The 10 combined snapshots (2026-10-11 to 2026-11-01, `~/docker` and media together) are a path set of their own, which `forget` keeps applying the policy to. No new snapshots join it, so it won't be thinned beyond what the policy keeps.
+- The 10 combined snapshots (2026-10-11 to 2026-11-01, `~/docker` and media together) are a path set of their own, which `forget` keeps applying the policy to. No new snapshots join it, so it won't be thinned beyond what the policy keeps. On 2026-11-24 all but the newest (`065ab845`) were forgotten by hand (follow-up 49).
 - On 2026-10-28: repo 207 GB on the 916 GB backup disk (24% used).
 - B2 has space alerts, but no cap.
 - The latest snapshot contains the data of Nextcloud, Vaultwarden, Gitea, Memos, Mindwtr, Actual Budget, Uptime Kuma and ntfy.
@@ -120,7 +127,7 @@ A bare `latest` is the newest snapshot of any kind, which is usually the `media`
 
 - **Downtime still depends on `~/docker`.** A big change there (a large Nextcloud upload, or a stack folder moved or renamed so restic has no parent for it) still keeps every stack down while restic reads it. Media no longer does (follow-up 40, done 2026-11-02).
 - **A stack that doesn't start again after the backup doesn't alert.** The script only logs `WARNING: failed to start <dir>`, from its `EXIT` trap, which can't change the exit code, so the run still ends 0 and the "restic nightly" check stays green. Kuma catches it if the stack has a monitor. The other warnings don't alert either: restic's exit 3, and a B2 sync skipped because the last one was still running. Failed runs have emailed since 2026-11-16 (follow-up 28). Before that, five nights in November 2026 went by unnoticed.
-- **The backup disk is 69% full** (2026-11-15), and nothing warns before it fills up (follow-up 49).
+- **The backup disk is 68% full** (2026-11-24, 279 GB free). The run emails once it reaches 85%, and a bigger disk is follow-up 71.
 - **The backup disk's USB plug is loose.** A bump unseats it, and nothing mounts the disk again after it's reseated (follow-up 47).
 - **Only one restore has been tested** (Navidrome, 2026-10-15). Not Vaultwarden, not Nextcloud, nothing from B2 (follow-up 30).
 - Disk health (SMART) has never been checked; `smartmontools` isn't installed (follow-up 29).
@@ -140,3 +147,4 @@ A bare `latest` is the newest snapshot of any kind, which is usually the `media`
 - [2026-11-01: backup kept every service down for 1 h 15 min](../incidents/2026-11-01-backup-downtime-after-hardlink-conversion.md)
 - [2026-11-09: backup disk missing after the server was moved](../incidents/2026-11-09-backup-disk-missing-after-move.md) (five nights without a backup)
 - [2026-11-15: a seed run left a stale lock after logout](../incidents/2026-11-15-restic-seed-stale-lock-after-logout.md)
+- [2026-11-24: a `forget` ran after its backup copy had failed](../incidents/2026-11-24-restic-forget-ran-after-failed-backup-copy.md) (recovered from B2)
