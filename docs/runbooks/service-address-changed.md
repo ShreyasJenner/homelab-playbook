@@ -20,7 +20,7 @@ When a service moves to a new URL (for example from a `ts.net:<port>` Serve addr
 ## Where the old addresses still are (2026-10-28, updated 2026-11-24)
 
 - ~~Vaultwarden `DOMAIN`~~: now `https://vault.example.com` (follow-up 16, done 2026-11-24). It's the YAML `DOMAIN:` line in `docker-compose.yml`.
-- Mindwtr `MINDWTR_CLOUD_CORS_ORIGIN=https://homelab.tail0000.ts.net:6390` (follow-up 17)
+- ~~Mindwtr `MINDWTR_CLOUD_CORS_ORIGIN`~~: now `https://task.example.com` (follow-up 17, done 2026-11-24). It's in `.env`.
 - Gitea `ROOT_URL = https://gitea` (follow-up 18)
 
 ## After a change

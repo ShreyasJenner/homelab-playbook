@@ -9,7 +9,7 @@ Config:     ~/docker/mindwtr/ (docker-compose.yml; .env: AUTH_TOKEN, MINDWTR_CLO
             data/ → /app/cloud_data)
 Depends on: Caddy (two routes); Tailscale on every syncing device
 Per-User:   no
-Verified:   2026-10-28
+Verified:   2026-11-24
 ```
 
 ## What it's for
@@ -30,11 +30,11 @@ Donetick's UI wasn't good enough. Mindwtr was picked over tududi (which Claude l
 - Prebuilt images, so `stacks.sh update` updates them.
 - **Clients:** Settings → Sync → Self-Hosted, with the sync server's base URL (`https://tasksync.example.com`; the app adds `/v1/data`) and the token from `.env`. The native app is what's used.
 - Sync is last-write-wins per item: if the same task is edited on two offline devices, one edit is lost. Each device keeps a full local copy.
+- **CORS:** `MINDWTR_CLOUD_CORS_ORIGIN=https://task.example.com` in `.env`, which `docker-compose.yml` requires (`${…:?}`). The sync server allows exactly one origin, so it must match the web app's address. It only matters for syncing from the browser app, because the native apps ignore CORS. Verified 2026-11-24 (follow-up 17): the container env shows it, and a preflight from `https://task.example.com` to `localhost:6302/v1/data` returns 204 with that `Access-Control-Allow-Origin`. After the recreate, a change made in the browser app showed up on another device, or the other way round (user, 2026-11-24), so browser sync works.
 - Uptime Kuma checks the web app (`http://localhost:6301`) only, not the sync server.
 
 ## Known issues
 
-- **`MINDWTR_CLOUD_CORS_ORIGIN` is still the old `https://homelab.tail0000.ts.net:6390`.** It only affects syncing from the browser app; the native apps ignore CORS. Set it to `https://task.example.com` if the browser app is ever used (follow-up 17).
 - A Kuma monitor on `http://localhost:6302/health` would catch the sync server going down.
 
 ## Runbooks
