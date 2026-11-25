@@ -6,10 +6,11 @@ Host:       homelab
 Exposure:   tailnet-only (5411 is published on 127.0.0.1 only, so not reachable from the home LAN)
 URL:        https://lyrics.example.com
 Config:     ~/docker/lrcget/ (docker-compose.yml, .env, data/ → /data, tried-ids.txt);
-            /usr/local/sbin/lrcget-fetch.py; /etc/systemd/system/lrcget-fetch.{service,timer}
+            /usr/local/sbin/lrcget-fetch.py; /etc/systemd/system/lrcget-fetch.{service,timer};
+            failure alert: lrcget-fetch.service.d/onfailure.conf, lrcget-fetch-failed.service, /etc/lrcget-fetch-failed.env
 Depends on: the music library on the 4 TB HDD (/mnt/hdd-4tb/media/music, read-write); lrclib.net
 Per-User:   no; one basic-auth login, used only by ShreyasJenner
-Verified:   2026-11-03
+Verified:   2026-11-24 (failure alert); the rest 2026-11-03
 ```
 
 ## What it's for
@@ -53,10 +54,20 @@ wc -l ~/docker/lrcget/tried-ids.txt                   # tracks ever tried
 
 Undo the timer: `sudo systemctl disable --now lrcget-fetch.timer`.
 
+### Failure alert
+
+Since 2026-11-24 (follow-up 43), a failed run sends a push titled "lrcget-fetch failed" to Kuma's ntfy topic. The drop-in `/etc/systemd/system/lrcget-fetch.service.d/onfailure.conf` adds `OnFailure=lrcget-fetch-failed.service`, and `lrcget-fetch.service` itself is unchanged. The alert unit (`Type=oneshot`) runs `curl -fsS -m 10 -o /dev/null` against `http://localhost:10230/${NTFY_TOPIC}` with `Authorization: Bearer ${NTFY_TOKEN}`. It goes to localhost, like the Wi-Fi alert, so it doesn't depend on DNS or Caddy.
+
+- **Secrets:** `/etc/lrcget-fetch-failed.env` (root, `600`) holds `NTFY_TOKEN=<NTFY_TOKEN>`, a token labelled `lrcget-fetch-failed` for `alice`, and `NTFY_TOPIC=<KUMA_TOPIC>`, copied from `/etc/wifi-rate-check.env`.
+- **It fires on every failed run**, so a broken update notifies you hourly until it's fixed. The LRCGET container being down at :15 (during `stacks.sh update`, for example) also counts as a failure. The 02:15 slot is skipped, so the backup window doesn't.
+- **Tested 2026-11-24** with a throwaway unit that fails on purpose and has the same `OnFailure=` (`systemd-run --unit=fu43-test -p OnFailure=lrcget-fetch-failed.service /bin/false`). The alert unit ended `Result=success`, and the push arrived on the phone (user). The `multiple trigger source candidates … skipping` line in its journal only appeared because two units pointed at it. It means systemd passed no `MONITOR_*` variables, which the alert doesn't use.
+- **Send a test push:** `sudo systemctl start lrcget-fetch-failed.service`.
+- **Undo:** `sudo rm /etc/systemd/system/lrcget-fetch.service.d/onfailure.conf /etc/systemd/system/lrcget-fetch-failed.service && sudo rmdir /etc/systemd/system/lrcget-fetch.service.d && sudo systemctl daemon-reload`, then `sudo docker exec ntfy ntfy token remove alice "$(sudo grep -o 'tk_[A-Za-z0-9]*' /etc/lrcget-fetch-failed.env)"`, then `sudo rm /etc/lrcget-fetch-failed.env`.
+
 ## Gotchas
 
 - **The track IDs are LRCGET's database row IDs.** If `data/` is lost or the library is rebuilt (`full_scan_library`, or removing and re-adding `/music`), the IDs change, and the next run tries every lyric-less track once more (about 380 requests today).
 - **Romaji tags can give romanised lyrics.** LRCLIB returned romaji lyrics for LiSA "Gurenge" tagged in romaji (research probe, 2026-11-03), and LRCGET doesn't check the script. Fix such a track by hand.
 - **The image follows `latest` from a one-person fork.** `stacks.sh update` can pull a breaking change. If it breaks, pin `:2.2.1` in the compose file.
-- **The fetch script relies on an undocumented API.** An update that renames `scan_library`, `get_track_ids`, `queue_downloads` or `get_download_queue` makes the service fail with an HTTP error in the journal; nothing alerts on that yet (follow-up 43).
+- **The fetch script relies on an undocumented API.** An update that renames `scan_library`, `get_track_ids`, `queue_downloads` or `get_download_queue` makes the service fail with an HTTP error in the journal. Since 2026-11-24 that sends a push ([Failure alert](#failure-alert), follow-up 43).
 - 2,320 audio files on disk, but LRCGET lists 2,313 tracks (2026-11-03). The 7 others are probably files it couldn't read; not looked into.

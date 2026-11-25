@@ -172,17 +172,6 @@ Check: Uptime Kuma green, a document opens in Euro-Office from the web and the i
 
 **1. Reserve the LAN address:** blocked, no admin access to the router (2026-10-30), and no longer needed since 37 (2026-11-18).
 
-**43. ntfy alert when the lyrics fetch fails.** Create `/etc/systemd/system/lrcget-fetch-failed.service`:
-```ini
-[Unit]
-Description=Alert: lrcget-fetch failed
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/curl -fsS -m 10 -H "Authorization: Bearer <NTFY_TOKEN>" -d "lrcget-fetch failed on homelab: journalctl -u lrcget-fetch" https://ntfyhub.example.com/<TOPIC>
-```
-Then add `OnFailure=lrcget-fetch-failed.service` under `[Unit]` in `lrcget-fetch.service`, and run `sudo systemctl daemon-reload`. ntfy had no tokens before 2026-11-23. Make one for this unit the way follow-up 35 did (`docs/hosts/homelab.md`, Network): `ntfy token add --label=lrcget-fetch-failed alice`, written straight into a root-only `EnvironmentFile=` without printing it. Then use `$NTFY_TOKEN`/`$NTFY_TOPIC` and `http://localhost:10230/` in `ExecStart=` instead of the placeholders. Check: `sudo systemctl start lrcget-fetch-failed.service` sends a push. Undo: remove the `OnFailure=` line and the unit, then `daemon-reload`.
-
 **36. MagicDNS SERVFAIL on the server.** Read-only:
 ```bash
 for n in manga.example.com example.com homelab.tail0000.ts.net; do echo "$n: $(dig @100.100.100.100 $n +tries=1 +time=3 | grep -o 'status: [A-Z]*')"; done
@@ -191,10 +180,7 @@ tailscale dns status 2>/dev/null | head -30
 If every public name fails, the tailnet has no global nameserver or MagicDNS forwarding is broken: check DNS in the Tailscale admin console. If only `example.com` fails, look for a split-DNS entry for that domain.
 
 **Low priority or optional:**
-- 17: Mindwtr CORS origin → `https://task.example.com`, only if the browser app is used.
-- 24: `UDP_HOST_PORT=7359` in `~/docker/jellyfin/.env`, only if LAN discovery is wanted.
 - 27: delete the `ND_LISTENBRAINZ_*` lines in Navidrome's compose.
-- 31: `rclone config delete onedrive`; `rclone backend lifecycle backblaze:restic-backups`.
 - 8: Playbook work, not a host change. Check whether `docs/runbooks/media-libraries-empty-after-reboot.md` already covers it.
 
 **44. The other mixed-tag albums.** For each album, run the Check block in `docs/runbooks/navidrome-album-split-or-disc-0.md` with `A`/`R` set (`A='i am whole'; R='glaston'`, `A='songs in the key'; R='stevie'`, `A='( )'; R='sigur'`), then apply that runbook's Fix for the cause it shows. For Stevie Wonder, look up the release in the files' `MUSICBRAINZ_ALBUMID` on MusicBrainz and set each disc-0 track's `DISCNUMBER` from it, instead of guessing. Take Care track totals, after a new dated backup of the folder:
@@ -217,7 +203,7 @@ out=$(docker exec navidrome sqlite3 -readonly /data/navidrome.db "$q1 $q2")
 $out" https://ntfyhub.example.com/<TOPIC>
 exit 0
 ```
-Run it from `navidrome-tag-audit.service` (`Type=oneshot`) and `navidrome-tag-audit.timer` (`OnCalendar=weekly`, `Persistent=true`), then `sudo systemctl daemon-reload && sudo systemctl enable --now navidrome-tag-audit.timer`. For the token, follow 43: a token of its own, in a root-only `EnvironmentFile=`, sent to `http://localhost:10230/`. Then the script needn't hold the token or be `chmod 700`. An edition kept separate on purpose would alert every week, so add a `and album not in (...)` exclusion if one turns up. Check: `sudo systemctl start navidrome-tag-audit.service` sends a push while follow-up 44 is still open, and nothing after. Undo: `sudo systemctl disable --now navidrome-tag-audit.timer` and delete the three files.
+Run it from `navidrome-tag-audit.service` (`Type=oneshot`) and `navidrome-tag-audit.timer` (`OnCalendar=weekly`, `Persistent=true`), then `sudo systemctl daemon-reload && sudo systemctl enable --now navidrome-tag-audit.timer`. For the token, do what 43 did (`docs/services/lrcget.md`, Failure alert): a token of its own, written into a root-only `EnvironmentFile=` with `ntfy token add … 2>&1 | grep -o 'tk_…' | sudo tee -a` so it's never printed, with the topic copied from `/etc/wifi-rate-check.env`, sent to `http://localhost:10230/`. Then the script needn't hold the token or be `chmod 700`. An edition kept separate on purpose would alert every week, so add a `and album not in (...)` exclusion if one turns up. Check: `sudo systemctl start navidrome-tag-audit.service` sends a push while follow-up 44 is still open, and nothing after. Undo: `sudo systemctl disable --now navidrome-tag-audit.timer` and delete the three files.
 
 **51. Web-player lyrics from `.lrc`.** Nothing to run until upstream ships it. After a Navidrome update, check the version, then read that release's notes on [GitHub releases](https://github.com/navidrome/navidrome/releases) for "lyrics" (and whether PR #5733 is merged):
 ```bash
