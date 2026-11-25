@@ -47,8 +47,6 @@ Check: no `guest` line on either. As `guest`, `Get-ChildItem C:\Users\alice` giv
 
 **41. healthchecks.io timing:** in the healthchecks.io dashboard, open the Kuma heartbeat check and note Period and Grace. Kuma pings every 60 s, so a grace of about 10 minutes covers a normal backup with margin. Record the values on the Uptime Kuma page.
 
-**5. The restic password.** Airplane-mode test: open Bitwarden offline and unlock with PIN or biometrics. Make a copy that doesn't depend on the server (for example on paper); `sudo cat /root/.config/restic/password` only while writing it down, and never paste it.
-
 **30. Restore tests.**
 ```bash
 sudo -i

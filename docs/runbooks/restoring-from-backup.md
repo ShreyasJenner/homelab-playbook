@@ -2,7 +2,7 @@
 
 A procedure. Only a single-service test restore (Navidrome, 2026-10-15) has been done for real, so treat the full-rebuild steps as a plan.
 
-Everything needs the restic password (`/root/.config/restic/password`, or the copy you keep elsewhere). Restored files are owned by root, so work as root (`sudo -i`).
+Everything needs the restic password (`/root/.config/restic/password`; with the server gone, the copy in Proton Drive, or the Vaultwarden entry from the Bitwarden phone app's offline cache). Restored files are owned by root, so work as root (`sudo -i`).
 
 ```bash
 R="restic -r /mnt/backup-hdd/restic-repo --password-file /root/.config/restic/password"
@@ -44,7 +44,7 @@ Vaultwarden: restore under the same `DOMAIN`, and test over HTTPS (a plain `http
    ```bash
    rclone --config <rclone.conf> sync backblaze:restic-backups /mnt/backup-hdd/restic-repo
    ```
-3. Put the restic password in `/root/.config/restic/password` (mode 600).
+3. Put the restic password in `/root/.config/restic/password` (mode 600), from Proton Drive or the Bitwarden phone app. It's 44 characters.
 4. `$R restore latest --tag docker --target /`, then `$R restore latest --tag media --target /`
 5. Redo the host configuration that isn't in the backup:
    - fstab and the Docker drop-in `RequiresMountsFor=/mnt/hdd-4tb`

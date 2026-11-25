@@ -71,7 +71,11 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
 
 ### Where the secrets live
 
-- **The restic password:** `/root/.config/restic/password`, deliberately not on the backup disk, so a stolen disk can't be read. **Both the local repo and B2 are useless without it.** Today it's also in Vaultwarden, relying on the Bitwarden app's offline cache. That's circular, since restoring Vaultwarden needs the password, so it needs a copy that doesn't depend on the server (follow-up 5).
+- **The restic password:** `/root/.config/restic/password`, deliberately not on the backup disk, so a stolen disk can't be read. **Both the local repo and B2 are useless without it.** It's 44 characters (the file is 45 bytes, ending in a newline). There are two other copies, and both opened the repo on 2026-11-24 (follow-up 5, done):
+  - **In Vaultwarden.** On its own that would be circular, since restoring Vaultwarden needs this password. The Bitwarden phone app keeps it reachable with the server down: its timeout action is Lock, not Log out, and it unlocks with PIN or biometrics. On 2026-11-24 it unlocked in airplane mode after a force-close, and the entry was there.
+  - **In Proton Drive**, the copy that doesn't depend on the server. The user knows the Proton account's password by heart (user, 2026-11-24), so getting to it doesn't need Vaultwarden. The Proton account has no 2FA (user, 2026-11-24), so nothing else is needed to log in. There's deliberately no paper copy.
+
+  To test a copy, see "Running restic by hand" below.
 - **The B2 application key:** in `/home/alice/.config/rclone/rclone.conf` (remote `backblaze`), restricted to the one bucket. The file also still holds an old `onedrive` remote and token.
 - **The healthchecks.io ping URL:** `/root/.config/restic/healthchecks.env` (600, root), one line `HC_URL=<RESTIC_PING_URL>`. It's a credential: anyone with it can mark the check up or down. The real value is also in the healthchecks.io dashboard (check "restic nightly"). It's an `EnvironmentFile` rather than an `Environment=` line, so `systemctl show` lists only the file's path.
 - The repo itself contains every `.env` file, encrypted by restic.
@@ -115,6 +119,14 @@ sudo journalctl -u restic-docker-backup.service --since today --no-pager | tail 
 
 `journalctl` needs `sudo` here: without it, it prints only a hint and no lines.
 
+**Testing a copy of the password:** leave out `--password-file`, and restic prompts for the password. Nothing echoes, and nothing is written to disk:
+
+```bash
+sudo restic -r /mnt/backup-hdd/restic-repo --no-lock snapshots --tag docker --latest 1 --compact; echo "restic exit $?"
+```
+
+Exit 0 means the copy is right, and exit 12 means it's wrong. **Don't pipe it through `tee` or `2>&1`.** The prompt needs the terminal, and without it restic fails with `unable to read password: inappropriate ioctl for device` (exit 1) before reading anything ([incident](../incidents/2026-11-24-restic-password-prompt-without-terminal.md)).
+
 A bare `latest` is the newest snapshot of any kind, which is usually the `media` one. Narrow it with `--tag docker` or `--tag media`.
 
 ## What isn't backed up
@@ -148,3 +160,4 @@ A bare `latest` is the newest snapshot of any kind, which is usually the `media`
 - [2026-11-09: backup disk missing after the server was moved](../incidents/2026-11-09-backup-disk-missing-after-move.md) (five nights without a backup)
 - [2026-11-15: a seed run left a stale lock after logout](../incidents/2026-11-15-restic-seed-stale-lock-after-logout.md)
 - [2026-11-24: a `forget` ran after its backup copy had failed](../incidents/2026-11-24-restic-forget-ran-after-failed-backup-copy.md) (recovered from B2)
+- [2026-11-24: the password prompt failed inside a `tee` block](../incidents/2026-11-24-restic-password-prompt-without-terminal.md)
