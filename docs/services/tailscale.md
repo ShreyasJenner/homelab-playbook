@@ -72,7 +72,7 @@ These caused most of the past outages. See the [runbook](../runbooks/service-url
 - **One Serve HTTPS port per service** (`:6743` Navidrome, `:7843` Vaultwarden/Kavita, `:9343` Memos, `:10000` Donetick, `:3407` Invidious, and others). Retired on 2026-10-21 with a `serve reset`, because ports drifted from the notes without any error, port numbers got reused, Bitwarden treated every port as the same site, Funnel only allows three ports, and the reset scripts were fragile. Replaced by [Caddy](caddy.md) on `*.example.com`.
 - **Nextcloud on Funnel `:443`.** It moved to `:10000` on 2026-10-21 so Caddy could have 443.
 
-Some app settings still carry the old `ts.net:<port>` addresses: Vaultwarden's `DOMAIN`, Mindwtr's CORS origin and Gitea's `ROOT_URL` (follow-ups 16–18).
+Some app settings still carry the old `ts.net:<port>` addresses: Mindwtr's CORS origin and Gitea's `ROOT_URL` (follow-ups 17 and 18). Vaultwarden's `DOMAIN` was fixed on 2026-11-24 (follow-up 16, done).
 
 ## Gaps
 

@@ -17,9 +17,9 @@ When a service moves to a new URL (for example from a `ts.net:<port>` Serve addr
 | Uptime Kuma, Homepage | monitors and tiles that use the old address |
 | Caddy | the route itself |
 
-## Where the old addresses still are (2026-10-28)
+## Where the old addresses still are (2026-10-28, updated 2026-11-24)
 
-- Vaultwarden `DOMAIN=https://homelab.tail0000.ts.net:9758` (follow-up 16)
+- ~~Vaultwarden `DOMAIN`~~: now `https://vault.example.com` (follow-up 16, done 2026-11-24). It's the YAML `DOMAIN:` line in `docker-compose.yml`.
 - Mindwtr `MINDWTR_CLOUD_CORS_ORIGIN=https://homelab.tail0000.ts.net:6390` (follow-up 17)
 - Gitea `ROOT_URL = https://gitea` (follow-up 18)
 
