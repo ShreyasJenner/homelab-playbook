@@ -17,7 +17,9 @@ Reading manga, light novels, web novels and public-domain classic novels, throug
 
 ## Why this one
 
-Compared with Komga, Stump, Mango and Atsumeru on 2026-08-15. Kavita handles manga, ebooks and comics in one app, with OIDC, AniList/MAL sync and OPDS. Panels (iOS) needs a paid tier for self-hosted servers, so the PWA is used instead.
+Compared with Komga, Stump, Mango and Atsumeru on 2026-08-15. Kavita handles manga, ebooks and comics in one app, with OIDC and OPDS. Its AniList/MAL scrobbling needs the paid Kavita+ add-on ($4/month on 2026-11-26), which isn't bought, so nothing is scrobbled. Panels (iOS) needs a paid tier for self-hosted servers, so the PWA is used instead.
+
+Research: [Kavita with AniList scrobbling, or an alternative](../research/kavita-alternatives.md) (2026-10-30, 2026-11-26). Decision: stay on Kavita without scrobbling, and migrate to BookOrbit if its AniList sync ([#2335](https://github.com/bookorbit/bookorbit/issues/2335)) ships and passes the note's gate. Revisit in 2027-03.
 
 ## How it's set up
 
