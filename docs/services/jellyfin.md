@@ -8,7 +8,7 @@ URL:        https://movies.example.com
 Config:     ~/docker/jellyfin/ (docker-compose.yml, .env, config/, cache/)
 Depends on: the media folders on the 4 TB HDD
 Per-User:   no; one instance, an account per User
-Verified:   2026-11-24 (published ports); 2026-11-23 (five films' external subtitles); 2026-11-19 (mounts, library paths, playback); the rest 2026-10-28
+Verified:   2026-11-27 (Subtitle Extract plugin loaded, subtitle cache, encoding settings, version 12.2.0); 2026-11-24 (published ports); 2026-11-23 (five films' external subtitles); 2026-11-19 (mounts, library paths, playback); the rest 2026-10-28
 ```
 
 ## What it's for
@@ -29,6 +29,8 @@ For watching movies. [Navidrome](navidrome.md) stays the music server; Jellyfin 
 - **Naming:** series folders `<Title> (<Year>) [tvdbid-<id>]`, seasons `Season 01`, episodes `… - S01E01 - …`. Jellyfin matches on `SxxExx` and the `[tvdbid-…]` tag.
 - **External subtitles must start with the video's file name**, for example `Parasite (2019).en.srt` next to `Parasite (2019).mp4`. The `.en` sets the language. A subtitle with any other name is ignored, with no warning..
 - **The TheTVDB plugin is installed** (`config/plugins/TheTVDB_24.0.0.0`), for anime episode numbering.
+- **The Subtitle Extract plugin is installed** (`config/plugins/Subtitle Extract_8.0.0.0`, since 2026-11-27). On a file's first play in a browser, Jellyfin extracts all its embedded subtitles in one ffmpeg run that reads the whole file. From the USB HDD (31.7 MB/s for Ranma ½ S02E01), that kept subtitles off screen for about 40 s ([2026-11-27](../incidents/2026-11-27-jellyfin-subtitles-late-in-browser.md)). The plugin's **Extract Subtitles** task fills the cache in `config/data/subtitles/` ahead of time. **Extract during library scan is on**, so new files are covered when the scan finds them. The task has **no trigger** (the default). Add one only after a second run shows that it skips files already cached. Keep any manual run clear of 02:30: the nightly backup stops Jellyfin, which kills a running task. Before the first run, 15 of 991 anime files were cached (3.1 MB). Backup of the plugin folder before the install: `~/jellyfin-plugins.bak-20261127`.
+- **Server settings XMLs are in `config/config/`** (for example `encoding.xml`). **No hardware acceleration:** `HardwareAccelerationType` is `none` and no `/dev/dri` device is passed in, although the host has `renderD128`. A real transcode runs on the CPU (follow-up 76). Browsers mostly get a remux (`FFmpeg.Remux-*` logs), with the video copied.
 - Uptime Kuma checks `http://localhost:8167/health`.
 - **Not backed up on purpose:** the TV, anime and movie files are too large. `config/` is backed up with `~/docker`.
 
@@ -37,6 +39,7 @@ For watching movies. [Navidrome](navidrome.md) stays the music server; Jellyfin 
 - [Jellyfin shows wrong or missing episodes](../runbooks/jellyfin-wrong-episode-metadata.md)
 - [Media libraries are empty, or nothing runs, after a reboot](../runbooks/media-libraries-empty-after-reboot.md)
 - [A container says a media file is missing](../runbooks/media-file-missing-in-container.md)
+- [Subtitles appear late, or only after a while](../runbooks/subtitles-appear-late.md)
 
 ## Incidents
 
@@ -44,3 +47,4 @@ For watching movies. [Navidrome](navidrome.md) stays the music server; Jellyfin 
 - [2026-10-02: media libraries empty after the HDD mounted late](../incidents/2026-10-02-media-libraries-empty-after-late-hdd-mount.md)
 - [2026-10-13: one MP4 wouldn't play](../incidents/2026-10-13-jellyfin-mp4-wont-play.md)
 - [2026-10-22: anime season misidentified](../incidents/2026-10-22-jellyfin-anime-season-misidentified.md)
+- [2026-11-27: subtitles took about 40 s to appear in the browser](../incidents/2026-11-27-jellyfin-subtitles-late-in-browser.md) (open): first-play extraction from the USB HDD; Subtitle Extract installed, first run pending

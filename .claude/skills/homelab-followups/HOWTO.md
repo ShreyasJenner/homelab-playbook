@@ -122,6 +122,32 @@ It refuses if `guest`'s Documents isn't where alice's is, or if `guest` can't mo
 ```
 Pass: `"ForceDaemon": true`, and `ssh homelab true` works from both accounts with `guest` signed out (sign in only as `alice` after a restart). Don't expect `alice`'s `tailscale status` to work: on the Surface, unattended mode still answers a non-owner's CLI with `401 … server mode` (2026-11-26, `docs/services/tailscale.md`). Undo: `tailscale set --unattended=false`.
 
+**75. The 4 TB disk's read speed.** Read-only. Run it when the disk is otherwise idle. It reads 1 GiB at five offsets and at S02E01's own first block, and prints the SMART attributes that show wear. `smartctl` needs `smartmontools`, and USB enclosures need `-d sat`.
+```bash
+{
+DEV=$(findmnt -no SOURCE /mnt/hdd-4tb)
+SZ=$(( $(sudo blockdev --getsize64 "$DEV") / 4194304 ))   # size in 4 MiB blocks
+for pc in 1 25 50 75 95; do echo "$pc%: $(sudo dd if="$DEV" of=/dev/null bs=4M count=256 skip=$(( SZ * pc / 100 )) iflag=direct 2>&1 | tail -1)"; done
+F=$(find /mnt/hdd-4tb/media/anime -path '*Ranma*' -name '*S02E01*' -type f | head -1)
+B=$(sudo filefrag -v -b4194304 "$F" | awk '$1=="0:"{gsub(/\.\./," ");print $4}')   # first physical 4 MiB block
+echo "file offset: $(sudo dd if="$DEV" of=/dev/null bs=4M count=256 skip="$B" iflag=direct 2>&1 | tail -1)"
+sudo smartctl -a -d sat /dev/$(lsblk -no PKNAME "$DEV") | grep -iE 'Model|Reallocated|Pending|Uncorrect|CRC|Power_On|Load_Cycle'
+} 2>&1 | tee ~/fu75-disk-speed.txt
+```
+Pass: the outer offsets read at 75 MB/s or more, falling smoothly towards the inner ones, and the SMART counters (Reallocated, Pending, Uncorrectable) are 0. If the file's offset reads like its zone, it's geometry and nothing needs doing.
+
+**76. Jellyfin hardware transcoding.** Check first (read-only):
+```bash
+{
+sudo docker inspect jellyfin --format 'user={{.Config.User}}'
+grep -E '^(UID|GID)=' ~/docker/jellyfin/.env
+stat -c '%u:%g %n' ~/docker/jellyfin/config/data/subtitles ~/docker/jellyfin/config/log
+getent group render video
+sudo docker exec jellyfin /usr/lib/jellyfin-ffmpeg/vainfo --display drm --device /dev/dri/renderD128 2>&1 | head -3
+} 2>&1 | tee ~/fu76-1-check.txt
+```
+`vainfo` should fail now, since the device isn't in the container. Then the change, after `cp -p docker-compose.yml docker-compose.yml.bak-YYYYMMDD`: add `devices: ["/dev/dri/renderD128:/dev/dri/renderD128"]` and `group_add: ["<render GID>"]` to the service, then `sudo docker compose up -d`. Run `vainfo` again (it should list the iHD driver), then select Intel QuickSync (QSV) in Dashboard → Playback → Transcoding with the codecs `vainfo` lists. Test: play something with burned-in subtitles in the browser and check that the new `FFmpeg.Transcode-*` log has `-hwaccel qsv` (or `vaapi`). Undo: restore the compose backup, `up -d`, and set acceleration back to None.
+
 **20/25. Redlib healthcheck.**
 ```bash
 cd ~/docker/redlib && cp -p docker-compose.yml docker-compose.yml.bak-20261028
