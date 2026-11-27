@@ -19,6 +19,8 @@ Watching movies, TV and anime, as separate libraries.
 
 For watching movies. [Navidrome](navidrome.md) stays the music server; Jellyfin is only for video.
 
+Research: [Ani-Sync, automatic AniList sync for anime](../research/jellyfin-ani-sync.md) (2026-11-27). Nothing syncs to AniList yet. Ani-Sync is worth a trial, but its stable 4.7 needs Jellyfin 12.4, so the plan is to update Jellyfin first; a second cour on one TVDB season lands on the first cour's AniList entry (#201).
+
 ## How it's set up
 
 - Image `jellyfin/jellyfin` (untagged, so `latest`), `user: ${UID}:${GID}` (1000), host port `8167` → `8096` (`TCP_HOST_PORT`/`TCP_CONTAINER_PORT` in `.env`).
