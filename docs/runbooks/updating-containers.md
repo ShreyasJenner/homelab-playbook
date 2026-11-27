@@ -8,6 +8,7 @@ A procedure rather than a fix. Containers are updated with `~/docker/stacks.sh`.
 - **Know what a plain `update` covers.** It acts on `DEFAULT_STACKS` in the script, which covers every live stack since 2026-10-30 (`gitea` and `vaultwarden` were added; follow-up 12). `./stacks.sh list` prints it.
 - **Know the special cases:**
   - Gitea is pinned to a version tag, so `update` doesn't change it; edit the tag to upgrade.
+  - Jellyfin is pinned to its major version, `jellyfin/jellyfin:12` (since 2026-11-27), so `update` brings 12.x releases only. Before moving to 13, check that the Ani-Sync plugin has a 13.x build ([Jellyfin](../services/jellyfin.md)).
   - Redlib is built locally; `pull` can't update it. Use the [Redlib update steps](../services/redlib.md#updating).
   - Caddy may be built from a Dockerfile (unverified); if so, it needs `docker compose build --pull`.
   - Everything else follows `latest` (Uptime Kuma `:2`, Memos `:stable`), so an update can bring breaking changes, as happened with a Loki config change.

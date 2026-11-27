@@ -148,6 +148,30 @@ sudo docker exec jellyfin /usr/lib/jellyfin-ffmpeg/vainfo --display drm --device
 ```
 `vainfo` should fail now, since the device isn't in the container. Then the change, after `cp -p docker-compose.yml docker-compose.yml.bak-YYYYMMDD`: add `devices: ["/dev/dri/renderD128:/dev/dri/renderD128"]` and `group_add: ["<render GID>"]` to the service, then `sudo docker compose up -d`. Run `vainfo` again (it should list the iHD driver), then select Intel QuickSync (QSV) in Dashboard → Playback → Transcoding with the codecs `vainfo` lists. Test: play something with burned-in subtitles in the browser and check that the new `FFmpeg.Transcode-*` log has `-hwaccel qsv` (or `vaapi`). Undo: restore the compose backup, `up -d`, and set acceleration back to None.
 
+**77/78. Link or re-link a User's AniList account in Ani-Sync.** In the browser, as admin: Dashboard → Plugins → Ani-Sync. Pick the User, and set the provider dropdown to **AniList** (it starts on MyAnimeList). Press **Authorize** and open the link on a device with Tailscale connected. The link must start with `https://anilist.co/`. The person signs in with their own AniList account and approves the client. Ignore the "Success!" page, which shows even when linking fails, and press **Test Authentication**, which should show the AniList user name. Not around 02:30: the backup restart drops links not yet used. For a new User (78), first set Plan To Watch only on, rewatching on, and libraries `anime` and `anime_movies`. Afterwards, check that the User has an AniList token without printing it:
+```bash
+{
+sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml | sed 's/></>\n</g' | grep -o -E '<(UserId|Name)>[^<]*<|<AccessToken>[^<]*<' | sed -E 's/<AccessToken>([^<]*)</AccessToken: \1/' | awk '/^AccessToken: /{print "AccessToken: <hidden, " length($0)-13 " chars>"; next} {print}'
+sudo docker logs --since 1h jellyfin 2>&1 | grep -c 're-authenticate'
+} 2>&1 | tee ~/fu77-1-check.txt
+```
+Each `UserId` should be followed by an `AniList` name and a token of about 1,000 characters. The count of `re-authenticate` lines should be 0 after a sync. Then add the next re-link date, a year on less a month, as a new follow-up.
+
+**79. Alert on Ani-Sync's failures.** Read-only first: does Loki have Jellyfin's logs?
+```bash
+{
+curl -s -G http://localhost:3517/loki/api/v1/label/container/values | grep -o '"jellyfin"'
+curl -s -G http://localhost:3517/loki/api/v1/query_range --data-urlencode 'query=count_over_time({container="jellyfin"} |= "jellyfin_ani_sync" [24h])' | grep -o '"value":\[[^]]*\]' | tail -n 1
+} 2>&1 | tee ~/fu79-1-check.txt
+```
+The label name (`container`) is a guess: check it against `config.alloy`. If the lines are there, add a Grafana alert rule on `count_over_time({container="jellyfin"} |~ "re-authenticate|Series not found|Could not find" [1h]) > 0`, sending to the ntfy contact point that already exists, if one does (see the monitoring page).
+
+**80. The leftover MyAnimeList entry in Ani-Sync.** In Dashboard → Plugins → Ani-Sync, set the provider dropdown to MyAnimeList, clear Client ID and Client Secret, and press Save. Check, printing only names and the lengths of values:
+```bash
+sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml | sed 's/></>\n</g' | grep -o -E '<(Name|ClientSecret)>[^<]*<' | awk -F'[<>]' '$2=="ClientSecret"{print "ClientSecret: " length($3) " chars"; next} {print $2 ": " $3}'
+```
+`Mal` should show `ClientSecret: 0 chars`, or not appear at all.
+
 **20/25. Redlib healthcheck.**
 ```bash
 cd ~/docker/redlib && cp -p docker-compose.yml docker-compose.yml.bak-20261028
