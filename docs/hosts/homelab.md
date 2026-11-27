@@ -82,7 +82,7 @@ The leftovers are recorded, not cleaned up.
 
 Verified 2026-11-22 with `sshd -T`: sshd listens on `0.0.0.0:2207` and `[::]:2207`. It's key only (`pubkeyauthentication yes`, `passwordauthentication no`, `kbdinteractiveauthentication no`), with no `AllowUsers` or `AllowGroups`, and reads keys from `~/.ssh/authorized_keys`. There's no router port forward, so it's reached over the tailnet.
 
-Keys in `~/.ssh/authorized_keys` (verified 2026-11-22, six keys). The user has two accounts on each machine, ShreyasJenner (dev) and bob (leisure), and each needs its own key and alias:
+Keys in `~/.ssh/authorized_keys` (verified 2026-11-22, six keys; `ShreyasJenner@laptop-3` added 2026-11-26, and the list wasn't read back then). The user has two accounts on each machine, ShreyasJenner (dev) and bob (leisure), and each needs its own key and alias:
 
 | Comment | Fingerprint | Device | Client side |
 |---|---|---|---|
@@ -92,6 +92,7 @@ Keys in `~/.ssh/authorized_keys` (verified 2026-11-22, six keys). The user has t
 | `guest@desktop-pc` | `SHA256:0PCg…` | the Omen's Windows, ShreyasJenner's account `guest` (since 2026-11-22) | `~/.ssh/id_ed25519_homelab`, alias `homelab` |
 | `alice@desktop-pc` | `SHA256:C961…` | the Omen's Windows, bob's account `alice` (since 2026-11-22) | `~/.ssh/id_ed25519_homelab`, alias `homelab`; `.ssh` doesn't inherit the profile's permissions |
 | `alice@LAPTOP-3` | `SHA256:BKHj…` | the Surface's Windows (`laptop-3`), bob's account `alice` (since 2026-11-22, follow-up 65) | `~/.ssh/id_ed25519_homelab`, alias `homelab`. The profile grants only `SYSTEM`, `Administrators` and `alice`, so `.ssh` keeps its inherited permissions. Added from `laptop-2` (backup `authorized_keys.bak-20261122-65`). |
+| `ShreyasJenner@laptop-3` | `SHA256:U2/d…` | the Surface's Windows (`laptop-3`), ShreyasJenner's account `ShreyasJenner` (since 2026-11-26, follow-up 72) | `~/.ssh/id_ed25519_homelab`, alias `homelab`. The `.pub` went through `C:\Users\Public\ludusavi-handoff\` and was appended over alice's login (backup `authorized_keys.bak-20261126-shreyas`). Its first login accepted the host key `SHA256:SKyc…` and printed `alice` / `homelab`. |
 
 **Which key is used from where:** sshd logs every key login with its source address and fingerprint, and the ssh journal goes back to 2026-07-18. `sudo journalctl -u ssh --no-pager | grep 'Accepted publickey' | grep -o 'from [0-9a-f.:]* .*SHA256:[A-Za-z0-9+/]*' | awk '{print $2, $NF}' | sort | uniq -c | sort -rn` counts them. On 2026-11-22 that showed that a fifth key, commented with the owner's Gmail address (`SHA256:7mfx…`), had never logged in, so it was removed (follow-up 54; backup `authorized_keys.bak-20261122-54`). An older key, `SHA256:w3G7…`, was used from `laptop-2` and the pre-move `203.0.113.x` network and is no longer installed.
 

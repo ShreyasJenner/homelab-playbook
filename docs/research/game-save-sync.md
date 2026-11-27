@@ -136,7 +136,7 @@ Since 2026-11-22, [`tools/ludusavi-setup-games.ps1`](../../tools/ludusavi-setup-
 
 **The normal case:**
 1. On A, quit the game. Ludusavi backs up into `C:\GameSaves\ludusavi`.
-2. Syncthing sends the change to homelab a few seconds later (the file watcher batches changes, `fsWatcherDelayS`; [config](https://docs.syncthing.net/users/config.html)). Wait for SyncTrayzor to show it's synced before sleeping or shutting down A.
+2. Syncthing sends the change to homelab a few seconds later (the file watcher batches changes, `fsWatcherDelayS`; [config](https://docs.syncthing.net/users/config.html)). Wait for SyncTrayzor to show it's synced before sleeping or shutting down A. On the Surface, where Syncthing runs from a boot task since 2026-11-26, the "Save sync status" shortcut shows it instead ([Syncthing § Two accounts on a laptop](../services/syncthing.md#two-accounts-on-a-laptop)).
 3. On B, sign in. Syncthing connects to homelab over the tailnet and pulls A's backup.
 4. On B, launch the wrapped shortcut. Ludusavi restores A's backup. It asks first only if B's live save is newer than that backup.
 5. Play and quit. B backs up, and the backup syncs.

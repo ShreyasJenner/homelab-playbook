@@ -92,42 +92,52 @@ Check: log in, and the subscriptions are there. Once a backup has run, `sudo doc
 
 ## 3. Maintenance
 
-**66. Ludusavi for `guest` on the Omen.** Read-only, in PowerShell **as `guest`**. It shows whether `guest` can write to the shared folders and the install-folder saves, where its `Documents` is, and what's set up already:
-```powershell
-& {
-  whoami
-  foreach ($p in 'C:\GameSaves\ludusavi', 'C:\Games') { $p; icacls $p | Select-String 'Authenticated Users|BUILTIN\\Users|guest' }
-  Get-ChildItem C:\Games -Directory -Recurse -Depth 2 -Force -ErrorAction SilentlyContinue | Where-Object Name -match '^(savedata|saves?|save)$' | ForEach-Object { $_.FullName; icacls $_.FullName | Select-String 'Authenticated Users|BUILTIN\\Users|guest' }
-  "Documents: " + [Environment]::GetFolderPath('MyDocuments')
-  "own config: " + (Test-Path "$env:APPDATA\ludusavi\config.yaml")
-  "alice's config readable: " + (Test-Path C:\Users\alice\AppData\Roaming\ludusavi\config.yaml)
-  "PATH: " + (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -match 'ludusavi')
-  Get-ChildItem "$HOME\Desktop" -Filter *.lnk | Select-Object -ExpandProperty Name
-} 2>&1 | Tee-Object "$HOME\fu66-check.txt"
-```
-Run `[Environment]::GetFolderPath('MyDocuments')` as `alice` too. If the two `Documents` paths differ by more than the user name (one is in OneDrive, say), a second redirect is needed for `Documents`. `(M)` or `(F)` for `Authenticated Users` or `Users` means `guest` can write. If a folder has neither, grant `guest` Modify on it as `alice` (`icacls <folder> /save <folder>.acl.bak-YYYYMMDD` first).
+**66. `guest` on the Omen, the Surface's way** (follow-up 72). First copy `tools/ludusavi-second-account.ps1` from the repo to `C:\Tools\ludusavi\` and compare SHA-256 hashes. `tools/syncthing-boot-task.ps1` runs from the repo. Both scripts do a dry run without `-Apply`, and both print undo lines.
 
-The change, as `guest`. If 55 is done already, first copy `config.yaml` to `C:\Users\Public\` as `alice`, and copy it from there:
+1. Syncthing from boot. Check first, as `alice`, that `alice` is an Administrator (`Get-LocalGroupMember -SID S-1-5-32-544`). Then, in an **elevated** PowerShell as `alice`:
+```powershell
+& { powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\tools\syncthing-boot-task.ps1 -Apply } 2>&1 | Tee-Object "$HOME\fu66-1-syncthing.txt"
+```
+Pass: `health OK: True`, two `syncthing.exe` in session 0, `device homelab connected=True`, and `folder ludusavi: state=idle`. The device ID doesn't change, so homelab needs nothing.
+
+2. Stage, as `alice`. Name only the shortcuts `guest` should get; the VNs stay in `alice`:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Tools\ludusavi\ludusavi-second-account.ps1 -Stage -Shortcut "Add game.lnk"
+```
+
+3. As `guest`, run it once without `-Apply`, then again with it. The transcripts go to `C:\Users\Public\ludusavi-handoff\second-account-guest-*.txt`:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Tools\ludusavi\ludusavi-second-account.ps1 -Apply
+```
+It refuses if `guest`'s Documents isn't where alice's is, or if `guest` can't modify `C:\GameSaves\ludusavi` and `C:\Games`.
+
+4. RimWorld, as `guest`: install it to `C:\Games\RimWorld`, with no mods and no "Run as administrator", then run `addgame RimWorld`. Don't make a first backup: the Surface's backups exist, and the first wrapped launch restores them. Before that launch, `C:\Tools\ludusavi\ludusavi.exe restore --preview RimWorld` should list paths under `C:/Users/guest/AppData/LocalLow/…`. Then play, save, quit, and on homelab check `ls -t /mnt/hdd-4tb/media/games/saves/ludusavi/RimWorld/ | head -3` and the conflict count (`find /mnt/hdd-4tb/media/games/saves/ludusavi -name '*.sync-conflict-*' | wc -l`, expect `0`). If `alice` has RimWorld saves under `AppData\LocalLow\Ludeon Studios`, move them out first, and add `RimWorld` to alice's `backup.ignoredGames` (back up `config.yaml` first).
+
+**73. The Surface's Syncthing after a reboot.** Restart the Surface and sign in **only** as `ShreyasJenner`. Then, in an elevated PowerShell there:
 ```powershell
 & {
-  $d = "$env:APPDATA\ludusavi"; $f = "$d\config.yaml"
-  if (Test-Path $f) { Copy-Item $f "$f.bak-YYYYMMDD" }
-  New-Item -ItemType Directory -Force $d | Out-Null
-  Copy-Item C:\Users\alice\AppData\Roaming\ludusavi\config.yaml $f
-  [Environment]::GetEnvironmentVariable('Path', 'User') | Set-Content -Encoding utf8 "$HOME\user-path.bak-YYYYMMDD.txt"
-  [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';C:\Tools\ludusavi', 'User')
-  Copy-Item 'C:\Users\alice\Desktop\Add game.lnk', 'C:\Users\alice\Desktop\Hentai Prison.lnk', 'C:\Users\alice\Desktop\A Clockwork Ley-Line The Borderline of Dusk.lnk' "$HOME\Desktop\"
-  Select-String -Path $f -Pattern 'path:|secondary|redirects' | Select-Object -ExpandProperty Line
-} 2>&1 | Tee-Object "$HOME\fu66-change.txt"
+  "boot: " + (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+  Get-ScheduledTaskInfo 'Syncthing (save sync)' | Select-Object LastRunTime, LastTaskResult
+  Get-Process syncthing, SyncTrayzor -ErrorAction SilentlyContinue | Select-Object Name, Id, SessionId
+  "health: " + (Invoke-RestMethod http://127.0.0.1:8384/rest/noauth/health).status
+  quser
+} 2>&1 | Tee-Object C:\Users\Public\Documents\fu73-check.txt
 ```
-Then add the redirect in Ludusavi's GUI (`C:\Tools\ludusavi\ludusavi.exe`, as `guest`): Other → Redirects → add one, kind **Bidirectional**, source `C:/Users/guest`, target `C:/Users/alice`. On backup it writes `guest`'s paths as alice's, so the backups match the ones made as `alice` on both laptops. On restore it maps them back. Check, as `guest`:
+Pass:
+- `LastRunTime` is after the boot time, and `LastTaskResult` is `267009` (running).
+- Two `syncthing` processes are in session 0, and there's no `SyncTrayzor`.
+- `health: OK`, and `quser` lists only `shreyasjenner`.
+
+Then play RimWorld from its shortcut, quit, and wait for "Save sync status" to show homelab Up to Date. The newest `backup-…` in `C:\GameSaves\ludusavi\RimWorld` should be on homelab too (`ssh homelab "ls -t /mnt/hdd-4tb/media/games/saves/ludusavi/RimWorld/ | head -2"`). If the task didn't start, check `LastTaskResult`: `0x80070569` means no batch-logon right.
+
+**74. The Omen's Tailscale in unattended mode.** As `guest`, which owns tailscaled now:
 ```powershell
 & {
-  Select-String -Path "$env:APPDATA\ludusavi\config.yaml" -Pattern 'kind:|source:|target:' | Select-Object -ExpandProperty Line
-  C:\Tools\ludusavi\ludusavi.exe restore --preview "A Clockwork Ley-Line: The Borderline of Dusk" | Select-String -SimpleMatch 'Users\' | Select-Object -First 3
-} 2>&1 | Tee-Object "$HOME\fu66-verify.txt"
+  & 'C:\Program Files\Tailscale\tailscale.exe' set --unattended
+  & 'C:\Program Files\Tailscale\tailscale.exe' debug prefs | Select-String ForceDaemon
+} 2>&1 | Tee-Object "$HOME\fu74-unattended.txt"
 ```
-The preview's paths should be under `C:\Users\guest\Documents\…`, not `alice`. Then launch LeyLine from `guest`'s wrapped shortcut, save, quit, and check that a new `backup-…` reached homelab (`ls -t /mnt/hdd-4tb/media/games/saves/ludusavi/'A Clockwork Ley-Line*'/ | head -3`) while alice was still signed in. Undo: `Remove-Item "$env:APPDATA\ludusavi\config.yaml"` (or put the `.bak` back), `[Environment]::SetEnvironmentVariable('Path', (Get-Content "$HOME\user-path.bak-YYYYMMDD.txt"), 'User')`, and delete the three copied shortcuts. Later games: `addgame` creates the wrapped shortcut only on the Desktop of the account that runs it, so copy it to the other account's Desktop.
+Pass: `"ForceDaemon": true`. Then as `alice`, `tailscale status` lists the tailnet instead of refusing, and `ssh homelab true` works from both accounts. Undo: `tailscale set --unattended=false`.
 
 **20/25. Redlib healthcheck.**
 ```bash
