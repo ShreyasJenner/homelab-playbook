@@ -113,23 +113,6 @@ It refuses if `guest`'s Documents isn't where alice's is, or if `guest` can't mo
 
 4. RimWorld, as `guest`: install it to `C:\Games\RimWorld`, with no mods and no "Run as administrator", then run `addgame RimWorld`. Don't make a first backup: the Surface's backups exist, and the first wrapped launch restores them. Before that launch, `C:\Tools\ludusavi\ludusavi.exe restore --preview RimWorld` should list paths under `C:/Users/guest/AppData/LocalLow/…`. Then play, save, quit, and on homelab check `ls -t /mnt/hdd-4tb/media/games/saves/ludusavi/RimWorld/ | head -3` and the conflict count (`find /mnt/hdd-4tb/media/games/saves/ludusavi -name '*.sync-conflict-*' | wc -l`, expect `0`). If `alice` has RimWorld saves under `AppData\LocalLow\Ludeon Studios`, move them out first, and add `RimWorld` to alice's `backup.ignoredGames` (back up `config.yaml` first).
 
-**73. The Surface's Syncthing after a reboot.** Restart the Surface and sign in **only** as `ShreyasJenner`. Then, in an elevated PowerShell there:
-```powershell
-& {
-  "boot: " + (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
-  Get-ScheduledTaskInfo 'Syncthing (save sync)' | Select-Object LastRunTime, LastTaskResult
-  Get-Process syncthing, SyncTrayzor -ErrorAction SilentlyContinue | Select-Object Name, Id, SessionId
-  "health: " + (Invoke-RestMethod http://127.0.0.1:8384/rest/noauth/health).status
-  quser
-} 2>&1 | Tee-Object C:\Users\Public\Documents\fu73-check.txt
-```
-Pass:
-- `LastRunTime` is after the boot time, and `LastTaskResult` is `267009` (running).
-- Two `syncthing` processes are in session 0, and there's no `SyncTrayzor`.
-- `health: OK`, and `quser` lists only `shreyasjenner`.
-
-Then play RimWorld from its shortcut, quit, and wait for "Save sync status" to show homelab Up to Date. The newest `backup-…` in `C:\GameSaves\ludusavi\RimWorld` should be on homelab too (`ssh homelab "ls -t /mnt/hdd-4tb/media/games/saves/ludusavi/RimWorld/ | head -2"`). If the task didn't start, check `LastTaskResult`: `0x80070569` means no batch-logon right.
-
 **74. The Omen's Tailscale in unattended mode.** As `guest`, which owns tailscaled now:
 ```powershell
 & {
@@ -137,7 +120,7 @@ Then play RimWorld from its shortcut, quit, and wait for "Save sync status" to s
   & 'C:\Program Files\Tailscale\tailscale.exe' debug prefs | Select-String ForceDaemon
 } 2>&1 | Tee-Object "$HOME\fu74-unattended.txt"
 ```
-Pass: `"ForceDaemon": true`. Then as `alice`, `tailscale status` lists the tailnet instead of refusing, and `ssh homelab true` works from both accounts. Undo: `tailscale set --unattended=false`.
+Pass: `"ForceDaemon": true`, and `ssh homelab true` works from both accounts with `guest` signed out (sign in only as `alice` after a restart). Don't expect `alice`'s `tailscale status` to work: on the Surface, unattended mode still answers a non-owner's CLI with `401 … server mode` (2026-11-26, `docs/services/tailscale.md`). Undo: `tailscale set --unattended=false`.
 
 **20/25. Redlib healthcheck.**
 ```bash
