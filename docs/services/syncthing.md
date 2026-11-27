@@ -199,6 +199,10 @@ Each laptop has two Windows accounts: `alice` (bob) for visual novels, and Shrey
   2. On the Surface, the wrapped launch restored it, and the Omen's save loaded. The new `save0016` reached homelab in `backup-20261123T065423Z-diff`, and `.stversions` kept each replaced `mapping.yaml`.
   3. Back on the Omen, `save0016` loaded.
 
+## Runbooks
+
+- [Restoring an older game save](../runbooks/restoring-an-older-game-save.md)
+
 ## Incidents
 
 - [2026-11-22: Syncthing usage reporting was on, on every device](../incidents/2026-11-22-syncthing-usage-reporting-on.md)
@@ -207,3 +211,4 @@ Each laptop has two Windows accounts: `alice` (bob) for visual novels, and Shrey
 - [2026-11-22: Ludusavi and RimWorld were set to run as administrator on the Surface](../incidents/2026-11-22-ludusavi-and-rimworld-run-as-admin.md)
 - [2026-11-23: LeyLine hung at a black screen on the Surface, then showed garbled text](../incidents/2026-11-23-leyline-black-screen-on-surface.md)
 - [2026-11-26: a Surface backup was checked on homelab before it had synced](../incidents/2026-11-26-surface-backup-checked-before-sync.md)
+- [2026-11-27: a force-closed RimWorld session left no Ludusavi backup](../incidents/2026-11-27-rimworld-force-close-left-no-backup.md)
