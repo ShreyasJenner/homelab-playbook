@@ -28,13 +28,15 @@ All from `~/kavita-bookworm-1.txt`:
 
 ## Fix
 
-1. Online SQLite backup: `~/docker/kavita/config/kavita.db.bak-20261127` (16:54, `integrity: ok`).
+1. Online SQLite backup: `~/docker/kavita/config/kavita.db.bak-20261127` (16:54, `integrity: ok`). Deleted the same day once the test passed, at the user's request (`~/kavita-bookworm-4.txt`, after an integrity check of the live database).
 2. Settings → Reading Profiles → LN profile: every device unticked, font set back to 120.
 3. LN library's ⋯ in the sidebar → Set Reading Profile → LN profile.
 
 Check (`~/kavita-bookworm-3.txt`): `LN profile: libraries [2] | devices [] | font 120 | margin 5 | theme Paper | tap 1`. The Implicit profiles left on LN series either sit on deleted device 2 (24, 28, 30, 31, 40), so they never apply, or are the Linux desktop settings kept on purpose for Spider and Oregairu (25, 27). Then Bookworm Part 1, which is bound by series, and Part 2, which gets the profile only through the library, both opened in Firefox on Windows with LN profile's settings (user, 2026-11-27).
 
-Undo: tick device 8 on LN profile again, set the font back to 150, and clear the LN library's profile (library ⋯ → Clear Reading Profile). Last resort: restore `kavita.db.bak-20261127` as described in the [runbook](../runbooks/kavita-reading-profile-not-applied.md#fix).
+After the test the user set LN profile's font to 150 on purpose. The database showed `('[2]', '[]', 150)` (LibraryIds, DeviceIds, font) at about 17:05 (`~/kavita-bookworm-4.txt`).
+
+Undo: tick device 8 on LN profile again and clear the LN library's profile (library ⋯ → Clear Reading Profile). The 2026-11-27 backup is gone. The only database backup left is `kavita.db.bak-20261123`, which predates follow-up 67 and would revert it too.
 
 ## Lesson
 
