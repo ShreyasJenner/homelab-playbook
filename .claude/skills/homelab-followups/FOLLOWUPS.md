@@ -88,11 +88,27 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
 80. **Clear the leftover MyAnimeList entry in Ani-Sync's settings.** The first Authorize was made with the provider dropdown still on MyAnimeList, so `jellyfin-ani-sync.xml` has a `Mal` provider entry with the AniList client's ID and secret (2026-11-27). Nothing uses it, but it's a second copy of the secret. Drafted in `HOWTO.md`. Page: `docs/services/jellyfin.md`.
 81. ~~One season's subtitles never appear~~: **done (2026-11-27).** A subtitle track ffmpeg can't read was remuxed out of its files.
 83. **Alert when Jellyfin's subtitle extraction fails.** A file with a track ffmpeg can't read (such as `S_TEXT/WEBVTT`) loses all its subtitles, and the only sign is `ffmpeg subtitle extraction failed` in the log from the daily Extract Subtitles run. Same route as 79: a Loki query on Jellyfin's container logs and a Grafana alert to ntfy. Until then, the grep in `HOWTO.md` is a manual check. Drafted in `HOWTO.md`. Pages: `docs/services/jellyfin.md`, `docs/runbooks/subtitles-appear-late.md`.
-84. **Trial install: stream VNs from the Surface to the iPhone** (decided 2026-11-28, to do later).
-    - **Surface:** Sunshine and the Virtual Display Driver on its Windows. Tailnet-only, with the firewall scoped to `100.64.0.0/10`. Paste blocks are PowerShell, run in `alice`.
-    - **iPhone:** VoidLink - Extreme ($1.99), in Absolute touch mode.
-    - **The trial decides** between this setup and the fallbacks: Vibepollo as the host, RustDesk as the client.
-    - **Then the Omen,** with the same Sunshine, after its read-only hardware check and follow-up 74.
-    - Drafted in `HOWTO.md`. Pages: `docs/research/vn-streaming-to-iphone.md`, and `docs/services/sunshine.md` once it exists.
+84. ~~Trial install: stream VNs from the Surface to the iPhone~~: **done (2026-11-28).** The recommended setup won, so the fallbacks (Vibepollo, RustDesk) weren't needed.
+    - **Sunshine** v2026.914.233613. Its MSI hash matched GitHub's asset digest, and it's signed by the maintainer. The September advisory's CVE ID, CVE-2026-111044, was confirmed.
+    - **Tailnet-only:** `origin_web_ui_allowed = pc`, `upnp = disabled`, and both of the MSI's `Sunshine` firewall rules scoped to `100.64.0.0/10` and `fd7a:115c:a1e0::/48`. The web UI answers 401 on localhost and 403 from the tailnet IP.
+    - **The Virtual Display Driver** 25.7.23: installed from VDD Control (which is what winget installs), started from its package folder, with a trust prompt. 1280×720 was added to `vdd_settings.xml`.
+    - **The display switch:** `output_name` is the VDD with `ensure_only_display`. A `global_prep_cmd` that enabled the VDD per stream failed, because Sunshine switches displays before prep commands (`docs/incidents/2026-11-28-sunshine-prep-command-after-display-switch.md`). So the VDD stays enabled, inactive under "PC screen only".
+    - **VoidLink - Extreme** on `phone`, paired. Single Point touch mode with gesture passthrough (there's no "Absolute"). HEVC, 4:4:4 on, 1080p60, 30 Mbps.
+    - **Result:** the panel goes dark at stream start and comes back after Quit App. Hentai Prison played correctly (user). Whether 4:4:4 is actually sent is Unverified: VoidLink's setting is on, but the overlay showed no codec line.
+    - **Not done:** System Protection is off, so no restore point was made (87). The Omen part moved to 86, and the remaining checks to 85.
+    - Output: `~\fu84-*.txt` on the Surface. Pages: `docs/services/sunshine.md`, `docs/research/vn-streaming-to-iphone.md`, `docs/hosts/homelab.md`.
+85. **Finish the Surface streaming trial** (from 84, 2026-11-28). Still to try:
+    - (a) whether 4:4:4 is negotiated at all: read the overlay's codec line. Neither the Iris Xe's HEVC 4:4:4 encode nor the iPhone's decode has been seen, and the VDD is inactive at Sunshine's startup probe
+    - (b) LeyLine, a Ren'Py and a KiriKiri VN on the virtual display, including the backlog on scroll and a hold as right-click
+    - (c) a reboot: "PC screen only" holds, Sunshine starts, and a stream works
+    - (d) away from home on mobile data: direct or DERP, and whether 5–10 Mbps holds up
+    - (e) heat, fan and battery over 30 minutes, plugged in and not
+    - (f) fast user switching to `ShreyasJenner` and back
+    - (g) Sunshine's repeated gamepad-driver prompt: decide on `controller = disabled`
+    - (h) optionally, one Sunshine app entry per VN.
+
+    Drafted in `HOWTO.md`. Page: `docs/services/sunshine.md`.
+86. **Sunshine on the Omen.** The same setup as the Surface, paired as a second PC in VoidLink. First a read-only hardware check: GPU(s), graphics mode, panel and scaling, Windows edition, system locale. Follow-up 74 comes before any away-from-home test. The VDD is optional if the panel is 16:9 at a modest scale. Drafted in `HOWTO.md`. Pages: `docs/research/vn-streaming-to-iphone.md` § The Omen, `docs/services/sunshine.md`.
+87. **System Protection is off on the Surface.** `Checkpoint-Computer` failed with "the service cannot be started because it is disabled or does not have enabled devices associated with it" (2026-11-28), so the VDD went in without a restore point. Find which service is disabled, and decide whether to turn System Protection on for `C:`. Drafted in `HOWTO.md`. Page: `docs/services/sunshine.md`.
 
 Retracted: the "Caddy token trap". The token is in `~/docker/caddy/.env` as `DNS_TOK`, mapped to `DNS_API_TOKEN`.

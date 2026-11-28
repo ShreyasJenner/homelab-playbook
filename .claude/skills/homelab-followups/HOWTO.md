@@ -175,13 +175,65 @@ grep -h 'ffmpeg subtitle extraction failed' $L | grep -oE '/mnt/[^"\\]*\.(mkv|mp
 ```
 Each file listed: run the runbook's Check block (`docs/runbooks/subtitles-appear-late.md`) and look for cause 5. For the alert, do 79's Loki check first, then add a rule on `count_over_time({container="jellyfin"} |= "ffmpeg subtitle extraction failed" [24h]) > 0`. That can be a second query in 79's rule or a rule of its own.
 
-**84. Trial install: VN streaming from the Surface to the iPhone.** This isn't a homelab change. It runs on the Surface's Windows, in `alice`, with PowerShell paste blocks (`& { … } 2>&1 | Tee-Object "$HOME\fu84-<step>.txt"`). The steps are in [`docs/research/vn-streaming-to-iphone.md`](../../../docs/research/vn-streaming-to-iphone.md) § Setup outline: recommended, on the Surface. Begin with its § Open questions, whose first item is checking the September advisory's CVE ID.
-1. **Read-only check first:**
-   - No other streamer installed: `winget list`, filtered for Sunshine, Apollo, Vibepollo, Parsec and RustDesk.
-   - No virtual display driver: `pnputil /enum-devices /class Display`.
-   - Tailscale is up: `tailscale status` from `alice`.
-2. **Before each change,** back up what it touches: export any firewall rules it changes, and copy `vdd_settings.xml`. Give an undo line, such as `winget uninstall` for Sunshine and the VDD.
-3. **At the end,** write `docs/services/sunshine.md` (Brief Q19), plus an incident note for anything that went wrong.
+**85. Finish the Surface streaming trial.** This runs on the Surface's Windows, in `alice`, with PowerShell blocks (`& { … } 2>&1 | Tee-Object "$HOME\fu85-<step>.txt"`). The setup is on [`docs/services/sunshine.md`](../../../docs/services/sunshine.md). Most items are things the user tries on the phone. This block is the read-only check after any of them, including (c), after a reboot and before the first stream. It doesn't restart Sunshine, so the log is kept:
+```powershell
+& {
+  Add-Type -AssemblyName System.Windows.Forms
+  "active screens (expect only \\.\DISPLAY1 between streams):"; [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { "  $($_.DeviceName) primary=$($_.Primary)" }
+  Get-PnpDevice -InstanceId 'ROOT\DISPLAY\0000' | Select-Object FriendlyName, Status | Out-String
+  Get-Service SunshineService | Select-Object Name, Status, StartType | Out-String
+  Select-String -Path 'C:\Program Files\Sunshine\config\sunshine.log' -Pattern 'Found (H.264|HEVC) encoder|Video failed|display device|revert|Desktop resolution|Error' |
+    Where-Object { $_.Line -notmatch 'MAC address' } | Select-Object -Last 30 | ForEach-Object Line
+} 2>&1 | Tee-Object "$HOME\fu85-check.txt"
+```
+- **(a)** Turn on VoidLink's statistics overlay. The toggle is in its settings, and its exact name is Unverified. Read the codec line during a stream: "HEVC YUV444" or plain "HEVC".
+  - **If plain HEVC,** first rule out the startup probe. During a stream, restart Sunshine with `Restart-Service SunshineService`, so it probes while the VDD is active, then reconnect.
+  - **If it's still plain HEVC,** the cause is the Iris Xe's encode or the iPhone's decode. Sunshine's log at `Debug` level (`min_log_level = debug`) may name the probe's 4:4:4 result.
+- **(d)** With the phone on mobile data, run `tailscale status | Select-String phone` as `alice` during the stream. The line says `direct` or `relay "<region>"`.
+- **(g)** Gamepad off, elevated:
+  ```powershell
+  & {
+    $conf = 'C:\Program Files\Sunshine\config\sunshine.conf'
+    Copy-Item $conf "$conf.bak-$(Get-Date -Format yyyyMMdd)-gamepad" -Force
+    $keep = @(Get-Content $conf | Where-Object { $_ -notmatch '^\s*controller\s*=' })
+    $keep + 'controller = disabled' | Set-Content -Path $conf -Encoding ascii
+    Restart-Service SunshineService
+    Select-String -Path $conf -Pattern '^\s*\w+\s*=' | ForEach-Object Line
+  } 2>&1 | Tee-Object "$HOME\fu85-g-gamepad.txt"
+  ```
+  Undo: copy the `.bak-…-gamepad` back and restart the service. Then check whether the prompt is gone.
+- **(h)** App entries: in the web UI's Applications page, set the command to the shortcut's full target, the working directory to the game folder, and Elevated off.
+
+**86. Sunshine on the Omen.** Do follow-up 74 first if any away-from-home test is planned. Read-only hardware check, as `alice` on the Omen. Note that `ProductName` says "Windows 10" on Windows 11, so read `EditionID` and the build:
+```powershell
+& {
+  $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+  "$($cv.EditionID) $($cv.DisplayVersion) build $($cv.CurrentBuild).$($cv.UBR)"
+  Get-WinSystemLocale | Select-Object Name, LCID | Out-String
+  Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, CurrentHorizontalResolution, CurrentVerticalResolution | Out-String
+  Get-PnpDevice -Class Monitor -PresentOnly | Select-Object FriendlyName, Status | Out-String
+  pnputil /enum-devices /class Display
+  winget list --accept-source-agreements | Select-String -Pattern 'Sunshine|Apollo|Vibepollo|Parsec|RustDesk|Virtual.?Display'
+} 2>&1 | Tee-Object "$HOME\fu86-1-hardware.txt"
+```
+Then follow the Surface's steps on `docs/services/sunshine.md`:
+- **Install:** the MSI, with the hash checked against GitHub's asset digest.
+- **Tailnet-only:** the config keys and the firewall scope.
+- **Display:** add the VDD only if the panel needs it.
+- **Pairing:** add `192.0.2.11` as a second PC in VoidLink.
+
+On a hybrid GPU, check in the log which encoder Sunshine picks. It captures only from the GPU driving the display.
+
+**87. System Protection on the Surface.** Read-only first (elevated):
+```powershell
+& {
+  Get-Service VSS, swprv, srservice -ErrorAction SilentlyContinue | Select-Object Name, Status, StartType | Out-String
+  Get-CimInstance -Namespace root/default -ClassName SystemRestoreConfig -ErrorAction SilentlyContinue | Select-Object RPSessionInterval | Out-String
+  vssadmin list shadowstorage
+  Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Select-Object -Last 3 | Out-String
+} 2>&1 | Tee-Object "$HOME\fu87-1-check.txt"
+```
+If `VSS` is `Disabled`, find out why before changing it, since something may have turned it off on purpose. Turning System Protection on is `Enable-ComputerRestore -Drive 'C:\'` (elevated), with a disk-space cap of around 5% (`vssadmin resize shadowstorage /for=C: /on=C: /maxsize=5%`). Undo: `Disable-ComputerRestore -Drive 'C:\'`.
 
 **80. The leftover MyAnimeList entry in Ani-Sync.** In Dashboard → Plugins → Ani-Sync, set the provider dropdown to MyAnimeList, clear Client ID and Client Secret, and press Save. Check, printing only names and the lengths of values:
 ```bash
