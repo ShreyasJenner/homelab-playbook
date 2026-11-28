@@ -86,5 +86,6 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
 78. **Link other Users to AniList in Ani-Sync, when they want it.** Only `bob-jellyfin` is linked (2026-11-27). Each linked User gets their own re-link date, a year on, and their own follow-up like 77. Drafted in `HOWTO.md`. Page: `docs/services/jellyfin.md`.
 79. **Alert on Ani-Sync's failures.** Today it only logs them: "please manually re-authenticate" (a dead AniList token), "Series not found", and failed updates, which aren't retried. Check whether Alloy ships Jellyfin's container logs to Loki. If it does, add a Grafana alert rule that sends those lines to ntfy. Drafted in `HOWTO.md`. Pages: `docs/services/jellyfin.md`, `docs/services/monitoring.md`.
 80. **Clear the leftover MyAnimeList entry in Ani-Sync's settings.** The first Authorize was made with the provider dropdown still on MyAnimeList, so `jellyfin-ani-sync.xml` has a `Mal` provider entry with the AniList client's ID and secret (2026-11-27). Nothing uses it, but it's a second copy of the secret. Drafted in `HOWTO.md`. Page: `docs/services/jellyfin.md`.
+81. **One season's subtitles never appear in the browser** (found 2026-11-27). The extraction fails on all its episodes.
 
 Retracted: the "Caddy token trap". The token is in `~/docker/caddy/.env` as `DNS_TOK`, mapped to `DNS_API_TOKEN`.

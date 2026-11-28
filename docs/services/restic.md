@@ -67,7 +67,7 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
    ```
    The script exits non-zero when the backup disk or its marker is missing, when either `restic backup` fails (other than exit 3), when `restic check` fails, when the B2 sync fails, and, since 2026-11-24, when the backup disk is 85% full or more (follow-up 49). That check is one line just before `log "Backup finished`, so it runs after the backup and the sync. It logs `WARNING: backup disk N% full (85% or more)` and sets the exit code to 1 unless an earlier failure has already set one. It exits 0 on restic's exit 3 (some files unreadable) and when an earlier B2 sync is still running (99). Both of those are warnings in the journal only. `systemctl show` prints `$$` as written; systemd turns it into `$` when it runs the line.
 
-**Excluding something:** put an empty `.nobackup` file in the folder. Loki's and Prometheus's data folders have one (2026-10-28). Their older data stays in existing snapshots until retention removes them.
+**Excluding something:** put an empty `.nobackup` file in the folder. Loki's and Prometheus's data folders have one (2026-10-28), and so does Jellyfin's subtitle cache, `~/docker/jellyfin/config/data/subtitles` (11 GB, rebuilt by the Subtitle Extract task; 2026-11-27). Their older data stays in existing snapshots until retention removes them.
 
 ### Where the secrets live
 

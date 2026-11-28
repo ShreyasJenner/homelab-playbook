@@ -6,7 +6,7 @@
 - A second play of the same file, or a seek after the subtitles have appeared, shows them at once.
 - Most often in a web browser, on files with embedded subtitles (anime MKVs).
 
-Subtitles that are always a fixed amount early or late are a different problem: the subtitle track's own timing.
+Subtitles that are always a fixed amount early or late are a different problem: the subtitle track's own timing. So are subtitles that **never** appear. For one season, extraction fails outright (`ffmpeg subtitle extraction failed` in the log, follow-up 81).
 
 ## Check
 
@@ -41,7 +41,7 @@ echo "cached items: $(sudo find $D/data/subtitles -mindepth 2 -maxdepth 2 -type 
 
 ## Fix
 
-- **Cause 1:** let the plugin's **Extract Subtitles** task run (Dashboard → Scheduled Tasks → ▶), or wait for its daily run. Don't run it across 02:30: the nightly backup stops Jellyfin and kills it. A single file is fixed by playing it once.
+- **Cause 1:** let the plugin's **Extract Subtitles** task run (Dashboard → Scheduled Tasks → ▶ on the task's row), or wait for its daily run at 12:00 UTC (04:00 PST). With the cache full, a run takes seconds: it skips cached files (10 s on 2026-11-28). From an empty cache it took 340 min. Don't run a long one across the backup at about 02:34 Pacific (10:34 UTC in winter): the backup stops Jellyfin and kills the task. A single file is fixed by playing it once. Check that the task did run: `grep -h '"Extract Subtitles" Completed' ~/docker/jellyfin/config/log/log_*.log | tail -3`.
 - **Cause 3:** in the client's playback settings, check the subtitle burn-in option, or use a client that draws the subtitles itself (Jellyfin Media Player, the iOS app). Hardware acceleration is follow-up 76.
 - **Cause 4:** see follow-up 75 for checking the disk.
 
