@@ -88,5 +88,11 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
 80. **Clear the leftover MyAnimeList entry in Ani-Sync's settings.** The first Authorize was made with the provider dropdown still on MyAnimeList, so `jellyfin-ani-sync.xml` has a `Mal` provider entry with the AniList client's ID and secret (2026-11-27). Nothing uses it, but it's a second copy of the secret. Drafted in `HOWTO.md`. Page: `docs/services/jellyfin.md`.
 81. ~~One season's subtitles never appear~~: **done (2026-11-27).** A subtitle track ffmpeg can't read was remuxed out of its files.
 83. **Alert when Jellyfin's subtitle extraction fails.** A file with a track ffmpeg can't read (such as `S_TEXT/WEBVTT`) loses all its subtitles, and the only sign is `ffmpeg subtitle extraction failed` in the log from the daily Extract Subtitles run. Same route as 79: a Loki query on Jellyfin's container logs and a Grafana alert to ntfy. Until then, the grep in `HOWTO.md` is a manual check. Drafted in `HOWTO.md`. Pages: `docs/services/jellyfin.md`, `docs/runbooks/subtitles-appear-late.md`.
+84. **Trial install: stream VNs from the Surface to the iPhone** (decided 2026-11-28, to do later).
+    - **Surface:** Sunshine and the Virtual Display Driver on its Windows. Tailnet-only, with the firewall scoped to `100.64.0.0/10`. Paste blocks are PowerShell, run in `alice`.
+    - **iPhone:** VoidLink - Extreme ($1.99), in Absolute touch mode.
+    - **The trial decides** between this setup and the fallbacks: Vibepollo as the host, RustDesk as the client.
+    - **Then the Omen,** with the same Sunshine, after its read-only hardware check and follow-up 74.
+    - Drafted in `HOWTO.md`. Pages: `docs/research/vn-streaming-to-iphone.md`, and `docs/services/sunshine.md` once it exists.
 
 Retracted: the "Caddy token trap". The token is in `~/docker/caddy/.env` as `DNS_TOK`, mapped to `DNS_API_TOKEN`.

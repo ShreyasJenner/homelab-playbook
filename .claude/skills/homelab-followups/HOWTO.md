@@ -175,6 +175,14 @@ grep -h 'ffmpeg subtitle extraction failed' $L | grep -oE '/mnt/[^"\\]*\.(mkv|mp
 ```
 Each file listed: run the runbook's Check block (`docs/runbooks/subtitles-appear-late.md`) and look for cause 5. For the alert, do 79's Loki check first, then add a rule on `count_over_time({container="jellyfin"} |= "ffmpeg subtitle extraction failed" [24h]) > 0`. That can be a second query in 79's rule or a rule of its own.
 
+**84. Trial install: VN streaming from the Surface to the iPhone.** This isn't a homelab change. It runs on the Surface's Windows, in `alice`, with PowerShell paste blocks (`& { … } 2>&1 | Tee-Object "$HOME\fu84-<step>.txt"`). The steps are in [`docs/research/vn-streaming-to-iphone.md`](../../../docs/research/vn-streaming-to-iphone.md) § Setup outline: recommended, on the Surface. Begin with its § Open questions, whose first item is checking the September advisory's CVE ID.
+1. **Read-only check first:**
+   - No other streamer installed: `winget list`, filtered for Sunshine, Apollo, Vibepollo, Parsec and RustDesk.
+   - No virtual display driver: `pnputil /enum-devices /class Display`.
+   - Tailscale is up: `tailscale status` from `alice`.
+2. **Before each change,** back up what it touches: export any firewall rules it changes, and copy `vdd_settings.xml`. Give an undo line, such as `winget uninstall` for Sunshine and the VDD.
+3. **At the end,** write `docs/services/sunshine.md` (Brief Q19), plus an incident note for anything that went wrong.
+
 **80. The leftover MyAnimeList entry in Ani-Sync.** In Dashboard → Plugins → Ani-Sync, set the provider dropdown to MyAnimeList, clear Client ID and Client Secret, and press Save. Check, printing only names and the lengths of values:
 ```bash
 sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml | sed 's/></>\n</g' | grep -o -E '<(Name|ClientSecret)>[^<]*<' | awk -F'[<>]' '$2=="ClientSecret"{print "ClientSecret: " length($3) " chars"; next} {print $2 ": " $3}'
