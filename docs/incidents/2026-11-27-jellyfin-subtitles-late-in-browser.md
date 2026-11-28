@@ -1,7 +1,7 @@
 # Jellyfin's subtitles took about 40 s to appear in the browser
 
 - **Date:** 2026-11-27
-- **Status:** resolved (2026-11-27). One season is a separate problem: its subtitles fail to extract at all (follow-up 81).
+- **Status:** resolved (2026-11-27).
 - **Service:** [Jellyfin](../services/jellyfin.md)
 - **Runbook:** [Subtitles appear late, or only after a while](../runbooks/subtitles-appear-late.md)
 - **Source:** verified on homelab, 2026-11-27 (`~/jf-subdelay-1.txt` to `~/jf-subdelay-6.txt`; the extraction run and the tests in `~/jf-subextract-progress.txt` and `~/jf-subextract-done-1.txt` to `~/jf-subextract-done-6.txt`)

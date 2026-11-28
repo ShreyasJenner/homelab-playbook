@@ -166,6 +166,15 @@ curl -s -G http://localhost:3517/loki/api/v1/query_range --data-urlencode 'query
 ```
 The label name (`container`) is a guess: check it against `config.alloy`. If the lines are there, add a Grafana alert rule on `count_over_time({container="jellyfin"} |~ "re-authenticate|Series not found|Could not find" [1h]) > 0`, sending to the ntfy contact point that already exists, if one does (see the monitoring page).
 
+**83. Alert on failed subtitle extraction.** Manual check until the alert exists (read-only, last two days of logs):
+```bash
+{
+L=$(ls -t ~/docker/jellyfin/config/log/log_*.log | head -2)
+grep -h 'ffmpeg subtitle extraction failed' $L | grep -oE '/mnt/[^"\\]*\.(mkv|mp4|avi|m4v)' | sort -u | sed 's#^/mnt/hdd-4tb/media/##'
+} 2>&1 | tee ~/fu83-check.txt
+```
+Each file listed: run the runbook's Check block (`docs/runbooks/subtitles-appear-late.md`) and look for cause 5. For the alert, do 79's Loki check first, then add a rule on `count_over_time({container="jellyfin"} |= "ffmpeg subtitle extraction failed" [24h]) > 0`. That can be a second query in 79's rule or a rule of its own.
+
 **80. The leftover MyAnimeList entry in Ani-Sync.** In Dashboard → Plugins → Ani-Sync, set the provider dropdown to MyAnimeList, clear Client ID and Client Secret, and press Save. Check, printing only names and the lengths of values:
 ```bash
 sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml | sed 's/></>\n</g' | grep -o -E '<(Name|ClientSecret)>[^<]*<' | awk -F'[<>]' '$2=="ClientSecret"{print "ClientSecret: " length($3) " chars"; next} {print $2 ": " $3}'
