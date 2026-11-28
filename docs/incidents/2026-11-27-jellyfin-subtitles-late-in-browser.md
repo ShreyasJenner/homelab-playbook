@@ -12,7 +12,7 @@ In a web browser, anime episodes showed no subtitles for about 40 s after pressi
 
 ## Cause
 
-When a browser plays an episode with embedded text subtitles, Jellyfin (server `12.2.0`) extracts them with ffmpeg the first time and caches them in `config/data/subtitles/`. It extracts every subtitle track in one ffmpeg run, and that run reads the whole file, because subtitle packets are spread through the MKV. On the 4 TB USB HDD, reading 1.1 GB takes about 35 s. Once a file is in the cache, its subtitles appear at once.
+When a browser plays an episode with embedded text subtitles, Jellyfin (server `12.2.0`) extracts them with ffmpeg the first time and caches them in `config/data/subtitles/`. It extracts every subtitle track in one ffmpeg run, and that run reads the whole file, because subtitle packets are spread through the MKV. On the 4 TB USB HDD, reading 1.1 GB takes about 35 s. Once a file is in the cache, its subtitles appear at once. The cache is reused only while a `.meta` file matches the video's size and mtime, so a file that's replaced is extracted again.
 
 - Playback (an `FFmpeg.Remux` log) started at `08:13:30.340` UTC. `ffmpeg subtitle extraction completed` for tracks 21–70 was logged at `08:14:05.890`, 35.5 s later.
 - `dd if=<the file> of=/dev/null bs=4M iflag=direct`, with nothing else running: `… copied, 36.499 s, 31.7 MB/s`. The disk read alone accounts for the wait.

@@ -34,7 +34,7 @@ echo "cached items: $(sudo find $D/data/subtitles -mindepth 2 -maxdepth 2 -type 
 
 ## Likely causes
 
-1. **First-play extraction from a slow disk.** Jellyfin extracts every embedded subtitle track in one ffmpeg run that reads the whole file. On the 4 TB USB HDD that's about 30–75 MB/s, so a 1 GB episode waits 15–40 s. The Subtitle Extract plugin pre-extracts them. If it's installed, check that its task has run since the file was added.
+1. **First-play extraction from a slow disk.** Jellyfin extracts every embedded subtitle track in one ffmpeg run that reads the whole file. On the 4 TB USB HDD that's about 30–75 MB/s, so a 1 GB episode waits 15–40 s. The Subtitle Extract plugin pre-extracts them. If it's installed, check that its task has run since the file was added. **A replaced file is extracted again:** the cache is only reused while its `.meta` file matches the video's size and modification time, so a replaced file waits on its first play, unless a library scan (with extract during scan on) has handled it already.
 2. **Font attachments being extracted** (ASS subtitles with embedded fonts). It shows up as `attachment` streams in ffprobe.
 3. **Burned-in subtitles while transcoding.** The client can't show the subtitle format, so Jellyfin draws it into the video. Without hardware acceleration that's slow, and every seek restarts it.
 4. **The disk is slower than usual**, or busy with something else, which makes 1 and 2 slower. Compare the `dd` time with the Ranma ½ S02E01 baseline (31.7 MB/s) and check `/proc/diskstats`.
