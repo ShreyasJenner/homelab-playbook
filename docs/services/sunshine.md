@@ -2,7 +2,7 @@
 
 ```
 Status:     live (trial install 2026-11-28, follow-up 84)
-Host:       the Surface's Windows (laptop-3, 192.0.2.12), account alice; not homelab
+Host:       surface, its Windows side (laptop-3, 192.0.2.12), account alice; not homelab
 Exposure:   tailnet-only (both Windows Firewall rules scoped to 100.64.0.0/10 and fd7a:115c:a1e0::/48;
             web UI from the Surface itself only, origin_web_ui_allowed = pc)
 URL:        https://localhost:47990 (web UI, on the Surface only)
@@ -14,7 +14,7 @@ Verified:   2026-11-28
 
 ## What it's for
 
-Playing visual novels on the iPhone (`phone`) by streaming them from the Surface's Windows, signed in as `alice`. The VNs stay installed on the Surface and keep their Ludusavi-wrapped shortcuts and save sync ([Syncthing](syncthing.md)). The phone gets full touch input, and the stream is a 1920×1080 virtual screen at 100% scaling, encoded as HEVC. The phone asks for 4:4:4 chroma, but whether it gets it is Unverified. It goes direct over the tailnet, at home and away, with no vendor account in the path.
+Playing visual novels on the iPhone (`phone`) by streaming them from [the Surface](../hosts/surface.md)'s Windows, signed in as `alice`. The VNs stay installed on the Surface and keep their Ludusavi-wrapped shortcuts and save sync ([Syncthing](syncthing.md)). The phone gets full touch input, and the stream is a 1920×1080 virtual screen at 100% scaling, encoded as HEVC. The phone asks for 4:4:4 chroma, but whether it gets it is Unverified. It goes direct over the tailnet, at home and away, with no vendor account in the path.
 
 ## Why this one
 

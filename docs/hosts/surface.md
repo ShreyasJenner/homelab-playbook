@@ -1,0 +1,108 @@
+# surface
+
+```
+Status:     live (a host since 2026-11-28, when Sunshine went on it; a homelab client before that)
+Role:       streams VNs to the iPhone (Sunshine); a Syncthing peer for game saves; the main laptop
+Hardware:   Microsoft Surface Laptop 5: Intel Core i7-1265U (12th gen, Alder Lake-U), Intel Iris Xe Graphics,
+            13.5" panel at 2256x1504 (3:2), no Ethernet port
+OS:         dual-boot: Windows 11 Pro 26H2, build 26300.9974 (laptop-3); Linux (laptop-1). Never both online.
+Accounts:   Windows: alice (bob, VNs) and ShreyasJenner (dev, since 2026-11-26), both local
+            Administrators; Linux: alice
+Tailnet:    laptop-3 192.0.2.12 (Tailscale unattended, owned by alice); laptop-1 (Linux)
+Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices, System Protection)
+```
+
+## What it's for
+
+The laptop that's used most (research Brief Q16). Its Windows side runs one homelab service, [Sunshine](../services/sunshine.md), which streams visual novels to the iPhone over the tailnet. It's also a peer in the game-save sync ([Syncthing](../services/syncthing.md)) and a client of Nextcloud and homelab. Unlike [homelab](homelab.md), it isn't always on: it's off, asleep, or booted into Linux much of the time, so nothing else may depend on it.
+
+The HP Omen (`desktop-pc` / `laptop-2`) is the other laptop. It has no host page, because it runs no service yet. Sunshine on it is follow-up 86.
+
+## Windows (`laptop-3`)
+
+### Accounts
+
+| Account | Who | Used for | Notes |
+|---|---|---|---|
+| `alice` | bob | VNs, Steam, Sunshine streams | Owns Tailscale (unattended) and the Syncthing boot task. Must be the active console session to stream. |
+| `ShreyasJenner` | ShreyasJenner, full name "Shreyas Jenner" | dev work, RimWorld | Local, since 2026-11-26 (follow-up 72). Tailscale's CLI refuses it (`401 … server mode`), though its traffic goes over the tailnet. |
+| `Administrator` | built-in | none | In the Administrators group (2026-11-28) |
+
+Both user accounts are local Administrators and run unelevated under UAC. Each has its own key to homelab ([homelab § SSH](homelab.md#ssh)).
+
+### Display
+
+- **Panel:** "Surface Calibrated Panel", `LQ135P1JX51`, 2256×1504 at **200%** scaling. A DPI-unaware program sees a 1128×752 screen. `LeyLine.exe` has `~ HIGHDPIAWARE` under alice's `HKCU\…\AppCompatFlags\Layers` for that reason ([incident](../incidents/2026-11-23-leyline-black-screen-on-surface.md)).
+- **GPU:** Intel Iris Xe, driver 32.0.101.7085 (`iigd_dch.inf`, published as `oem50.inf`). Its QuickSync encodes H.264 and HEVC, not AV1.
+- **Virtual Display Driver** (since 2026-11-28): device `ROOT\DISPLAY\0000`, always enabled. Windows is set to "PC screen only", so it's inactive except during a Sunshine stream ([Sunshine § Virtual Display Driver](../services/sunshine.md#virtual-display-driver)).
+  - **Before a major GPU driver update:** the VDD's README says to uninstall it first, or risk black screens.
+  - **If Windows is ever switched to Extend or Duplicate** (Win+P), the VDD becomes an invisible second monitor until "PC screen only" is chosen again.
+
+### System settings
+
+- **System locale `ja-JP`** (code page 932) since 2026-11-23, for Japanese-engine VNs whose bundled Locale Emulator doesn't inject on this build ([incident](../incidents/2026-11-23-leyline-black-screen-on-surface.md)). Every non-Unicode program uses code page 932. One side effect: PowerShell 5.1 reads UTF-8 files without a BOM as 932 and garbles their non-ASCII text.
+- **System Protection is off.** `Checkpoint-Computer` fails with "the service cannot be started because it is disabled" (2026-11-28), so there are no restore points (follow-up 87).
+- **The registry's `ProductName`** says "Windows 10 Pro", as it does on every Windows 11 install. Read `EditionID` and `CurrentBuild` instead.
+
+### Network
+
+- **Tailscale** is unattended and owned by `alice` (`"ForceDaemon": true`, 2026-11-22), so the tailnet is up as soon as Windows starts, whoever is signed in. Use its CLI from `alice` ([Tailscale](../services/tailscale.md)).
+- **Windows Firewall:** besides the defaults, the two inbound `Sunshine` rules, scoped to the tailnet (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`). The whole policy before Sunshine is exported in `C:\Users\alice\fu84-firewall-before-20261128.wfw`.
+- **Listening for the homelab:** Sunshine on 47984, 47989, 47990 and 48010 (TCP) and its UDP ports, reachable from the tailnet only. The web UI on 47990 answers only to the Surface itself. Syncthing's GUI is on `127.0.0.1:8384`, and its sync port 22000 dials out to homelab.
+- **Wi-Fi only.** The LAN address isn't recorded.
+
+### What runs on it
+
+| What | How it starts | Page |
+|---|---|---|
+| Sunshine v2026.914.233613 | service `SunshineService` (SYSTEM, Automatic) | [Sunshine](../services/sunshine.md) |
+| Syncthing v2.1.7 (SyncTrayzor 2.2.0's bundled binary) | task `\Syncthing (save sync)` at startup, as alice (S4U) | [Syncthing](../services/syncthing.md) |
+| Ludusavi v0.31.0, `addgame` | on demand, from the games' wrapped shortcuts | [Syncthing § On the laptops](../services/syncthing.md#on-the-laptops) |
+| Nextcloud Desktop 35.0.3 | alice's sign-in, classic sync | [Nextcloud](../services/nextcloud.md) |
+| Tailscale | service, unattended | [Tailscale](../services/tailscale.md) |
+| VDD Control 25.7.23 | on demand (winget portable, under alice's `%LOCALAPPDATA%`) | [Sunshine § Virtual Display Driver](../services/sunshine.md#virtual-display-driver) |
+
+### Folders
+
+| Path | Holds |
+|---|---|
+| `C:\Games\<Title>` | every game, the same path as on the Omen. Authenticated Users have Modify. |
+| `C:\GameSaves\ludusavi` | Ludusavi's backups, synced by Syncthing. Authenticated Users have Modify. |
+| `C:\Tools\ludusavi` | `ludusavi.exe`, `addgame.cmd`, `ludusavi-setup-games.ps1`, `ludusavi-second-account.ps1` |
+| `C:\Users\Public\ludusavi-handoff` | files passed from `alice` to `ShreyasJenner` |
+| `C:\Program Files\Sunshine\config` | `sunshine.conf`, its backups, `sunshine.log` (rewritten at each start) |
+| `C:\VirtualDisplayDriver` | `vdd_settings.xml` and its backup |
+| `C:\Users\alice\Nextcloud` | Nextcloud's sync root |
+
+## Linux (`laptop-1`)
+
+User `alice`. Its key `alice@laptop-1` logs in to homelab through the alias `homeserver` ([homelab § SSH](homelab.md#ssh)). Game saves and Sunshine are Windows-only. The Linux side is out of scope for both ([game-save research](../research/game-save-sync.md#the-surfaces-linux-side)).
+
+## Gaps
+
+Not recorded:
+- RAM
+- disk size and layout
+- firmware version
+- the LAN address
+- the Linux distribution
+- which boot entry is the default
+
+## Follow-ups
+
+- 85: the rest of the Sunshine trial, including a reboot test.
+- 87: System Protection is off.
+
+## Runbooks
+
+- [SSH to homelab fails](../runbooks/ssh-to-homelab-fails.md)
+- [Restoring an older game save](../runbooks/restoring-an-older-game-save.md)
+
+## Incidents
+
+- [2026-11-22: Ludusavi and RimWorld were set to run as administrator](../incidents/2026-11-22-ludusavi-and-rimworld-run-as-admin.md)
+- [2026-11-22: Nextcloud desktop couldn't sync folder names containing "?"](../incidents/2026-11-22-nextcloud-desktop-question-mark-folder-names.md)
+- [2026-11-22: Syncthing usage reporting was on](../incidents/2026-11-22-syncthing-usage-reporting-on.md)
+- [2026-11-23: LeyLine hung at a black screen, then showed garbled text](../incidents/2026-11-23-leyline-black-screen-on-surface.md)
+- [2026-11-26: the Surface's backup was checked before it had synced](../incidents/2026-11-26-surface-backup-checked-before-sync.md)
+- [2026-11-28: Sunshine's prep command ran after the display switch](../incidents/2026-11-28-sunshine-prep-command-after-display-switch.md)

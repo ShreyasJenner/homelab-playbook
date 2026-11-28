@@ -1,6 +1,6 @@
 # Homelab Playbook
 
-This repo is the Playbook: the documentation for a self-hosted homelab (one host, homelab). Use the vocabulary in `GLOSSARY.md`. Decisions are in `docs/adr/`. The user-invoked skills for continuing the Playbook and for making homelab changes are listed in `SKILLS.md`.
+This repo is the Playbook: the documentation for a self-hosted homelab (two hosts: homelab and the Surface laptop, whose Windows side runs Sunshine). Use the vocabulary in `GLOSSARY.md`. Decisions are in `docs/adr/`. The user-invoked skills for continuing the Playbook and for making homelab changes are listed in `SKILLS.md`.
 
 ## Pages
 
@@ -47,7 +47,7 @@ Links:
 
 You can't reach the hosts; the user runs every command and pastes the output back.
 
-- One block per step, wrapped in `{ … } 2>&1 | tee ~/<task>-<step>.txt`. Keep checks read-only. A change goes in its own block.
+- One block per step, wrapped in `{ … } 2>&1 | tee ~/<task>-<step>.txt`. On a laptop's Windows, blocks are PowerShell 5.1: `& { … } 2>&1 | Tee-Object "$HOME\<task>-<step>.txt"`, with "elevated" stated when a block needs it. Keep checks read-only. A change goes in its own block.
 - Put `sudo` before every `docker` command.
 - Print only the line or variable you need: `grep` for the key, or `grep -o` for the match. `.env` files, `app.ini`, a container's environment, `ntfy token list` and Uptime Kuma's `notification.config` all hold secrets, so they are only ever filtered, never shown whole.
 - A change starts with a dated backup (`cp -p <file> <file>.bak-YYYYMMDD`) and ends with an undo line.
