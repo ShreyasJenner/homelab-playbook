@@ -3,7 +3,7 @@
 - **Date:** 2026-11-23
 - **Status:** resolved
 - **Service:** [Kavita](../services/kavita.md) (manga reader, `kavita_admin` account)
-- **Runbook:** none (first occurrence)
+- **Runbook:** [A Kavita series opens with the wrong reader settings](../runbooks/kavita-reading-profile-not-applied.md) (written at the second occurrence, 2026-11-27)
 - **Source:** verified on homelab, 2026-11-23 (`~/kavita-profile-check.txt`, read-only queries of `kavita.db` and the Kavita log). Kavita 0.9.1.4.
 
 ## Symptom
