@@ -10,8 +10,9 @@ URL:        https://gitea.example.com
 Config:     ~/docker/gitea/ (docker-compose.yml; .env: LOCAL_WEBSERVER_PORT=8310, LOCAL_SSH_PORT=8312, UID, GID;
             gitea/ → /data; app.ini at ~/docker/gitea/gitea/gitea/conf/app.ini — never cat it, it holds secrets)
 Depends on: Caddy (web); Tailscale Serve (SSH); SQLite (built in)
-Per-User:   no; one account (ShreyasJenner, admin, 2FA off)
-Verified:   2026-10-28
+Per-User:   yes; two accounts, ShreyasJenner (admin, 2FA off) and bob, which can push to
+            ShreyasJenner/homeserver-repo (Source: ssh -T and push --dry-run, 2026-11-28)
+Verified:   2026-11-28 (accounts, SSH from the Surface's Windows); the rest 2026-10-28
 ```
 
 ## What it's for
@@ -42,7 +43,17 @@ Host gitea
     IdentityFile ~/.ssh/id_gitea
 ```
 
-That's how this laptop is set up (key "Laptop" in Gitea). Add `IdentitiesOnly yes` if the agent offers the wrong key first.
+Add `IdentitiesOnly yes` if the agent offers the wrong key first. Gitea's SSH host key is ED25519 `SHA256:hETaxYMDaj+6pies2qmI9XuT8KSlVAfAuFveAUTyj8I` (checked from `/data/ssh` in the container, 2026-11-28). Check it before trusting a new client's first connection.
+
+Clients using the alias:
+
+| Client | Key in Gitea | Gitea account |
+|---|---|---|
+| The Surface's Linux (`laptop-1`) | "Laptop" | ShreyasJenner |
+| The Surface's Windows, account `alice` | `alice@laptop-3` (`~/.ssh/id_gitea`, since 2026-11-28) | bob |
+| The Surface's Windows, account `ShreyasJenner` | `ShreyasJenner@laptop-3` (`~/.ssh/id_gitea`, since 2026-11-28) | ShreyasJenner |
+
+**Use SSH rather than HTTPS on clients with Git Credential Manager.** Over HTTPS, GCM signs in with Gitea OAuth on its own, and the first push more than an hour after the last one fails ([2026-11-28](../incidents/2026-11-28-gitea-first-https-push-fails.md)).
 
 **Push identity:** the SSH key decides which Gitea account a push is credited to. Commit authorship comes from `user.name`/`user.email`. A per-remote identity is set with `[includeIf "hasconfig:remote.*.url:git@gitea:*/**"]` → `~/.gitconfig-gitea` (git 2.36 or newer; the block goes after the default `[user]`). Check with `git config --show-origin user.email`.
 
@@ -50,11 +61,13 @@ That's how this laptop is set up (key "Laptop" in Gitea). Add `IdentitiesOnly ye
 
 - **`ROOT_URL = https://gitea`** is wrong behind Caddy. The HTTPS clone URL and any absolute links Gitea generates point at `https://gitea/`. It should be `https://gitea.example.com/`, with `DOMAIN = gitea.example.com` (follow-up 18).
 - **2FA is off** on the only account.
-- bob's Homepage links to Gitea, but they have no account, and registration is off. That's deliberate.
+- Registration is off, so accounts are made by the admin.
+- **HTTPS clones that use Git Credential Manager** fail on the first push after an hour: "Failed to authenticate user", and the retry works. GCM's OAuth access token from Gitea expires after 1 h, and GCM doesn't check its age. Use SSH ([runbook](../runbooks/gitea-https-push-fails-authentication.md)).
 
 ## Runbooks
 
 - [Gitea SSH clone or push fails](../runbooks/gitea-ssh-clone-or-push-fails.md)
+- [Gitea HTTPS push fails with "Failed to authenticate user"](../runbooks/gitea-https-push-fails-authentication.md)
 - [A service URL returns 502 or closes the connection](../runbooks/service-url-returns-502.md)
 - [Connection reset after choosing or changing a port](../runbooks/connection-reset-after-port-change.md)
 - [A service's address changed](../runbooks/service-address-changed.md)
@@ -63,3 +76,4 @@ That's how this laptop is set up (key "Laptop" in Gitea). Add `IdentitiesOnly ye
 
 - [2026-10-22: SSH clone closed the connection](../incidents/2026-10-22-gitea-ssh-clone-connection-closed.md)
 - [2026-10-24: Gitea down after `app.ini` edits](../incidents/2026-10-24-gitea-down-after-app-ini-edits.md)
+- [2026-11-28: The first HTTPS push fails, and the retry works](../incidents/2026-11-28-gitea-first-https-push-fails.md)

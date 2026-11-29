@@ -235,6 +235,27 @@ On a hybrid GPU, check in the log which encoder Sunshine picks. It captures only
 ```
 If `VSS` is `Disabled`, find out why before changing it, since something may have turned it off on purpose. Turning System Protection on is `Enable-ComputerRestore -Drive 'C:\'` (elevated), with a disk-space cap of around 5% (`vssadmin resize shadowstorage /for=C: /on=C: /maxsize=5%`). Undo: `Disable-ComputerRestore -Drive 'C:\'`.
 
+**88. Other Gitea clones on HTTPS.** This is read-only. Run it in each Windows account on the Omen, and again in each Surface account to catch repos other than `homeserver-repo`. It lists every Git clone under the profile, with its remote:
+```powershell
+& {
+  Get-ChildItem $HOME -Directory -Recurse -Depth 6 -Filter .git -Force -ErrorAction SilentlyContinue |
+    ForEach-Object { $r = $_.Parent.FullName; "$r  $(git -C $r remote get-url origin 2>$null)" }
+  '---'; Test-Path "$HOME\.ssh\id_gitea"; Select-String -Path "$HOME\.ssh\config" -Pattern '^Host gitea$' -ErrorAction SilentlyContinue
+} 2>&1 | Tee-Object "C:\Users\Public\Documents\fu88-1-$env:USERNAME.txt"
+```
+For each `https://gitea.example.com/…` remote:
+1. Follow Step 1 of `C:\Users\Public\Documents\gitea-ssh-shreyasjenner.txt` on the Surface (key, alias, and host key `SHA256:hETaxYMDaj+6pies2qmI9XuT8KSlVAfAuFveAUTyj8I`).
+2. Add the key in Gitea, under the account that this Windows account pushes as.
+3. Switch the remote with `set-url`, as in `docs/runbooks/gitea-https-push-fails-authentication.md`.
+
+Save the output to `C:\Users\Public\Documents`, not the profile, so the other account can read it.
+
+**89. Research: commands in a second Windows account.** There are no commands to run. Start the session in the repo, as `alice` on the Surface, with:
+```
+/research How can a Claude session running as alice on the Surface (Windows 11 Pro, both local accounts Administrators, unelevated under UAC) run commands as ShreyasJenner and read that account's output, without signing in and out each time? Constraints and candidates: FOLLOWUPS.md item 89. Write docs/research/second-windows-account-commands.md.
+```
+A local read-only probe Claude can run itself as `alice`, without elevation, to ground the research: `whoami /groups | Select-String 'Mandatory Label|Administrators'`, `Get-Service sshd -ErrorAction SilentlyContinue`, `Get-LocalUser | Select-Object Name, Enabled`.
+
 **80. The leftover MyAnimeList entry in Ani-Sync.** In Dashboard → Plugins → Ani-Sync, set the provider dropdown to MyAnimeList, clear Client ID and Client Secret, and press Save. Check, printing only names and the lengths of values:
 ```bash
 sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml | sed 's/></>\n</g' | grep -o -E '<(Name|ClientSecret)>[^<]*<' | awk -F'[<>]' '$2=="ClientSecret"{print "ClientSecret: " length($3) " chars"; next} {print $2 ": " $3}'
