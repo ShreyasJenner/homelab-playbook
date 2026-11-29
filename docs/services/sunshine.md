@@ -20,7 +20,7 @@ Playing visual novels on the iPhone (`phone`) by streaming them from [the Surfac
 
 From [the VN streaming research](../research/vn-streaming-to-iphone.md), rounds 1–3:
 - **Upstream Sunshine** carries every 2026 security fix. On 2026-11-28, GHSA-6jvv-jqr7-m6m3 was confirmed as CVE-2026-111044 (High), fixed in v2026.906.222525. No advisory published after v2026.914.233613 affects it. Apollo has no release with the CVE-2026-32253 fix. Vibepollo lacks the September certificate fix and ships unsigned nightlies.
-- **The Virtual Display Driver** (VDD) gives a DPI-unaware VN a plain 1080p screen at 100%, instead of the panel's 2256×1504 at 200%.
+- **The Virtual Display Driver** (VDD) gives a DPI-unaware VN a plain 1080p screen at 100%, instead of the panel's 2256×1504 at 175%.
 - **VoidLink - Extreme** ($1.99 one-off, GPL-3.0) maps touch to mouse input with a scroll gesture, and asks for HEVC 4:4:4.
 
 The fallbacks (Vibepollo as the host, RustDesk as the client) weren't needed.
@@ -91,7 +91,7 @@ dd_resolution_option = auto
 
   The file is UTF-8 with a non-ASCII comment, so edit it with `[IO.File]::ReadAllText/WriteAllText` and a UTF-8 encoding. PowerShell 5.1's `Get-Content` reads it in the system code page (932) and garbles it.
 - **Always enabled, inactive outside streams:** the VDD stays enabled in Device Manager, and Windows is set to "PC screen only" (`DisplaySwitch.exe /internal`). Only `\\.\DISPLAY1`, the panel, is active between streams. `ensure_only_display` activates the VDD for a stream, and the revert deactivates it again.
-- **Scale:** the virtual display's scale was set to 100% on the first stream (user). `HKCU\Control Panel\Desktop\PerMonitorSettings` shows no entry for it.
+- **Scale:** set the virtual display to 100% with Settings → Display → **Scale** dropdown during a stream, never with Custom scaling. The dropdown's choice is saved for that display alone, under `HKCU\Control Panel\Desktop\PerMonitorSettings`. On the first stream it was set to 100% in a way that left no `PerMonitorSettings` entry, probably through Custom scaling. From the next sign-in, that put the panel at 100% too. The panel is now at 175% through the dropdown ([incident](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)). Setting it again with the dropdown is follow-up 85 (i).
 - **GPU driver updates:** the VDD's README says to uninstall it before a major GPU driver update, or risk black screens.
 - **Undo:** VDD Control's uninstall button. If that fails, run `pnputil /delete-driver oem82.inf /uninstall /force` (elevated).
 
@@ -123,3 +123,4 @@ Verified 2026-11-28 with Hentai Prison, which ran and played correctly (user). L
 ## Incidents
 
 - [2026-11-28: the prep command ran after Sunshine's display switch](../incidents/2026-11-28-sunshine-prep-command-after-display-switch.md) (resolved)
+- [2026-11-28: the panel came up at 100% after a custom scaling was set for the virtual display](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md) (resolved)

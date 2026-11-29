@@ -105,7 +105,8 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     - (e) heat, fan and battery over 30 minutes, plugged in and not
     - (f) fast user switching to `ShreyasJenner` and back
     - (g) Sunshine's repeated gamepad-driver prompt: decide on `controller = disabled`
-    - (h) optionally, one Sunshine app entry per VN.
+    - (h) optionally, one Sunshine app entry per VN
+    - (i) the scales: custom scaling is off, and the panel is at 175% through the Scale dropdown (2026-11-28). During a stream, set the virtual display to 100% with the dropdown. After quitting, the panel should still be at 175% (incident `docs/incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md`).
 
     Drafted in `HOWTO.md`. Page: `docs/services/sunshine.md`.
 86. **Sunshine on the Omen.** The same setup as the Surface, paired as a second PC in VoidLink. First a read-only hardware check: GPU(s), graphics mode, panel and scaling, Windows edition, system locale. Follow-up 74 comes before any away-from-home test. The VDD is optional if the panel is 16:9 at a modest scale. Drafted in `HOWTO.md`. Pages: `docs/research/vn-streaming-to-iphone.md` § The Omen, `docs/services/sunshine.md`.

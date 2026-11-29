@@ -32,7 +32,7 @@ Both user accounts are local Administrators and run unelevated under UAC. Each h
 
 ### Display
 
-- **Panel:** "Surface Calibrated Panel", `LQ135P1JX51`, 2256×1504 at **200%** scaling. A DPI-unaware program sees a 1128×752 screen. `LeyLine.exe` has `~ HIGHDPIAWARE` under alice's `HKCU\…\AppCompatFlags\Layers` for that reason ([incident](../incidents/2026-11-23-leyline-black-screen-on-surface.md)).
+- **Panel:** "Surface Calibrated Panel", `LQ135P1JX51`, 2256×1504 at **175%** scaling (verified 2026-11-28). Windows recommends 150%. The 175% was chosen in the Scale dropdown, so it's saved for the panel alone (`PerMonitorSettings`, `DpiValue = 1`, one step above the recommended scale). Custom scaling must stay off, since it applies to every display ([incident](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)). A DPI-unaware program sees a 1289×859 screen. `LeyLine.exe` has `~ HIGHDPIAWARE` under alice's `HKCU\…\AppCompatFlags\Layers` for that reason ([incident](../incidents/2026-11-23-leyline-black-screen-on-surface.md)).
 - **GPU:** Intel Iris Xe, driver 32.0.101.7085 (`iigd_dch.inf`, published as `oem50.inf`). Its QuickSync encodes H.264 and HEVC, not AV1.
 - **Virtual Display Driver** (since 2026-11-28): device `ROOT\DISPLAY\0000`, always enabled. Windows is set to "PC screen only", so it's inactive except during a Sunshine stream ([Sunshine § Virtual Display Driver](../services/sunshine.md#virtual-display-driver)).
   - **Before a major GPU driver update:** the VDD's README says to uninstall it first, or risk black screens.
@@ -106,3 +106,4 @@ Not recorded:
 - [2026-11-23: LeyLine hung at a black screen, then showed garbled text](../incidents/2026-11-23-leyline-black-screen-on-surface.md)
 - [2026-11-26: the Surface's backup was checked before it had synced](../incidents/2026-11-26-surface-backup-checked-before-sync.md)
 - [2026-11-28: Sunshine's prep command ran after the display switch](../incidents/2026-11-28-sunshine-prep-command-after-display-switch.md)
+- [2026-11-28: the panel came up at 100% after a custom scaling was set for the virtual display](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)
