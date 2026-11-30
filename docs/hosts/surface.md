@@ -9,7 +9,7 @@ OS:         dual-boot: Windows 11 Pro 26H2, build 26300.9974 (laptop-3); Linux (
 Accounts:   Windows: alice (bob, VNs) and ShreyasJenner (dev, since 2026-11-26), both local
             Administrators; Linux: alice
 Tailnet:    laptop-3 192.0.2.12 (Tailscale unattended, owned by alice); laptop-1 (Linux)
-Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices, System Protection)
+Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size)
 ```
 
 ## What it's for
@@ -41,7 +41,7 @@ Both user accounts are local Administrators and run unelevated under UAC. Each h
 ### System settings
 
 - **System locale `ja-JP`** (code page 932) since 2026-11-23, for Japanese-engine VNs whose bundled Locale Emulator doesn't inject on this build ([incident](../incidents/2026-11-23-leyline-black-screen-on-surface.md)). Every non-Unicode program uses code page 932. One side effect: PowerShell 5.1 reads UTF-8 files without a BOM as 932 and garbles their non-ASCII text.
-- **System Protection is off.** `Checkpoint-Computer` fails with "the service cannot be started because it is disabled" (2026-11-28), so there are no restore points (follow-up 87).
+- **System Protection is on for `C:`** (since 2026-11-29, follow-up 87; verified 2026-11-29). Shadow storage is capped at 5%, 4.99 GB. The first restore point is "fu87 first restore point". Before that, protection was off on every volume, though nothing had disabled it (no policy keys, `VSS` and `swprv` at their default `Manual`). So `Checkpoint-Computer` failed with "disabled or no enabled devices" on 2026-11-28, and the Virtual Display Driver went in without a restore point. Make one by hand before a driver change: `Checkpoint-Computer -Description '<what>' -RestorePointType MODIFY_SETTINGS` (elevated). Windows allows one every 24 h by default. Undo: `Disable-ComputerRestore -Drive 'C:\'`, then `vssadmin delete shadows /for=C: /all`.
 - **The registry's `ProductName`** says "Windows 10 Pro", as it does on every Windows 11 install. Read `EditionID` and `CurrentBuild` instead.
 
 ### Network
@@ -82,7 +82,7 @@ User `alice`. Its key `alice@laptop-1` logs in to homelab through the alias `hom
 
 Not recorded:
 - RAM
-- disk size and layout
+- disk size and layout, except that Windows' `C:` is about 100 GB (69 GB used, 31 GB free on 2026-11-29)
 - firmware version
 - the LAN address
 - the Linux distribution
@@ -91,7 +91,6 @@ Not recorded:
 ## Follow-ups
 
 - 85: the rest of the Sunshine trial, including a reboot test.
-- 87: System Protection is off.
 
 ## Runbooks
 

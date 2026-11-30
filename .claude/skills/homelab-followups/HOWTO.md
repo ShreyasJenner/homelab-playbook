@@ -234,17 +234,6 @@ Then follow the Surface's steps on `docs/services/sunshine.md`:
 
 On a hybrid GPU, check in the log which encoder Sunshine picks. It captures only from the GPU driving the display.
 
-**87. System Protection on the Surface.** Read-only first (elevated):
-```powershell
-& {
-  Get-Service VSS, swprv, srservice -ErrorAction SilentlyContinue | Select-Object Name, Status, StartType | Out-String
-  Get-CimInstance -Namespace root/default -ClassName SystemRestoreConfig -ErrorAction SilentlyContinue | Select-Object RPSessionInterval | Out-String
-  vssadmin list shadowstorage
-  Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Select-Object -Last 3 | Out-String
-} 2>&1 | Tee-Object "$HOME\fu87-1-check.txt"
-```
-If `VSS` is `Disabled`, find out why before changing it, since something may have turned it off on purpose. Turning System Protection on is `Enable-ComputerRestore -Drive 'C:\'` (elevated), with a disk-space cap of around 5% (`vssadmin resize shadowstorage /for=C: /on=C: /maxsize=5%`). Undo: `Disable-ComputerRestore -Drive 'C:\'`.
-
 **88. Other Gitea clones on HTTPS.** This is read-only. Run it in each Windows account on the Omen, and again in each Surface account to catch repos other than `homeserver-repo`. It lists every Git clone under the profile, with its remote:
 ```powershell
 & {

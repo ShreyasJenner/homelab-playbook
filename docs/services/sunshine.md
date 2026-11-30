@@ -79,7 +79,7 @@ dd_resolution_option = auto
   Set-Location "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\VirtualDrivers.Virtual-Display-Driver_Microsoft.Winget.Source_8wekyb3d8bbwe"; & ".\VDD Control.exe"
   ```
   Windows showed a trust prompt for the driver, which was accepted (2026-11-28). The bundled Virtual Audio Driver wasn't installed.
-- **No restore point:** none was made before the driver went in, because System Protection is off on the Surface (follow-up 87).
+- **No restore point before the install:** System Protection was off on the Surface then, so none was made. It has been on since 2026-11-29 (follow-up 87, [Surface § System settings](../hosts/surface.md#system-settings)). Make a restore point before reinstalling or updating the driver, or before a GPU driver update.
 - **The driver:**
   - `mttvdd.inf`, published as `oem82.inf`, provider MikeTheTech, version 11.30.4.434 (2024-12-24), signer SignPath Foundation.
   - Device `ROOT\DISPLAY\0000`. The monitor is "Generic Monitor (VDD by MTT)", `DISPLAY\MTT1337\…`.
