@@ -104,9 +104,9 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     - (d) away from home on mobile data: direct or DERP, and whether 5–10 Mbps holds up
     - (e) heat, fan and battery over 30 minutes, plugged in and not
     - (f) fast user switching to `ShreyasJenner` and back
-    - (g) Sunshine's repeated gamepad-driver prompt: decide on `controller = disabled`
+    - ~~(g) Sunshine's repeated gamepad-driver prompt~~: **done (2026-11-29).** `controller = disabled` stopped the log's ViGEmBus warnings but not the prompt, because the web UI's home page shows it whenever `gamepad_driver` is unset. Adding `gamepad_driver = vigembus` (inert with the controller off) removed it. Touch and scroll still work. Backups `sunshine.conf.bak-20261129-gamepad` and `-gamepaddriver`. Output: `~u85-g*.txt`.
     - (h) optionally, one Sunshine app entry per VN
-    - (i) the scales: custom scaling is off, and the panel is at 175% through the Scale dropdown (2026-11-28). During a stream, set the virtual display to 100% with the dropdown. After quitting, the panel should still be at 175% (incident `docs/incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md`).
+    - ~~(i) the scales~~: **done (2026-11-29).** The panel stayed at 168 DPI (175%, `Win8DpiScaling = 0`, its `PerMonitorSettings` entry the only one) through a stream, after quitting and after a sign-out and sign-in. During the stream the VDD (`\\.\DISPLAY5`, 1920×1080) was at 96 DPI, its recommended 100%, so it needs no setting. From the phone, taps on the Scale row opened Custom scaling, which was left alone. Backup `~u85-i-PerMonitorSettings-20261129.reg`. Output: `~u85-i-*.txt`.
 
     Drafted in `HOWTO.md`. Page: `docs/services/sunshine.md`.
 86. **Sunshine on the Omen.** The same setup as the Surface, paired as a second PC in VoidLink. First a read-only hardware check: GPU(s), graphics mode, panel and scaling, Windows edition, system locale. Follow-up 74 comes before any away-from-home test. The VDD is optional if the panel is 16:9 at a modest scale. Drafted in `HOWTO.md`. Pages: `docs/research/vn-streaming-to-iphone.md` § The Omen, `docs/services/sunshine.md`.

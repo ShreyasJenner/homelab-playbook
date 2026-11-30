@@ -50,7 +50,9 @@ Undo:
 Copy-Item "C:\Program Files\Sunshine\config\sunshine.conf.bak-20261128-noprep" "C:\Program Files\Sunshine\config\sunshine.conf" -Force; pnputil /disable-device ROOT\DISPLAY\0000; Restart-Service SunshineService
 ```
 
-Side effect: Sunshine's startup encoder probe now fails (`Failed to locate an output device`, `Video failed to find working encoder`), because `output_name` is inactive at startup. Each launch probes again after the display switch and finds `hevc_qsv`. Whether 4:4:4 negotiates at all, in this setup or the earlier one, is follow-up 85.
+Side effect: Sunshine's startup encoder probe now fails (`Failed to locate an output device`, `Video failed to find working encoder`), because `output_name` is inactive at startup. Each launch probes again after the display switch and finds `hevc_qsv`. Whether 4:4:4 negotiates at all, in this setup or the earlier one, is follow-up 85 (a).
+
+Correction, 2026-11-29: the six kept logs, from 2026-11-28 17:20 on, don't have that error. In them, the startup probe runs against the panel (`Desktop resolution [2256x1504]`) and finds `h264_qsv` and `hevc_qsv`. The failure was seen at an earlier start only.
 
 ## Lesson
 

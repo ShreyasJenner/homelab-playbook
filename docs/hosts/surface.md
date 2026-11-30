@@ -9,7 +9,7 @@ OS:         dual-boot: Windows 11 Pro 26H2, build 26300.9974 (laptop-3); Linux (
 Accounts:   Windows: alice (bob, VNs) and ShreyasJenner (dev, since 2026-11-26), both local
             Administrators; Linux: alice
 Tailnet:    laptop-3 192.0.2.12 (Tailscale unattended, owned by alice); laptop-1 (Linux)
-Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size)
+Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size, display scales)
 ```
 
 ## What it's for
@@ -34,7 +34,7 @@ Both user accounts are local Administrators and run unelevated under UAC. Each h
 
 - **Panel:** "Surface Calibrated Panel", `LQ135P1JX51`, 2256×1504 at **175%** scaling (verified 2026-11-28). Windows recommends 150%. The 175% was chosen in the Scale dropdown, so it's saved for the panel alone (`PerMonitorSettings`, `DpiValue = 1`, one step above the recommended scale). Custom scaling must stay off, since it applies to every display ([incident](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)). A DPI-unaware program sees a 1289×859 screen. `LeyLine.exe` has `~ HIGHDPIAWARE` under alice's `HKCU\…\AppCompatFlags\Layers` for that reason ([incident](../incidents/2026-11-23-leyline-black-screen-on-surface.md)).
 - **GPU:** Intel Iris Xe, driver 32.0.101.7085 (`iigd_dch.inf`, published as `oem50.inf`). Its QuickSync encodes H.264 and HEVC, not AV1.
-- **Virtual Display Driver** (since 2026-11-28): device `ROOT\DISPLAY\0000`, always enabled. Windows is set to "PC screen only", so it's inactive except during a Sunshine stream ([Sunshine § Virtual Display Driver](../services/sunshine.md#virtual-display-driver)).
+- **Virtual Display Driver** (since 2026-11-28): device `ROOT\DISPLAY\0000`, always enabled. Windows is set to "PC screen only", so it's inactive except during a Sunshine stream ([Sunshine § Virtual Display Driver](../services/sunshine.md#virtual-display-driver)). During a stream it's `\\.\DISPLAY5`, 1920×1080 at 96 DPI (100%, its recommended scale), and the panel keeps its 175% through the stream and the next sign-in (verified 2026-11-29).
   - **Before a major GPU driver update:** the VDD's README says to uninstall it first, or risk black screens.
   - **If Windows is ever switched to Extend or Duplicate** (Win+P), the VDD becomes an invisible second monitor until "PC screen only" is chosen again.
 
@@ -106,3 +106,4 @@ Not recorded:
 - [2026-11-26: the Surface's backup was checked before it had synced](../incidents/2026-11-26-surface-backup-checked-before-sync.md)
 - [2026-11-28: Sunshine's prep command ran after the display switch](../incidents/2026-11-28-sunshine-prep-command-after-display-switch.md)
 - [2026-11-28: the panel came up at 100% after a custom scaling was set for the virtual display](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)
+- [2026-11-29: Sunshine's gamepad-driver prompt stayed after `controller = disabled`](../incidents/2026-11-29-sunshine-gamepad-prompt-after-controller-disabled.md)

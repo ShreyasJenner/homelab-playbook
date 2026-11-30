@@ -37,7 +37,7 @@ Read afterwards: the panel at 168 DPI (175%), and `PerMonitorSettings\<panel ID>
 
 A DPI-unaware program now sees a 1289×859 screen, not 1128×752. LeyLine keeps its `HIGHDPIAWARE` flag, so it isn't affected.
 
-Still to do: on the next stream, set the virtual display to 100% with the Scale dropdown, and check that the panel stays at 175% after quitting (follow-up 85 (i)).
+Checked 2026-11-29 (follow-up 85 (i), done). Through a stream, after quitting, and after a sign-out and sign-in, the panel stayed at 168 DPI with `Win8DpiScaling = 0`. Its entry is still the only one in `PerMonitorSettings`. During the stream, the VDD (`\\.\DISPLAY5`, 1920×1080) was at 96 DPI, which is 100% and its recommended scale. So it needs no setting. The dropdown couldn't be reached from the phone anyway: taps on the Scale row opened Custom scaling, which was left alone.
 
 Undo: choose another value in the Scale dropdown.
 

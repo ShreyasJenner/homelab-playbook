@@ -316,10 +316,10 @@ Follow-up 84 installed the recommended setup on the Surface. The setup as it sta
 - **The VDD 25.7.23 on 26H2 build 26300:** it installs and runs, but **with a trust prompt** for the SignPath-signed driver. winget installs only the VDD Control app. The app installs the driver, and it fails to find `devcon.exe` if started through winget's alias.
 - **4:4:4: still Unverified.**
   - **No evidence either way:** VoidLink's "HEVC YUV 4:4:4" setting is on, but that's only what the phone requests. The stats overlay showed no codec line. Sunshine's log records the colour space and bit depth of each session (`SDR (Rec. 709)`, 8-bit, `JPEG` range), not the chroma.
-  - **An extra doubt in the final setup:** the startup probe fails, because the VDD is inactive then.
+  - **An extra doubt in the final setup:** the startup probe runs on the panel, because the VDD is inactive then. (It was first recorded as failing. The logs kept from 2026-11-28 17:20 on show it finding `hevc_qsv`, checked 2026-11-29.)
   - **Next:** the overlay's codec line is the test (follow-up 85).
   - **AV1:** its probe fails on Iris Xe, as predicted.
-- **The scale on the virtual display:** set to 100% once (user). Whether it's kept between streams and per user wasn't checked.
+- **The scale on the virtual display:** 100% (96 DPI) during a stream, measured 2026-11-29 (follow-up 85 (i)). It's the VDD's recommended scale, so nothing has to be kept. The first stream's setting went through Custom scaling and put the panel at 100% too ([incident](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)).
 - **A VN on the virtual display:** Hentai Prison ran and played correctly. LeyLine, Ren'Py and KiriKiri: follow-up 85.
 - **VoidLink touch:** there's no mode called Absolute. The modes are Touchpad, Native (needs Foundation Sunshine), Native Touch and **Single Point**, which is the absolute handler. A two-finger drag scrolls only with **gesture passthrough** on. A tap clicks under the finger.
 

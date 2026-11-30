@@ -189,29 +189,7 @@ Each file listed: run the runbook's Check block (`docs/runbooks/subtitles-appear
 - **(a)** Turn on VoidLink's statistics overlay. The toggle is in its settings, and its exact name is Unverified. Read the codec line during a stream: "HEVC YUV444" or plain "HEVC".
   - **If plain HEVC,** first rule out the startup probe. During a stream, restart Sunshine with `Restart-Service SunshineService`, so it probes while the VDD is active, then reconnect.
   - **If it's still plain HEVC,** the cause is the Iris Xe's encode or the iPhone's decode. Sunshine's log at `Debug` level (`min_log_level = debug`) may name the probe's 4:4:4 result.
-- **(i)** Read-only, after quitting the stream. Expect `Win8DpiScaling = 0`, a second `PerMonitorSettings` entry (the VDD's, `MTT1337…`), the panel's entry still at `DpiValue = 1`, and the panel at 168 DPI (175%):
-  ```powershell
-  & {
-    Get-ItemProperty 'HKCU:\Control Panel\Desktop' | Select-Object LogPixels, Win8DpiScaling | Format-List | Out-String
-    "PerMonitorSettings:"; Get-ChildItem 'HKCU:\Control Panel\Desktop\PerMonitorSettings' -ErrorAction SilentlyContinue | ForEach-Object { "  $($_.PSChildName)  DpiValue=$((Get-ItemProperty $_.PSPath).DpiValue)" }
-    Add-Type 'using System; using System.Runtime.InteropServices; public static class Dpi { [DllImport("shcore.dll")] public static extern int SetProcessDpiAwareness(int v); [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(IntPtr h, int t, out uint x, out uint y); [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(long p, uint f); }'
-    [void][Dpi]::SetProcessDpiAwareness(2); $x = 0; $y = 0
-    [void][Dpi]::GetDpiForMonitor([Dpi]::MonitorFromPoint(0, 1), 0, [ref]$x, [ref]$y); "panel DPI: $x"
-  } 2>&1 | Tee-Object "$HOME\fu85-i-scale.txt"
-  ```
 - **(d)** With the phone on mobile data, run `tailscale status | Select-String phone` as `alice` during the stream. The line says `direct` or `relay "<region>"`.
-- **(g)** Gamepad off, elevated:
-  ```powershell
-  & {
-    $conf = 'C:\Program Files\Sunshine\config\sunshine.conf'
-    Copy-Item $conf "$conf.bak-$(Get-Date -Format yyyyMMdd)-gamepad" -Force
-    $keep = @(Get-Content $conf | Where-Object { $_ -notmatch '^\s*controller\s*=' })
-    $keep + 'controller = disabled' | Set-Content -Path $conf -Encoding ascii
-    Restart-Service SunshineService
-    Select-String -Path $conf -Pattern '^\s*\w+\s*=' | ForEach-Object Line
-  } 2>&1 | Tee-Object "$HOME\fu85-g-gamepad.txt"
-  ```
-  Undo: copy the `.bak-…-gamepad` back and restart the service. Then check whether the prompt is gone.
 - **(h)** App entries: in the web UI's Applications page, set the command to the shortcut's full target, the working directory to the game folder, and Elevated off.
 
 **86. Sunshine on the Omen.** Do follow-up 74 first if any away-from-home test is planned. Read-only hardware check, as `alice` on the Omen. Note that `ProductName` says "Windows 10" on Windows 11, so read `EditionID` and the build:

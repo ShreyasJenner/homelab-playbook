@@ -9,7 +9,7 @@ URL:        https://localhost:47990 (web UI, on the Surface only)
 Config:     C:\Program Files\Sunshine\config\sunshine.conf; C:\VirtualDisplayDriver\vdd_settings.xml
 Depends on: Tailscale (unattended, owned by alice); the Virtual Display Driver (ROOT\DISPLAY\0000);
             QuickSync on the Iris Xe; VoidLink - Extreme on phone (client)
-Verified:   2026-11-28
+Verified:   2026-11-29
 ```
 
 ## What it's for
@@ -43,14 +43,17 @@ The fallbacks (Vibepollo as the host, RustDesk as the client) weren't needed.
   - the VDD: `{9acddf6d-43cc-576e-9aff-0c5fc80b4cc8}` ("VDD by MTT")
 - **Paired client:** `phone` (2026-11-28).
 
-`sunshine.conf`, complete (2026-11-28):
+`sunshine.conf`, complete (2026-11-29):
 ```
 origin_web_ui_allowed = pc
 upnp = disabled
 output_name = {9acddf6d-43cc-576e-9aff-0c5fc80b4cc8}
 dd_configuration_option = ensure_only_display
 dd_resolution_option = auto
+controller = disabled
+gamepad_driver = vigembus
 ```
+- `controller = disabled` + `gamepad_driver = vigembus`: no gamepad input, and no gamepad-driver prompt (2026-11-29, follow-up 85 (g); see [Gamepad](#gamepad)).
 - `output_name` + `ensure_only_display`: at stream start, Sunshine makes the VDD the only active display, so the panel goes dark.
 - `dd_resolution_option = auto`: the VDD gets the client's resolution, 1920×1080.
 - **The end of a stream:** when the app quits, Sunshine reverts to the previous topology, the panel alone.
@@ -61,15 +64,27 @@ dd_resolution_option = auto
   - `sunshine.conf.bak-20261128` (empty, as installed)
   - `.bak-20261128-display` (before the display keys)
   - `.bak-20261128-noprep` (with the prep command)
+  - `.bak-20261129-gamepad` (before `controller = disabled`)
+  - `.bak-20261129-gamepaddriver` (before `gamepad_driver = vigembus`)
 - **Firewall policy exports:** `~\fu84-firewall-before-20261128.wfw` (before the install) and `~\fu84-firewall-before-step4-20261128.wfw` (before scoping).
 - **Block output:** `~\fu84-*.txt`.
 
 **Log noise:**
 - `Warning: Unable to find MAC address for 192.0.2.12` every 2 s while a client is paired. Sunshine looks for a MAC to use for Wake-on-LAN, and the Tailscale adapter has none.
-- At startup, `Error: Failed to locate an output device` ×14, then `Video failed to find working encoder`. `output_name` is inactive outside a stream (see below). Each launch probes again after the display switch and finds `hevc_qsv`.
+- At startup, the encoder probe logs `nvenc` as unsupported and an `av1_qsv` error, which is expected. It runs against the panel (`Desktop resolution [2256x1504]`), because `output_name` is inactive outside a stream, and finds `h264_qsv` and `hevc_qsv` (verified 2026-11-29 in the six kept logs, the oldest from 2026-11-28 17:20). An earlier start had logged `Failed to locate an output device` ×14 and `Video failed to find working encoder`. No kept log has that error.
 - `Couldn't receive data from udp socket` on a disconnect.
 
-**Gamepad driver prompt:** Sunshine keeps asking whether to choose a Windows gamepad driver. It has been left unanswered (2026-11-28). VNs only need touch and mouse. `controller = disabled` would turn gamepad input off (follow-up 85).
+### Gamepad
+
+Off, because VNs only need touch and mouse (2026-11-29, follow-up 85 (g)). Two keys are needed, because the web UI's home page doesn't check `controller` before showing its gamepad notice:
+- **`controller = disabled`:** no gamepad input from the client. The log's `ViGEmBus is not installed or running` and `No gamepad input is available` warnings stopped. Touch and two-finger scroll still work (user, 2026-11-29).
+- **`gamepad_driver = vigembus`:** stops the "Choose Windows Gamepad Drivers" notice.
+  - **Why it's needed:** the home page shows that notice whenever `gamepad_driver` is unset, whatever `controller` says. `all` or `virtualhid` show an ad for the paid Virtual HID Driver instead. `vigembus` with the controller off shows nothing. This is from the web UI's code (`assets/web/assets/index-*.js`).
+  - **It's inert:** ViGEmBus isn't installed, and with the controller off Sunshine creates no gamepads.
+  - **Saving in the web UI:** the Configuration page marks the driver dropdown as required, so a save there needs it set anyway.
+  - **How it was found:** [incident](../incidents/2026-11-29-sunshine-gamepad-prompt-after-controller-disabled.md).
+
+Undo: copy `sunshine.conf.bak-20261129-gamepad` back over `sunshine.conf` and `Restart-Service SunshineService` (elevated).
 
 ### Virtual Display Driver
 
@@ -91,7 +106,12 @@ dd_resolution_option = auto
 
   The file is UTF-8 with a non-ASCII comment, so edit it with `[IO.File]::ReadAllText/WriteAllText` and a UTF-8 encoding. PowerShell 5.1's `Get-Content` reads it in the system code page (932) and garbles it.
 - **Always enabled, inactive outside streams:** the VDD stays enabled in Device Manager, and Windows is set to "PC screen only" (`DisplaySwitch.exe /internal`). Only `\\.\DISPLAY1`, the panel, is active between streams. `ensure_only_display` activates the VDD for a stream, and the revert deactivates it again.
-- **Scale:** set the virtual display to 100% with Settings → Display → **Scale** dropdown during a stream, never with Custom scaling. The dropdown's choice is saved for that display alone, under `HKCU\Control Panel\Desktop\PerMonitorSettings`. On the first stream it was set to 100% in a way that left no `PerMonitorSettings` entry, probably through Custom scaling. From the next sign-in, that put the panel at 100% too. The panel is now at 175% through the dropdown ([incident](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)). Setting it again with the dropdown is follow-up 85 (i).
+- **Scale: 100%, the VDD's recommended scale, with nothing set.**
+  - **Measured during a stream** (2026-11-29, follow-up 85 (i)): the VDD is `\\.\DISPLAY5`, 1920×1080 at **96 DPI** and the only active display. It has no `PerMonitorSettings` entry, which is what a display at its recommended scale looks like.
+  - **The panel kept its 175%** (168 DPI, `DpiValue = 1`) before the stream, after quitting, and after a sign-out and sign-in.
+  - **Don't use Custom scaling.** It applies to every display, and from the next sign-in it once put the panel at 100% too ([incident](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)). If the VDD's scale ever has to change, use the Scale dropdown, which saves for one display alone under `HKCU\Control Panel\Desktop\PerMonitorSettings`.
+  - **The dropdown from the phone:** it's the box at the right edge of the Scale row. A tap anywhere else on the row opens Custom scaling instead, and that's where Single Point taps landed on 2026-11-29.
+  - **Output:** `~\fu85-i-*.txt` on the Surface. The during-stream reading came from a block that waits until a display other than `\\.\DISPLAY1` is active, then lists each display's size and DPI (`EnumDisplayMonitors`, `GetDpiForMonitor`).
 - **GPU driver updates:** the VDD's README says to uninstall it before a major GPU driver update, or risk black screens.
 - **Undo:** VDD Control's uninstall button. If that fails, run `pnputil /delete-driver oem82.inf /uninstall /force` (elevated).
 
@@ -106,7 +126,7 @@ dd_resolution_option = auto
   - codec HEVC, YUV 4:4:4 on
   - 1920×1080, Optimize game settings on
   - 60 fps, 30 Mbps
-- **4:4:4: Unverified.** "HEVC YUV 4:4:4" is VoidLink's *setting*, which is what the phone asks for. Whether Sunshine sends 4:4:4 hasn't been seen: the stats overlay showed no codec line, and Sunshine's log records the colour space and bit depth of each session but not the chroma. So it's still open whether the Iris Xe encodes HEVC 4:4:4 and whether the iPhone 17 Pro Max decodes it. The final setup adds one more reason for doubt: the startup probe fails, because the VDD is inactive then (follow-up 85).
+- **4:4:4: Unverified.** "HEVC YUV 4:4:4" is VoidLink's *setting*, which is what the phone asks for. Whether Sunshine sends 4:4:4 hasn't been seen: the stats overlay showed no codec line, and Sunshine's log records the colour space and bit depth of each session but not the chroma. So it's still open whether the Iris Xe encodes HEVC 4:4:4 and whether the iPhone 17 Pro Max decodes it. The startup probe runs on the panel, not the VDD, because the VDD is inactive then. It's the same GPU, but the probe hasn't been seen to report 4:4:4 (follow-up 85 (a)).
 - **Disconnecting vs quitting:**
   - **Disconnect:** swipe in from the left edge, or leave the app. The Desktop app keeps running on the Surface, and the VDD stays the only display.
   - **Quit:** long-press **Desktop** → **Quit App**, or use the web UI's **Troubleshooting → Force Close**. Quitting ends the session and brings the panel back.
@@ -124,3 +144,4 @@ Verified 2026-11-28 with Hentai Prison, which ran and played correctly (user). L
 
 - [2026-11-28: the prep command ran after Sunshine's display switch](../incidents/2026-11-28-sunshine-prep-command-after-display-switch.md) (resolved)
 - [2026-11-28: the panel came up at 100% after a custom scaling was set for the virtual display](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md) (resolved)
+- [2026-11-29: the gamepad-driver prompt stayed after `controller = disabled`](../incidents/2026-11-29-sunshine-gamepad-prompt-after-controller-disabled.md) (resolved)
