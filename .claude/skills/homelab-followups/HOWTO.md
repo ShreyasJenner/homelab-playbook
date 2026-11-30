@@ -266,6 +266,25 @@ Save the output to `C:\Users\Public\Documents`, not the profile, so the other ac
 ```
 A local read-only probe Claude can run itself as `alice`, without elevation, to ground the research: `whoami /groups | Select-String 'Mandatory Label|Administrators'`, `Get-Service sshd -ErrorAction SilentlyContinue`, `Get-LocalUser | Select-Object Name, Enabled`.
 
+**90. `addgame` and a known title with no save paths.** Repo work on the Omen as `alice`, then a recopy. No host change. A draft was written and tested on 2026-11-29, then set aside, and its diff is in `.scratch/followup90-setup-script.patch` (`git apply --check` it first). What it changes in `tools/ludusavi-setup-games.ps1`:
+- `Get-Manifest` caches `manifest show --api`. That output is the merged manifest, primary plus `vn-manifest.yaml`, checked on 9-nine. `Get-InstallDirIndex` is built from it, and both caches are cleared after the script writes `vn-manifest.yaml`.
+- `Test-WindowsSavePaths <title>` is true when the entry has a registry key, or a file path with no `when`, or a `when` with no `os` or with `os: windows`. A title the manifest doesn't have also counts as true, so it isn't asked about.
+- After the title step: `elseif (-not (Test-WindowsSavePaths $tm.Title))` calls `Add-ManifestEntry $folder $dir $tm.Title`. Otherwise the game is skipped with the status `needs save paths`.
+- `Add-ManifestEntry` takes `-Title`. It then prints "Ludusavi knows it as …", and writes the entry under that title. `Format-ManifestEntry` takes the folder as a separate `installDir`. The check after writing is `find <title>` plus `Test-WindowsSavePaths`.
+- The first backup's undo line takes `backupPath` from `backups --api <title>` after the backup. Ludusavi reports it only once a backup exists, and it reads `…/9-nine-_Episode 1`. The old `Join-Path $BackupRoot $title` gave `9-nine-:Episode 1`, and LeyLine's `:` had the same problem.
+- `-LudusaviConfig <dir>`, for tests only: it passes `--config <dir>` to every Ludusavi call, and the `config.yaml` check reads from that folder.
+
+The test that passed: a scratch config folder holding a copy of `manifest.yaml` and `cache.yaml`, with an empty secondary `vn-manifest.yaml`, a `store: other` root and backup/restore paths in the scratch folder. The game was a fake `Games\9-nine-Episode 2\` with `savedata\data0.ksd` and an empty `nine_kokoiro2.exe`. Episode 2 has no save paths either. The runs were `-GamesRoot`, `-BackupRoot` and `-LudusaviConfig` on the scratch paths:
+- A dry run reported `needs save paths`.
+- An `-Apply` run with the answers `1` and `y` from stdin (`cmd /c "powershell … -File … < answers.txt"`) wrote the entry, found the 1 save, made the backup, created `Desktop\9-nine-Episode 2.lnk`, and printed the undo for `…\9-nine-_Episode 2`.
+- A second dry run reported `already set up` without asking anything.
+
+Then:
+- Run a dry run over the real `C:\Games`: every game should be `already set up`, with no prompt.
+- Delete the test shortcut, the transcripts and the empty `vn-manifest.yaml.bak-*` in `~`.
+- Recopy the script to `C:\Tools\ludusavi\` and compare SHA-256 hashes, on the Omen and on the Surface.
+- On `docs/services/syncthing.md`, update "Setting up games with the script" and the 9-nine bullet's "Why by hand".
+
 **80. The leftover MyAnimeList entry in Ani-Sync.** In Dashboard → Plugins → Ani-Sync, set the provider dropdown to MyAnimeList, clear Client ID and Client Secret, and press Save. Check, printing only names and the lengths of values:
 ```bash
 sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml | sed 's/></>\n</g' | grep -o -E '<(Name|ClientSecret)>[^<]*<' | awk -F'[<>]' '$2=="ClientSecret"{print "ClientSecret: " length($3) " chars"; next} {print $2 ": " $3}'
