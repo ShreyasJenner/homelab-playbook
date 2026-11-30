@@ -124,7 +124,7 @@ Every stack is a Compose project in `~/docker/<stack>/`, with its config and dat
 | `uptime-kuma` | `uptime-kuma` | [Uptime Kuma](../services/uptime-kuma.md) |
 | `vaultwarden` | `vaultwarden` | [Vaultwarden](../services/vaultwarden.md) |
 
-**Not on this host:** [Sunshine](../services/sunshine.md) (VN streaming to the iPhone) runs on [the Surface](surface.md)'s Windows, `laptop-3`.
+**Not on this host:** [Sunshine](../services/sunshine.md) (VN streaming to the iPhone) and [ActivityWatch](../services/activitywatch.md) (VN play time) run on [the Surface](surface.md)'s Windows, `laptop-3`.
 
 **Leftovers in `~/docker`** (recorded, not cleaned up): stack folders for retired, evaluated or never-run services (`authentik` ([page](../services/authentik.md)), `collabora` ([page](../services/collabora.md)), `dailytxt`, `donetick` ([page](../services/donetick.md)), `maloja` ([page](../services/maloja.md)), `materialious` ([page](../services/materialious.md)), `onlyoffice` ([page](../services/onlyoffice.md)), `paperless-ngx` ([page](../services/paperless-ngx.md)), `tududi`), `venv/`, `service-list.txt`, and a top-level `docker-compose.yml`. That file (2026-10-04) is only an `include:` list of stack compose files, `jellyfin/docker-compose.yml` among them. No Compose project uses it (`docker compose ls -a` shows every stack from its own folder, verified 2026-11-19), so editing a stack's own file is enough.
 

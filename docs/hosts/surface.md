@@ -14,7 +14,7 @@ Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devic
 
 ## What it's for
 
-The laptop that's used most (research Brief Q16). Its Windows side runs one homelab service, [Sunshine](../services/sunshine.md), which streams visual novels to the iPhone over the tailnet. It's also a peer in the game-save sync ([Syncthing](../services/syncthing.md)) and a client of Nextcloud and homelab. Unlike [homelab](homelab.md), it isn't always on: it's off, asleep, or booted into Linux much of the time, so nothing else may depend on it.
+The laptop that's used most (research Brief Q16). Its Windows side runs two homelab services: [Sunshine](../services/sunshine.md), which streams visual novels to the iPhone over the tailnet, and [ActivityWatch](../services/activitywatch.md), which counts how long each one is played (since 2026-11-30). It's also a peer in the game-save sync ([Syncthing](../services/syncthing.md)) and a client of Nextcloud and homelab. Unlike [homelab](homelab.md), it isn't always on: it's off, asleep, or booted into Linux much of the time, so nothing else may depend on it.
 
 The HP Omen (`desktop-pc` / `laptop-2`) is the other laptop. It has no host page, because it runs no service yet. Sunshine on it is follow-up 86.
 
@@ -51,7 +51,7 @@ Both user accounts are local Administrators and run unelevated under UAC. Each h
 
 - **Tailscale** is unattended and owned by `alice` (`"ForceDaemon": true`, 2026-11-22), so the tailnet is up as soon as Windows starts, whoever is signed in. Use its CLI from `alice` ([Tailscale](../services/tailscale.md)).
 - **Windows Firewall:** besides the defaults, the two inbound `Sunshine` rules, scoped to the tailnet (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`). The whole policy before Sunshine is exported in `C:\Users\alice\fu84-firewall-before-20261128.wfw`.
-- **Listening for the homelab:** Sunshine on 47984, 47989, 47990 and 48010 (TCP) and its UDP ports, reachable from the tailnet only. The web UI on 47990 answers only to the Surface itself. Syncthing's GUI is on `127.0.0.1:8384`, and its sync port 22000 dials out to homelab.
+- **Listening for the homelab:** Sunshine on 47984, 47989, 47990 and 48010 (TCP) and its UDP ports, reachable from the tailnet only. The web UI on 47990 answers only to the Surface itself. Syncthing's GUI is on `127.0.0.1:8384`, and its sync port 22000 dials out to homelab. ActivityWatch is on `127.0.0.1:5600`, the Surface only (verified 2026-11-30).
 - **Wi-Fi only.** The LAN address isn't recorded.
 
 ### What runs on it
@@ -64,6 +64,7 @@ Both user accounts are local Administrators and run unelevated under UAC. Each h
 | Nextcloud Desktop 35.0.3 | alice's sign-in, classic sync | [Nextcloud](../services/nextcloud.md) |
 | Tailscale | service, unattended | [Tailscale](../services/tailscale.md) |
 | VDD Control 25.7.23 | on demand (winget portable, under alice's `%LOCALAPPDATA%`) | [Sunshine § Virtual Display Driver](../services/sunshine.md#virtual-display-driver) |
+| ActivityWatch v0.14.3 (VN play time) | alice's sign-in, `ActivityWatch.lnk` in its Startup folder | [ActivityWatch](../services/activitywatch.md) |
 
 ### Folders
 
@@ -76,6 +77,7 @@ Both user accounts are local Administrators and run unelevated under UAC. Each h
 | `C:\Program Files\Sunshine\config` | `sunshine.conf`, its backups, `sunshine.log` (rewritten at each start) |
 | `C:\VirtualDisplayDriver` | `vdd_settings.xml` and its backup |
 | `C:\Users\alice\Nextcloud` | Nextcloud's sync root |
+| `%LOCALAPPDATA%\activitywatch\activitywatch` (alice's) | ActivityWatch's config, data (`aw-server`) and logs; not backed up |
 
 ## Linux (`laptop-1`)
 
