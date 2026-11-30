@@ -13,6 +13,8 @@
       next to this script, so later runs skip it. -NoPrompt adds every one that isn't ignored.
     - Changed shortcut (command or folder): the app is updated and keeps its name.
     - App whose shortcut is gone: listed only; -Prune removes it.
+    - -Remove <title>: removes only the apps of those Ludusavi titles, once no Desktop shortcut runs
+      them, and adds or updates nothing (ludusavi-remove-game.ps1 uses it).
     - Apps that don't run "ludusavi wrap" (Desktop, Steam Big Picture, your own) are never touched.
 
   The write needs admin, so -Apply asks Windows for it (UAC) for that step alone. It backs up apps.json
@@ -31,6 +33,7 @@ param(
   [switch]$Apply,
   [switch]$NoPrompt,
   [switch]$Prune,
+  [string[]]$Remove,
   [string]$SunshineDir = 'C:\Program Files\Sunshine',
   [string]$ApplyPlan   # internal: the elevated step, given the plan file the first step wrote
 )
@@ -125,9 +128,10 @@ $have = @{}
 foreach ($a in @($j.apps)) { $t = Get-WrapTitle $a.cmd; if ($t) { $have[$t] = $a } }
 $names = @($j.apps | ForEach-Object { $_.name })
 
-$add = @(); $update = @(); $remove = @()
+$add = @(); $update = @(); $drop = @()   # not $remove: PowerShell names ignore case, and that would clear -Remove
 "Sunshine apps from wrapped Desktop shortcuts ($desktop):"
 foreach ($w in $wanted.Values | Sort-Object name) {
+  if ($Remove) { continue }   # -Remove adds and updates nothing
   $a = $have[$w.title]
   if ($a) {
     if ($a.cmd -ne $w.cmd -or $a.'working-dir' -ne $w.dir) { "  update  $($a.name)  (its shortcut changed)"; $update += $w }
@@ -145,12 +149,15 @@ foreach ($w in $wanted.Values | Sort-Object name) {
   }
 }
 foreach ($t in $have.Keys) {
-  if ($wanted.ContainsKey($t)) { continue }
-  if ($Prune) { "  remove  $($have[$t].name)  (no shortcut runs it)"; $remove += $t }
-  else { "  orphan  $($have[$t].name)  (no shortcut runs it; -Prune removes it)" }
+  if ($wanted.ContainsKey($t)) {
+    if ($Remove -contains $t) { "  kept    $($have[$t].name)  (a Desktop shortcut still runs it)" }
+    continue
+  }
+  if ($Prune -or ($Remove -contains $t)) { "  remove  $($have[$t].name)  (no shortcut runs it)"; $drop += $t }
+  elseif (-not $Remove) { "  orphan  $($have[$t].name)  (no shortcut runs it; -Prune removes it)" }
 }
 
-if (-not ($add.Count + $update.Count + $remove.Count)) { "Nothing to change."; return }
+if (-not ($add.Count + $update.Count + $drop.Count)) { "Nothing to change."; return }
 if (-not $Apply) { "Dry run: run again with -Apply to make these changes."; return }
 
 # a stream is running if the current log's last CLIENT CONNECTED comes after its last CLIENT DISCONNECTED
@@ -161,7 +168,7 @@ if ($conn.Count -and $conn[-1].Line -notmatch 'DISCONNECTED') {
   $restart = $ans.Trim() -match '^(y|yes)$'
 }
 
-$plan = [pscustomobject]@{ add = $add; update = $update; remove = $remove; restart = $restart }
+$plan = [pscustomobject]@{ add = $add; update = $update; remove = $drop; restart = $restart }
 $planFile = Join-Path $env:TEMP ("sunshine-apps-plan-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.json')
 [IO.File]::WriteAllText($planFile, ($plan | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding $false))
 

@@ -168,6 +168,7 @@ Since 2026-11-29 (follow-up 85 (h)), each wrapped VN has its own entry in `apps.
 - **Settings:** Elevated off, `auto-detach` and `wait-all` on, and `exit-timeout` 5.
 - **Matching:** entries are matched by the Ludusavi title in their command, so an entry renamed in the web UI still matches. Entries that don't run `ludusavi wrap` are never touched.
 - **Changes:** a changed shortcut updates its entry. An entry whose shortcut is gone is listed as an orphan, and `-Prune` removes it.
+- **One game's entry:** `-Remove "<title>"` removes only the entries of that Ludusavi title, once no Desktop shortcut runs it, and adds or updates nothing. `removegame` uses it ([Syncthing § On the laptops](syncthing.md#on-the-laptops); added 2026-11-29). On 2026-11-30 it removed Hentai Prison's entry alone, with the backup `apps.json.bak-20261130-000739`.
 - **"never"** writes the title to `C:\Tools\ludusavi\sunshine-ignore.txt`. Delete the line to be asked again.
 - **The write:** only this step runs elevated. It backs up `apps.json` to `apps.json.bak-<date>-<time>`, re-reads the file, checks that the new JSON parses, writes it as UTF-8 without a BOM, and restarts Sunshine. It asks before restarting if the log shows a stream running. It prints an undo line.
 
@@ -240,3 +241,4 @@ The Omen gets the same setup later (follow-up 86).
 - [2026-11-29: the gamepad-driver prompt stayed after `controller = disabled`](../incidents/2026-11-29-sunshine-gamepad-prompt-after-controller-disabled.md) (resolved)
 - [2026-11-29: 9-nine crashed when a stream started under it](../incidents/2026-11-29-9-nine-crashed-when-a-stream-started.md) (resolved)
 - [2026-11-29: 9-nine stayed invisible after its entry was started at the sign-in screen](../incidents/2026-11-29-9-nine-invisible-after-start-at-sign-in-screen.md) (resolved)
+- [2026-11-30: removegame left Hentai Prison's Sunshine app](../incidents/2026-11-30-removegame-left-sunshine-app-and-misread-syncthing.md) (resolved)

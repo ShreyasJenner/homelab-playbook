@@ -132,6 +132,8 @@ Since 2026-11-22, [`tools/ludusavi-setup-games.ps1`](../../tools/ludusavi-setup-
 5. Play, quit, and check that a backup appeared under `C:\GameSaves\ludusavi\<Title>\`.
 6. On the other laptop: install to the same path and make the same shortcut. The manifest entry arrives by itself. Keeping the `.lnk` files in the synced folder would save step 4, if install paths match (Unverified).
 
+**Removing a VN** from one laptop, with its saves kept for a reinstall, is `removegame` ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)). It never deletes anything in `C:\GameSaves\ludusavi`: a delete there would reach every device.
+
 ### Switching from laptop A to laptop B
 
 **The normal case:**

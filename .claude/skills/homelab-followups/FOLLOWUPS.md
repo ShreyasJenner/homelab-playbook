@@ -120,5 +120,17 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     - **The manifest path:** it names this Surface's profile folder (`49vrzpq8.default-release`). A glob (`*.default-release`) would also find it on the Omen.
 
     Wrapped with a quoted `cmd.exe` path after `--`, the shortcut would also get a Sunshine entry from `sunshine-sync-apps.ps1`. Drafted in `HOWTO.md`. Page: `docs/services/syncthing.md` (the Tsukihime bullet).
+92. **Deploy and test `removegame`** (user's request, 2026-11-29). New `tools/removegame.cmd` and `tools/ludusavi-remove-game.ps1`, plus `sunshine-sync-apps.ps1 -Remove`. Progress on the Surface (2026-11-30):
+    - The files are installed with `Desktop\Remove game.lnk`, and a dry run on Hentai Prison by folder name was right (52 files `Same`, nothing uncovered).
+    - The user then removed Hentai Prison for real, giving its shortcut. The saves were kept, but two bugs showed: the Sunshine app stayed, and Syncthing was misread as disconnected. Both are fixed. The fixed scripts are installed, and the leftover app was removed with `-Remove`. The Syncthing fix hasn't run yet (incident `docs/incidents/2026-11-30-removegame-left-sunshine-app-and-misread-syncthing.md`, resolved).
+
+    Steps:
+    1. Copy all three to `C:\Tools\ludusavi\` on each laptop, after backing up the old `sunshine-sync-apps.ps1`, and check the SHA-256s. **Surface done; Omen to do.**
+    2. Do dry runs (the `.ps1` without `-Apply`) on Hentai Prison, given as a folder name, the folder path and the Desktop shortcut. Check that the save count matches the backup preview and that nothing in `savedata` is reported as uncovered. **The folder name was checked on the Surface; the folder path and the shortcut are still to do.**
+    3. Do a real run on a throwaway copy, such as a small game set up with `addgame` for the test, not on a VN with saves that matter. Then check that a reinstall plus `addgame` restores the saves.
+    4. Drag a wrapped shortcut onto the `.cmd` file to see whether Windows passes the `.lnk` or `ludusavi.exe`. The script handles both.
+    5. Check the Syncthing wait on the Omen, where SyncTrayzor may start Syncthing with its own API key.
+
+    Pages: `docs/services/syncthing.md` (Removing a game with the script), `docs/services/sunshine.md`.
 
 Retracted: the "Caddy token trap". The token is in `~/docker/caddy/.env` as `DNS_TOK`, mapped to `DNS_API_TOKEN`.
