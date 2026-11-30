@@ -175,23 +175,6 @@ grep -h 'ffmpeg subtitle extraction failed' $L | grep -oE '/mnt/[^"\\]*\.(mkv|mp
 ```
 Each file listed: run the runbook's Check block (`docs/runbooks/subtitles-appear-late.md`) and look for cause 5. For the alert, do 79's Loki check first, then add a rule on `count_over_time({container="jellyfin"} |= "ffmpeg subtitle extraction failed" [24h]) > 0`. That can be a second query in 79's rule or a rule of its own.
 
-**85. Finish the Surface streaming trial.** This runs on the Surface's Windows, in `alice`, with PowerShell blocks (`& { … } 2>&1 | Tee-Object "$HOME\fu85-<step>.txt"`). The setup is on [`docs/services/sunshine.md`](../../../docs/services/sunshine.md). Most items are things the user tries on the phone. This block is the read-only check after any of them, including (c), after a reboot and before the first stream. It doesn't restart Sunshine, so the log is kept:
-```powershell
-& {
-  Add-Type -AssemblyName System.Windows.Forms
-  "active screens (expect only \\.\DISPLAY1 between streams):"; [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { "  $($_.DeviceName) primary=$($_.Primary)" }
-  Get-PnpDevice -InstanceId 'ROOT\DISPLAY\0000' | Select-Object FriendlyName, Status | Out-String
-  Get-Service SunshineService | Select-Object Name, Status, StartType | Out-String
-  Select-String -Path 'C:\Program Files\Sunshine\config\sunshine.log' -Pattern 'Found (H.264|HEVC) encoder|Video failed|display device|revert|Desktop resolution|Error' |
-    Where-Object { $_.Line -notmatch 'MAC address' } | Select-Object -Last 30 | ForEach-Object Line
-} 2>&1 | Tee-Object "$HOME\fu85-check.txt"
-```
-- **(a)** Turn on VoidLink's statistics overlay. The toggle is in its settings, and its exact name is Unverified. Read the codec line during a stream: "HEVC YUV444" or plain "HEVC".
-  - **If plain HEVC,** first rule out the startup probe. During a stream, restart Sunshine with `Restart-Service SunshineService`, so it probes while the VDD is active, then reconnect.
-  - **If it's still plain HEVC,** the cause is the Iris Xe's encode or the iPhone's decode. Sunshine's log at `Debug` level (`min_log_level = debug`) may name the probe's 4:4:4 result.
-- **(d)** With the phone on mobile data, run `tailscale status | Select-String phone` as `alice` during the stream. The line says `direct` or `relay "<region>"`.
-- **(h)** App entries: in the web UI's Applications page, set the command to the shortcut's full target, the working directory to the game folder, and Elevated off.
-
 **86. Sunshine on the Omen.** Do follow-up 74 first if any away-from-home test is planned. Read-only hardware check, as `alice` on the Omen. Note that `ProductName` says "Windows 10" on Windows 11, so read `EditionID` and the build:
 ```powershell
 & {

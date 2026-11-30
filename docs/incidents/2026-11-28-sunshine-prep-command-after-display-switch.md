@@ -52,7 +52,7 @@ Copy-Item "C:\Program Files\Sunshine\config\sunshine.conf.bak-20261128-noprep" "
 
 Side effect: Sunshine's startup encoder probe now fails (`Failed to locate an output device`, `Video failed to find working encoder`), because `output_name` is inactive at startup. Each launch probes again after the display switch and finds `hevc_qsv`. Whether 4:4:4 negotiates at all, in this setup or the earlier one, is follow-up 85 (a).
 
-Correction, 2026-11-29: the six kept logs, from 2026-11-28 17:20 on, don't have that error. In them, the startup probe runs against the panel (`Desktop resolution [2256x1504]`) and finds `h264_qsv` and `hevc_qsv`. The failure was seen at an earlier start only.
+Correction, 2026-11-29: the six kept logs, from 2026-11-28 17:20 on, don't have that error. In them, the startup probe runs against the panel (`Desktop resolution [2256x1504]`) and finds `h264_qsv` and `hevc_qsv`. The failure was seen at an earlier start only. 4:4:4 does negotiate in this setup. The probe reports HEVC `YUV444: supported` at startup and again at stream start, and the stream runs at `profile: hevc rext` (follow-up 85 (a), done 2026-11-29).
 
 ## Lesson
 

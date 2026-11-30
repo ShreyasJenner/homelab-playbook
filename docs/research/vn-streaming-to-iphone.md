@@ -314,24 +314,29 @@ Follow-up 84 installed the recommended setup on the Surface. The setup as it sta
 - **The September advisory's CVE ID:** GHSA-6jvv-jqr7-m6m3 does show CVE-2026-111044 (High, 7.6), affecting ≥ 2026.329.165800 and patched in v2026.906.222525. No advisory after v2026.914.233613 affects it. The newest, GHSA-fp6g-27w5-489j (2026-09-15), covers Linux only and is fixed in that release.
 - **The prep command vs the display change:** the display change comes first. With the VDD disabled, `ensure_only_display` failed (`DevicePrepFailed`), the stream mirrored the panel, and at the end the revert ran after the undo had removed the device ([incident](../incidents/2026-11-28-sunshine-prep-command-after-display-switch.md)). The fallback works: the VDD stays enabled, and "PC screen only" keeps it inactive between streams. The panel went dark at stream start and came back after Quit App, with a clean revert.
 - **The VDD 25.7.23 on 26H2 build 26300:** it installs and runs, but **with a trust prompt** for the SignPath-signed driver. winget installs only the VDD Control app. The app installs the driver, and it fails to find `devcon.exe` if started through winget's alias.
-- **4:4:4: still Unverified.**
-  - **No evidence either way:** VoidLink's "HEVC YUV 4:4:4" setting is on, but that's only what the phone requests. The stats overlay showed no codec line. Sunshine's log records the colour space and bit depth of each session (`SDR (Rec. 709)`, 8-bit, `JPEG` range), not the chroma.
-  - **An extra doubt in the final setup:** the startup probe runs on the panel, because the VDD is inactive then. (It was first recorded as failing. The logs kept from 2026-11-28 17:20 on show it finding `hevc_qsv`, checked 2026-11-29.)
-  - **Next:** the overlay's codec line is the test (follow-up 85).
+- **4:4:4: it works end to end** (verified 2026-11-29, follow-up 85 (a)).
+  - **The iPhone 17 Pro Max decodes HEVC 4:4:4:** VoidLink's overlay at its **Detailed** level shows `HEVC YUV444`. The plainer level shows no codec line, which is why the first trial saw none.
+  - **The Iris Xe encodes it:** at `min_log_level = debug`, Sunshine logged the request `chromaSamplingType:1`, the HEVC probe's `YUV444: supported` (H.264: unsupported), and the session at `profile: hevc rext`, 8-bit. The probe passes on the panel at startup and again on the VDD at stream start. The Tiger Lake doubt from PR #2533 doesn't apply here.
+  - **Info-level logs** record the colour space, bit depth and range of each session, never the chroma.
   - **AV1:** its probe fails on Iris Xe, as predicted.
 - **The scale on the virtual display:** 100% (96 DPI) during a stream, measured 2026-11-29 (follow-up 85 (i)). It's the VDD's recommended scale, so nothing has to be kept. The first stream's setting went through Custom scaling and put the panel at 100% too ([incident](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)).
-- **A VN on the virtual display:** Hentai Prison ran and played correctly. LeyLine, Ren'Py and KiriKiri: follow-up 85.
+- **A VN on the virtual display:** Hentai Prison ran and played correctly. On 2026-11-29 (follow-up 85 (b), user):
+  - 9-nine- Episode 1 (KiriKiri): reading and choices work.
+  - LeyLine: reading, saving, the backlog and full screen work.
+  - A long press works as right-click, and a two-finger drag opens the backlog.
+  - Ludusavi's wrap backed up on each quit.
+  - Ren'Py: not tried, because none is installed.
+  - **Start order:** 9-nine, running full screen before the stream started, crashed at the display switch. Started inside the stream, it ran normally ([incident](../incidents/2026-11-29-9-nine-crashed-when-a-stream-started.md)).
+- **Away from home** (follow-up 85 (d)): on mobile data the path was `direct`, not DERP, with a 39 ms ping. At 10 Mbps it's readable, but transitions lag, the audio stutters and CG fades drop frames. Not pursued, since streaming is mostly at home.
+- **Fast user switching** (follow-up 85 (f)): Sunshine streams whichever account holds the console, the lock screen included. Signing in or out drops the stream for a minute or two.
 - **VoidLink touch:** there's no mode called Absolute. The modes are Touchpad, Native (needs Foundation Sunshine), Native Touch and **Single Point**, which is the absolute handler. A two-finger drag scrolls only with **gesture passthrough** on. A tap clicks under the finger.
 
-Still open (follow-up 85):
-- a hold as right-click, and the backlog scroll inside VNs
-- fast user switching
-- heat and battery
-- away from home over DERP
-- Ludusavi app entries
-- a reboot
+- **Heat and battery** (follow-up 85 (e)): about 5 W for the CPU package and about 9 W for the whole system on battery, 41–43 °C with no throttling. That's about 22% of the battery an hour, so about 4½ hours from full.
+- **Ludusavi app entries** (follow-up 85 (h)): one Sunshine entry per wrapped VN, kept in step by `tools/sunshine-sync-apps.ps1` from `addgame`. The stream ends only after Ludusavi's backup. Whether a `--gui` dialog shows on the phone wasn't tested, because none was needed.
 
-The Omen is follow-up 86.
+- **A reboot** (follow-up 85 (c)): Sunshine starts by itself, "PC screen only" holds, and the VDD switches in. A VN entry started at the sign-in screen once ran invisibly, so the rule is to sign in first ([incident](../incidents/2026-11-29-9-nine-invisible-after-start-at-sign-in-screen.md)).
+
+The trial is finished (follow-up 85, 2026-11-29). The Omen is follow-up 86.
 
 ## Brief
 

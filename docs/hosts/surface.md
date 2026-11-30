@@ -24,7 +24,7 @@ The HP Omen (`desktop-pc` / `laptop-2`) is the other laptop. It has no host page
 
 | Account | Who | Used for | Notes |
 |---|---|---|---|
-| `alice` | bob | VNs, Steam, Sunshine streams | Owns Tailscale (unattended) and the Syncthing boot task. Must be the active console session to stream. |
+| `alice` | bob | VNs, Steam, Sunshine streams | Owns Tailscale (unattended) and the Syncthing boot task. Must hold the console to stream its VNs: Sunshine streams whichever account does, the lock screen included ([Sunshine § Accounts and sign-in](../services/sunshine.md#accounts-and-sign-in)). |
 | `ShreyasJenner` | ShreyasJenner, full name "Shreyas Jenner" | dev work, RimWorld | Local, since 2026-11-26 (follow-up 72). Tailscale's CLI refuses it (`401 … server mode`), though its traffic goes over the tailnet. |
 | `Administrator` | built-in | none | In the Administrators group (2026-11-28) |
 
@@ -68,7 +68,7 @@ Both user accounts are local Administrators and run unelevated under UAC. Each h
 |---|---|
 | `C:\Games\<Title>` | every game, the same path as on the Omen. Authenticated Users have Modify. |
 | `C:\GameSaves\ludusavi` | Ludusavi's backups, synced by Syncthing. Authenticated Users have Modify. |
-| `C:\Tools\ludusavi` | `ludusavi.exe`, `addgame.cmd`, `ludusavi-setup-games.ps1`, `ludusavi-second-account.ps1` |
+| `C:\Tools\ludusavi` | `ludusavi.exe`, `addgame.cmd`, `ludusavi-setup-games.ps1`, `ludusavi-second-account.ps1`, `sunshine-sync-apps.ps1` (since 2026-11-29) |
 | `C:\Users\Public\ludusavi-handoff` | files passed from `alice` to `ShreyasJenner` |
 | `C:\Program Files\Sunshine\config` | `sunshine.conf`, its backups, `sunshine.log` (rewritten at each start) |
 | `C:\VirtualDisplayDriver` | `vdd_settings.xml` and its backup |
@@ -88,10 +88,6 @@ Not recorded:
 - the Linux distribution
 - which boot entry is the default
 
-## Follow-ups
-
-- 85: the rest of the Sunshine trial, including a reboot test.
-
 ## Runbooks
 
 - [SSH to homelab fails](../runbooks/ssh-to-homelab-fails.md)
@@ -107,3 +103,5 @@ Not recorded:
 - [2026-11-28: Sunshine's prep command ran after the display switch](../incidents/2026-11-28-sunshine-prep-command-after-display-switch.md)
 - [2026-11-28: the panel came up at 100% after a custom scaling was set for the virtual display](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)
 - [2026-11-29: Sunshine's gamepad-driver prompt stayed after `controller = disabled`](../incidents/2026-11-29-sunshine-gamepad-prompt-after-controller-disabled.md)
+- [2026-11-29: 9-nine crashed when a Sunshine stream started under it](../incidents/2026-11-29-9-nine-crashed-when-a-stream-started.md)
+- [2026-11-29: 9-nine stayed invisible after its Sunshine entry was started at the sign-in screen](../incidents/2026-11-29-9-nine-invisible-after-start-at-sign-in-screen.md)
