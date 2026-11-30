@@ -12,7 +12,7 @@ Verified:   2026-11-30
 
 ## What it's for
 
-Counting how long each visual novel has been played on [the Surface](../hosts/surface.md). It records which window is in front and whether anyone is at the keyboard, so the totals are active time per program (`SR_En.exe` for Symphonic Rain, and so on), with idle time left out. Sessions streamed to the iPhone through [Sunshine](sunshine.md) count too.
+Counting how long each visual novel has been played on [the Surface](../hosts/surface.md). It records which window is in front and whether anyone is at the keyboard, so the totals are active time per program (`SR_En.exe` for Symphonic Rain, and so on), with idle time left out. Sessions streamed to the iPhone through [Sunshine](sunshine.md) count too. The totals are for the user's play-time votes on VNDB, which may come months or years after a VN was played. So the history has to last: record a VN's total when it's finished, and see follow-up 93 for the backup.
 
 ## Why this one
 
@@ -29,7 +29,7 @@ ActivityWatch needs nothing per game, sees every launch path, and leaves out idl
 - **Install:** `winget install --id ActivityWatch.ActivityWatch -e --interactive`, v0.14.3. It's the Inno Setup installer from the project's GitHub release, and winget verified its hash. It installs for alice alone, under `%LOCALAPPDATA%\Programs\ActivityWatch`, and doesn't need elevation.
 - **Processes:** `aw-qt` (tray), `aw-server` (the Python server, on `127.0.0.1:5600` only), `aw-watcher-window` and `aw-watcher-afk`. Buckets: `aw-watcher-window_laptop-3` and `aw-watcher-afk_laptop-3`. All verified 2026-11-30.
 - **Autostart:** `ActivityWatch.lnk` in alice's Startup folder, pointing to `aw-qt.exe`. Task Manager has no entry that disables it, so it runs at each of alice's sign-ins. It doesn't run for ShreyasJenner, so time played in that account (RimWorld, for example) isn't counted.
-- **Data:** under `%LOCALAPPDATA%\activitywatch\activitywatch\aw-server`. Nothing backs it up: restic covers homelab only. Losing it loses the history, not the games or their saves.
+- **Data:** under `%LOCALAPPDATA%\activitywatch\activitywatch\aw-server`. Nothing backs it up yet: restic covers homelab only, and a weekly export to homelab is follow-up 93. Losing it loses the history, not the games or their saves. After an ActivityWatch upgrade, run the lifetime block below once to check that old totals are still there.
 - **Idle:** you count as AFK after 180 s with no keyboard or mouse input. That's the upstream default, `timeout` in `aw-watcher-afk\aw-watcher-afk.toml`, and it hasn't been read on the host. So **auto-advance stops counting after 3 minutes** unless you click. Taps and clicks from the phone over Sunshine count as input. A session on the panel and one over Sunshine both counted in full on 2026-11-30: Symphonic Rain was in front for 6.2 min and active the whole time.
 - **Not installed:** the Firefox web watcher. Without it, Tsukihime (tsukiweb in Firefox) counts as `firefox.exe` and can only be told apart by its window title. That title isn't known yet.
 - **The Omen:** not installed there. Its totals would be separate.
@@ -60,4 +60,36 @@ The dashboard at `http://localhost:5600` shows them. The block below prints toda
 } 2>&1 | Tee-Object "$HOME\aw-totals.txt"
 ```
 
-The block prints plain text on purpose. In PowerShell 5.1, a `Select-Object` result that follows a table with different columns prints as blank lines.
+### One VN's lifetime total (for VNDB)
+
+Active time for one exe since the install, with the number of days played and the first and last day. Read-only, as alice. Set `$app` to the VN's exe, as in the totals above. To vote on a single run, narrow `$s` and `$e` to that run, so rereads aren't counted. Tested 2026-11-30: `SR_En.exe: 0h 06m active, on 1 days, 2026-11-30 to 2026-11-30`.
+
+```powershell
+& {
+  $app = 'SR_En.exe'
+  $s = '2026-11-01T00:00:00+00:00'; $e = (Get-Date).AddDays(1).ToString('yyyy-MM-ddTHH:mm:sszzz')
+  function Invoke-AwQuery([string[]]$q) {
+    $body = @{ timeperiods = @("$s/$e"); query = $q } | ConvertTo-Json -Depth 4
+    $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5600/api/0/query/ -ContentType 'application/json' -Body $body
+    $r | ForEach-Object { $_ } | ForEach-Object { $_ } | Where-Object { $null -ne $_.duration }
+  }
+  $ev = @(Invoke-AwQuery @(
+    'afk = flood(query_bucket(find_bucket("aw-watcher-afk_")));',
+    'win = flood(query_bucket(find_bucket("aw-watcher-window_")));',
+    ('win = filter_keyvals(win, "app", ["{0}"]);' -f $app),
+    'win = filter_period_intersect(win, filter_keyvals(afk, "status", ["not-afk"]));',
+    'RETURN = sort_by_timestamp(win);'))
+  if ($ev.Count -eq 0) { "no $app events"; return }
+  $t = [int][math]::Round(($ev | Measure-Object duration -Sum).Sum / 60)
+  $days = @($ev | ForEach-Object { [DateTimeOffset]::Parse($_.timestamp).LocalDateTime.Date } | Sort-Object -Unique)
+  "{0}: {1}h {2:00}m active, on {3} days, {4:yyyy-MM-dd} to {5:yyyy-MM-dd}" -f $app, [math]::Floor($t / 60), ($t % 60), $days.Count, $days[0], $days[-1]
+} 2>&1 | Tee-Object "$HOME\aw-vn-total.txt"
+```
+
+What can make the number wrong:
+- **Same exe name:** programs are told apart by exe name, not by folder. Today's VNs all have different names, but two VNs on the same engine with the same exe name (`game.exe`) would add up together. Separate them by window title.
+- **Launchers and config tools** (`leylinelauncher.exe`, `CONFIG.exe`) are counted apart from their VN.
+- **Sessions on the Omen** aren't recorded.
+- **Auto-advance** stops counting after 3 minutes without input.
+
+The blocks print plain text on purpose. In PowerShell 5.1, a `Select-Object` result that follows a table with different columns prints as blank lines.

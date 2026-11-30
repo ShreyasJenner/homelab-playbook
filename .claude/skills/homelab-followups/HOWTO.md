@@ -90,6 +90,38 @@ Check: log in, and the subscriptions are there. Once a backup has run, `sudo doc
 
 **71. A bigger backup disk** (4 TB), once the script's 85% warning fires. Read-only first: `df -h /mnt/backup-hdd | tail -1`, then `lsblk -o NAME,SIZE,MODEL,LABEL,MOUNTPOINT` to find the new disk. Plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1` (check the device twice: `sdX` changes between boots), and mount it at a temporary path. With the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move -p RequiresMountsFor=/mnt/backup-hdd rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, run `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. Keep the old disk untouched until a nightly run on the new one has passed.
 
+**93. Back up ActivityWatch's history** (Surface, as alice, not elevated). Start with the research step in `FOLLOWUPS.md`: a method that keeps only a running total of time in front per program, with no window titles, and how people normally record VN reading time. It may replace the full export below, so run `/homelab-research` on it before anything else. Then settle the destination (see `FOLLOWUPS.md`). If it's a new Syncthing folder, add it on the Surface and on homelab, add its server path to restic's media paths, and record it on the Syncthing and restic pages. Read-only pre-check. It prints only sizes and bucket names, never the export's contents:
+```powershell
+& {
+  $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:5600/api/0/export
+  "export bytes: $($r.RawContentLength)"
+  ($r.Content | ConvertFrom-Json).buckets.PSObject.Properties.Name
+  Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object TaskName -match 'activitywatch' | ForEach-Object { "$($_.TaskName) [$($_.State)]" }
+} 2>&1 | Tee-Object "$HOME\fu93-1-check.txt"
+```
+The change has two parts. First, write `C:\Tools\activitywatch\aw-export.ps1`, which:
+- saves the export to `<DEST>\aw-export-laptop-3-YYYYMMDD.json` (`Invoke-WebRequest … -OutFile`);
+- writes `<DEST>\aw-totals-laptop-3.csv` from the all-time query on the ActivityWatch page, grouped by `app`, with active minutes and first and last day;
+- deletes all but the newest N exports.
+
+Then register the weekly task as alice. It runs only while alice is signed in, because the server isn't running otherwise. `StartWhenAvailable` catches up a missed week at the next sign-in:
+```powershell
+& {
+  $a = New-ScheduledTaskAction -Execute powershell.exe -Argument '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\Tools\activitywatch\aw-export.ps1'
+  $t = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 20:00
+  $s = New-ScheduledTaskSettingsSet -StartWhenAvailable
+  Register-ScheduledTask -TaskName 'ActivityWatch export' -Action $a -Trigger $t -Settings $s -User $env:USERNAME
+  Start-ScheduledTask -TaskName 'ActivityWatch export'
+} 2>&1 | Tee-Object "$HOME\fu93-2-task.txt"
+```
+Check that:
+1. the task's `LastTaskResult` is 0;
+2. the JSON and the CSV are in `<DEST>`, and the CSV's `SR_En.exe` row matches the page's block;
+3. the files reach homelab (`ls -l` on the folder's server path);
+4. the next nightly restic snapshot lists them (`restic ls latest | grep aw-export`).
+
+Restoring through `/api/0/import` is untested. Try it once on a copy (a second Windows account, or the Omen) before relying on it. Undo: `Unregister-ScheduledTask -TaskName 'ActivityWatch export' -Confirm:$false`, delete `C:\Tools\activitywatch`, and remove the Syncthing folder if one was added.
+
 ## 3. Maintenance
 
 **66. `guest` on the Omen, the Surface's way** (follow-up 72). First copy `tools/ludusavi-second-account.ps1` from the repo to `C:\Tools\ludusavi\` and compare SHA-256 hashes. `tools/syncthing-boot-task.ps1` runs from the repo. Both scripts do a dry run without `-Apply`, and both print undo lines.

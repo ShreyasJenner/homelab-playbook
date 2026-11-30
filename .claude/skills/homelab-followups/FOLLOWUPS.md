@@ -132,5 +132,19 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     5. Check the Syncthing wait on the Omen, where SyncTrayzor may start Syncthing with its own API key.
 
     Pages: `docs/services/syncthing.md` (Removing a game with the script), `docs/services/sunshine.md`.
+93. **Back up ActivityWatch's history** (user's request, 2026-11-30). On the Surface, ActivityWatch's history exists only in alice's `%LOCALAPPDATA%\activitywatch\activitywatch\aw-server`, and nothing backs it up. The user wants its per-VN totals for VNDB play-time votes, possibly months or years after playing. Plan: a weekly task as alice saves ActivityWatch's full export (`/api/0/export`, every bucket as JSON) and a small totals CSV (exe, active minutes, first and last day) into a folder that Syncthing sends to homelab, where restic backs it up each night. Two decisions are open:
+    - **Destination:** a new Syncthing folder shared with homelab only, so the window titles don't reach the Omen, which also needs a new restic path; or a subfolder of `ludusavi`, which is already backed up but also syncs to the Omen.
+    - **How many exports to keep.**
+
+    **Research first** (user's request, 2026-11-30): find a method that keeps only the time the window in front has had, added to a running total per program, instead of a full log of every window title. For example:
+    - a weekly query that adds the past week's active minutes per exe to the totals CSV, with no titles;
+    - aw-watcher-window's option to leave titles out;
+    - a small watcher of its own in place of ActivityWatch.
+
+    Also research how people normally record VN reading time, for VNDB votes or otherwise (user's request, 2026-11-30). Cover the tools and methods in common use, what they count (idle, auto mode, menus, rereads), and whether VNDB's guidance says what to include. The results may change which method to use, or what goes into a vote.
+
+    Compare the candidates on accuracy (idle left out, Sunshine sessions counted), what's stored, and what happens after a missed run or a crash. If one is good enough, it can replace the full export, and the destination question gets easier, since there's no window title left to keep from the Omen. The research note goes in `docs/research/`.
+
+    The export holds every window title alice has had in front, so it's never printed whole. Drafted in `HOWTO.md`. Page: `docs/services/activitywatch.md`.
 
 Retracted: the "Caddy token trap". The token is in `~/docker/caddy/.env` as `DNS_TOK`, mapped to `DNS_API_TOKEN`.
