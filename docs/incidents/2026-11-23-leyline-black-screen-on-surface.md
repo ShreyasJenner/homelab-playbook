@@ -3,7 +3,7 @@
 - **Date:** 2026-11-23
 - **Status:** resolved (2026-11-23)
 - **Service:** [Syncthing](../services/syncthing.md) (game-save sync with Ludusavi, on the Surface's Windows)
-- **Runbook:** none (one-off). The settings are in [Syncthing § On the laptops](../services/syncthing.md#on-the-laptops), under the Surface's LeyLine entry.
+- **Runbook:** [A VN's picture is wrong on the Surface's panel](../runbooks/vn-display-wrong-on-surface.md) (since 2026-11-30, when Symphonic Rain had a second scaling problem). The settings are in [Syncthing § On the laptops](../services/syncthing.md#on-the-laptops), under the Surface's LeyLine entry.
 
 ## Symptom
 

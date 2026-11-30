@@ -253,6 +253,12 @@ Each laptop has two Windows accounts: `alice` (bob) for visual novels, and Shrey
   - **Files:** `C:\Games\Fields of Mistria`, created 2026-11-28, 10 files, 0.61 GB, with `FieldsOfMistria.exe` at the top. There's no uninstall entry.
   - **Ludusavi:** its main manifest knows it by its exact title, `Fields of Mistria`. The only backup, `backup-20261129T044514Z` (2026-11-28 20:45), is owned by `laptop-3\ShreyasJenner`.
   - **Shortcut:** none in `alice`'s profile. Whether `ShreyasJenner` has a wrapped one is Unverified, because that profile can't be read from `alice`.
+- **Symphonic Rain** (the Steam English release, set up 2026-11-29 23:31 by the user with `addgame`; the transcript is `~\ludusavi-setup-20261129-233146.txt`, read 2026-11-30):
+  - **Files:** `C:\Games\Symphonic Rain`, written 2026-11-29 23:30. It has one exe per language (`SR_En.exe`, `SR_Ja.exe`, `SR_Cn.exe`, `SR_Zh.exe`, `SR_Ru.exe`; 32-bit, Direct3D 9, with `steam_api.dll`), plus `ChangeResolution.exe`, the game's resolution tool.
+  - **Ludusavi:** its main manifest knows it by its exact title, `Symphonic Rain`. Its saves and `SR.ini` are in `<home>/AppData/Local/KOGADO/SRIntl/`. No backup existed at setup, so none came from the Omen. The first, `backup-20261130T081233Z` (2026-11-30 00:12), holds `SR.ini` and four `.sav` files.
+  - **Shortcut:** `Desktop\Symphonic Rain.lnk` → `wrap --name "Symphonic Rain" --force --ask-downgrade --gui -- "C:\Games\Symphonic Rain\SR_En.exe"`, Start in the game folder.
+  - **Display:** `SR_En.exe` has `HIGHDPIAWARE` (no `~`) under alice's `HKCU\…\AppCompatFlags\Layers`. Windows' Program Compatibility Assistant wrote it at 2026-11-29 23:48, after full screen had filled only a corner of the panel. Keep it ([incident](../incidents/2026-11-29-symphonic-rain-full-screen-in-a-corner.md)). Full screen switches the panel to 1280×720 and fills it (verified 2026-11-30).
+  - **Sunshine:** an app entry (read 2026-11-30). Not tried in a stream yet.
 - **`addgame`** is installed (2026-11-22). `addgame.cmd` and `ludusavi-setup-games.ps1` were copied from the repo's `tools/` to `C:\Tools\ludusavi\`, so recopy both after changing them. `Desktop\Add game.lnk` points at `addgame.cmd`, for dragging folders onto. `C:\Tools\ludusavi` was added to the user PATH. The old PATH is in `~\user-path.bak-20261122.txt`. Undo: `[Environment]::SetEnvironmentVariable('Path', (Get-Content "$HOME\user-path.bak-20261122.txt"), 'User')`, then delete the two files and the shortcut.
   - **Since 2026-11-29,** `addgame.cmd` also runs `sunshine-sync-apps.ps1` from the same folder, where Sunshine is installed. It offers each new wrapped shortcut as a Sunshine app ([Sunshine § One app per VN](sunshine.md#one-app-per-vn)). Both were copied from the repo with matching hashes. The `addgame.cmd` from before is `C:\Tools\ludusavi\addgame.cmd.bak-20261129`.
   - **Undo:** copy that file back over `addgame.cmd`, and delete `sunshine-sync-apps.ps1` and `sunshine-ignore.txt`.
@@ -266,6 +272,7 @@ Each laptop has two Windows accounts: `alice` (bob) for visual novels, and Shrey
 ## Runbooks
 
 - [Restoring an older game save](../runbooks/restoring-an-older-game-save.md)
+- [A VN's picture is wrong on the Surface's panel](../runbooks/vn-display-wrong-on-surface.md)
 
 ## Incidents
 
@@ -276,4 +283,5 @@ Each laptop has two Windows accounts: `alice` (bob) for visual novels, and Shrey
 - [2026-11-23: LeyLine hung at a black screen on the Surface, then showed garbled text](../incidents/2026-11-23-leyline-black-screen-on-surface.md)
 - [2026-11-26: a Surface backup was checked on homelab before it had synced](../incidents/2026-11-26-surface-backup-checked-before-sync.md)
 - [2026-11-27: a force-closed RimWorld session left no Ludusavi backup](../incidents/2026-11-27-rimworld-force-close-left-no-backup.md)
+- [2026-11-29: Symphonic Rain's full screen filled only a corner of the Surface's panel](../incidents/2026-11-29-symphonic-rain-full-screen-in-a-corner.md) (resolved)
 - [2026-11-30: removegame left Hentai Prison's Sunshine app and misread Syncthing as disconnected](../incidents/2026-11-30-removegame-left-sunshine-app-and-misread-syncthing.md) (resolved)

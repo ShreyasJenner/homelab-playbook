@@ -9,7 +9,7 @@ OS:         dual-boot: Windows 11 Pro 26H2, build 26300.9974 (laptop-3); Linux (
 Accounts:   Windows: alice (bob, VNs) and ShreyasJenner (dev, since 2026-11-26), both local
             Administrators; Linux: alice
 Tailnet:    laptop-3 192.0.2.12 (Tailscale unattended, owned by alice); laptop-1 (Linux)
-Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size, display scales)
+Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size, display scales); 2026-11-30 (panel modes)
 ```
 
 ## What it's for
@@ -33,6 +33,9 @@ Both user accounts are local Administrators and run unelevated under UAC. Each h
 ### Display
 
 - **Panel:** "Surface Calibrated Panel", `LQ135P1JX51`, 2256×1504 at **175%** scaling (verified 2026-11-28). Windows recommends 150%. The 175% was chosen in the Scale dropdown, so it's saved for the panel alone (`PerMonitorSettings`, `DpiValue = 1`, one step above the recommended scale). Custom scaling must stay off, since it applies to every display ([incident](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)). A DPI-unaware program sees a 1289×859 screen. `LeyLine.exe` has `~ HIGHDPIAWARE` under alice's `HKCU\…\AppCompatFlags\Layers` for that reason ([incident](../incidents/2026-11-23-leyline-black-screen-on-surface.md)).
+  - **Modes:** the Iris Xe driver offers 24 modes, from 640×480 to 2256×1504, among them 800×600, 1024×768, 1280×720 and 1920×1080 (read 2026-11-30).
+  - **Lower modes get lower scales.** A game that switches to 1280×720 for full screen finds the panel at 96 DPI (100%). A system-DPI-aware game keeps 168 and is shrunk into a corner unless it has `HIGHDPIAWARE`. Symphonic Rain's `SR_En.exe` has it, written by the Program Compatibility Assistant with no `~` ([incident](../incidents/2026-11-29-symphonic-rain-full-screen-in-a-corner.md)).
+  - **When a VN's picture is wrong on the panel:** see the [runbook](../runbooks/vn-display-wrong-on-surface.md).
 - **GPU:** Intel Iris Xe, driver 32.0.101.7085 (`iigd_dch.inf`, published as `oem50.inf`). Its QuickSync encodes H.264 and HEVC, not AV1.
 - **Virtual Display Driver** (since 2026-11-28): device `ROOT\DISPLAY\0000`, always enabled. Windows is set to "PC screen only", so it's inactive except during a Sunshine stream ([Sunshine § Virtual Display Driver](../services/sunshine.md#virtual-display-driver)). During a stream it's `\\.\DISPLAY5`, 1920×1080 at 96 DPI (100%, its recommended scale), and the panel keeps its 175% through the stream and the next sign-in (verified 2026-11-29).
   - **Before a major GPU driver update:** the VDD's README says to uninstall it first, or risk black screens.
@@ -92,6 +95,7 @@ Not recorded:
 
 - [SSH to homelab fails](../runbooks/ssh-to-homelab-fails.md)
 - [Restoring an older game save](../runbooks/restoring-an-older-game-save.md)
+- [A VN's picture is wrong on the Surface's panel](../runbooks/vn-display-wrong-on-surface.md)
 
 ## Incidents
 
@@ -105,3 +109,4 @@ Not recorded:
 - [2026-11-29: Sunshine's gamepad-driver prompt stayed after `controller = disabled`](../incidents/2026-11-29-sunshine-gamepad-prompt-after-controller-disabled.md)
 - [2026-11-29: 9-nine crashed when a Sunshine stream started under it](../incidents/2026-11-29-9-nine-crashed-when-a-stream-started.md)
 - [2026-11-29: 9-nine stayed invisible after its Sunshine entry was started at the sign-in screen](../incidents/2026-11-29-9-nine-invisible-after-start-at-sign-in-screen.md)
+- [2026-11-29: Symphonic Rain's full screen filled only a corner of the panel](../incidents/2026-11-29-symphonic-rain-full-screen-in-a-corner.md)
