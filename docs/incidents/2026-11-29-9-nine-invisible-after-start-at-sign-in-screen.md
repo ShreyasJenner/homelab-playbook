@@ -3,7 +3,7 @@
 - **Date:** 2026-11-29
 - **Status:** resolved (2026-11-29, by an advisory: sign in first, then start a VN entry)
 - **Service:** [Sunshine](../services/sunshine.md) (on the Surface's Windows), with 9-nine- Episode 1
-- **Runbook:** none (one-off, found during follow-up 85 (c), the reboot test)
+- **Runbook:** none for the invisible window (one-off, found during follow-up 85 (c), the reboot test). For the skipped backup: [Ludusavi asks whether to restore or back up older data](../runbooks/ludusavi-downgrade-prompt.md)
 
 ## Symptom
 

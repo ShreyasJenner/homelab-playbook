@@ -9,7 +9,7 @@ URL:        https://sync.example.com
 Config:     ~/docker/syncthing/ (docker-compose.yml; data/ → /var/syncthing, with config.xml in data/config/)
 Depends on: the 4 TB HDD (/mnt/hdd-4tb/media/games/saves/ludusavi → /saves); Tailscale; Caddy (GUI route)
 Per-User:   no; one GUI login, used only by ShreyasJenner
-Verified:   2026-11-22; 2026-11-26 (the Surface's boot task after a reboot)
+Verified:   2026-11-22; 2026-11-26 (the Surface's boot task after a reboot); 2026-12-02 (RimWorld's backups on the Surface)
 ```
 
 ## What it's for
@@ -220,6 +220,13 @@ Each laptop has two Windows accounts: `alice` (bob) for visual novels, and Shrey
 - **RimWorld** (set up 2026-11-22 with `ludusavi-setup-games.ps1 -Game RimWorld -Apply`, from an admin PowerShell). The GOG installer put it in `C:\Games\RimWorld`. Ludusavi's manifest knows it by its exact title: saves and config are in `<home>/AppData/LocalLow/Ludeon Studios/RimWorld by Ludeon Studios` (`Saves`, `Config`). It had never been run here, so the first wrapped launch had nothing to restore. Its first backup, `backup-20261123T073608Z`, was made when it quit (user, 2026-11-22). Its shortcut is `Desktop\RimWorld.lnk` → `wrap --name "RimWorld" … -- "C:\Games\RimWorld\RimWorldWin64.exe"`, Start in `C:\Games\RimWorld`. The installer's unwrapped `Public\Desktop\RimWorld.lnk` is in `~\ludusavi-retired-shortcuts-20261122\`. A "Run as administrator" flag on `RimWorldWin64.exe` was removed the same day ([incident](../incidents/2026-11-22-ludusavi-and-rimworld-run-as-admin.md)). Mods live in `C:\Games\RimWorld\Mods`, which isn't synced. Only the mod list in `Config\ModsConfig.xml` is, so both laptops need the same mods (none on 2026-11-26). Not set up on the Omen yet (follow-up 66).
   - **Moved to `ShreyasJenner` on 2026-11-26** (follow-up 72). alice's live saves first matched the newest backup (`Same`) and a hashed copy, `~\rimworld-alice-bak-20261126\`, with the hash list beside it. `-Restore RimWorld` put 8 files into `C:\Users\ShreyasJenner\AppData\LocalLow\…`, all `Same` afterwards. In alice, `Desktop\RimWorld.lnk` went to `~\ludusavi-retired-shortcuts-20261126\`, and the live folder was moved, after another hash check, to `~\rimworld-alice-live-20261126\`. `RimWorld` was added to alice's `backup.ignoredGames` (`config.yaml.bak-20261126`), and alice's backup preview now finds nothing.
   - **Test (2026-11-26):** played from `ShreyasJenner`'s wrapped shortcut, it made `backup-20261127T014945Z-diff`, owned by `laptop-3\ShreyasJenner`. homelab was at 100%, with 0 conflict copies. No unwrapped RimWorld shortcut is left in either Start menu (checked 2026-11-26).
+  - **Shortcut since 2026-12-02:** `Desktop\RimWorld.lnk` → `wrap --name "RimWorld" --force --ask-downgrade --no-backup --gui -- "…\powershell.exe" … -File "C:\Tools\ludusavi\ludusavi-wait-game.ps1" "C:\Games\RimWorld\RimWorldWin64.exe" -Title "RimWorld"` ([incident](../incidents/2026-12-02-rimworld-restart-skipped-backup-and-colony-overwritten.md)).
+    - **Why:** RimWorld restarts itself after a mod change or its Restart button, and plain wrap backed up at the restart and missed the rest of the session. Separately, in this account Ludusavi v0.31.0's backup-side `--ask-downgrade` check reads file times at the redirected alice path. `ShreyasJenner` can't open that path, so after every session it asked "The existing backup is newer than the current data", falsely.
+    - **How it works now:** [`tools/ludusavi-wait-game.ps1`](../../tools/ludusavi-wait-game.ps1) waits until no `RimWorldWin64.exe` has been seen for 15 s, then runs `ludusavi backup --force RimWorld`, with no question. It logs to `~\ludusavi-wait-game.log`. The restore at launch keeps `--ask-downgrade`, and that check reads the live files correctly.
+    - **Test (2026-12-02):** a session with a restart had one wrapped session from start to quit, no dialog, and `backup-20261202T222904Z-diff` 18 s after the quit, all 18 files `Same`.
+    - **The other tools don't recognize this shortcut as RimWorld's:** `addgame`, `removegame` and `sunshine-sync-apps.ps1` take the first path after `--` as the game, and here that's PowerShell (follow-up 94).
+    - Backups of the shortcut: `~\RimWorld.lnk.bak-20261202` (the original) and `-2`. Undo: copy the first back to the Desktop, and delete the script from `C:\Tools\ludusavi\`.
+    - **If Ludusavi asks "older… restore?" at launch, answer No** ([runbook](../runbooks/ludusavi-downgrade-prompt.md)).
 - **LeyLine** (set up 2026-11-23 with `ludusavi-setup-games.ps1 -Apply`, without admin):
   - **Files:** from the user's download, `Downloads\LeyLine-old.7z` (1.2 GB). Windows' `tar` (bsdtar 3.8.9) extracted it, because 7-Zip isn't installed. It held the same `LeyLine\` folder as the Omen's copy: 51 files, 1.88 GB. That folder was moved to `C:\Games\A Clockwork Ley-Line The Borderline of Dusk`, the same flattened path as the Omen's. The archive was deleted afterwards (user, 2026-11-23). No copy is kept anywhere else, and `media/games/setups` wasn't checked for one.
   - **Ludusavi:** the script found it by its normalized title, `A Clockwork Ley-Line: The Borderline of Dusk`. There were no saves here, and the Omen's 2 backups had already synced, so no backup was made. The first wrapped launch restores the newest one.
@@ -272,6 +279,7 @@ Each laptop has two Windows accounts: `alice` (bob) for visual novels, and Shrey
 ## Runbooks
 
 - [Restoring an older game save](../runbooks/restoring-an-older-game-save.md)
+- [Ludusavi asks whether to restore or back up older data](../runbooks/ludusavi-downgrade-prompt.md)
 - [A VN's picture is wrong on the Surface's panel](../runbooks/vn-display-wrong-on-surface.md)
 
 ## Incidents
@@ -285,3 +293,4 @@ Each laptop has two Windows accounts: `alice` (bob) for visual novels, and Shrey
 - [2026-11-27: a force-closed RimWorld session left no Ludusavi backup](../incidents/2026-11-27-rimworld-force-close-left-no-backup.md)
 - [2026-11-29: Symphonic Rain's full screen filled only a corner of the Surface's panel](../incidents/2026-11-29-symphonic-rain-full-screen-in-a-corner.md) (resolved)
 - [2026-11-30: removegame left Hentai Prison's Sunshine app and misread Syncthing as disconnected](../incidents/2026-11-30-removegame-left-sunshine-app-and-misread-syncthing.md) (resolved)
+- [2026-12-02: RimWorld's self-restart skipped the backup, and a restore overwrote a colony](../incidents/2026-12-02-rimworld-restart-skipped-backup-and-colony-overwritten.md) (resolved; the colony's play is lost)

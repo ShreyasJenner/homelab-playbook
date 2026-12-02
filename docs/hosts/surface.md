@@ -97,6 +97,7 @@ Not recorded:
 
 - [SSH to homelab fails](../runbooks/ssh-to-homelab-fails.md)
 - [Restoring an older game save](../runbooks/restoring-an-older-game-save.md)
+- [Ludusavi asks whether to restore or back up older data](../runbooks/ludusavi-downgrade-prompt.md)
 - [A VN's picture is wrong on the Surface's panel](../runbooks/vn-display-wrong-on-surface.md)
 
 ## Incidents
@@ -112,3 +113,4 @@ Not recorded:
 - [2026-11-29: 9-nine crashed when a Sunshine stream started under it](../incidents/2026-11-29-9-nine-crashed-when-a-stream-started.md)
 - [2026-11-29: 9-nine stayed invisible after its Sunshine entry was started at the sign-in screen](../incidents/2026-11-29-9-nine-invisible-after-start-at-sign-in-screen.md)
 - [2026-11-29: Symphonic Rain's full screen filled only a corner of the panel](../incidents/2026-11-29-symphonic-rain-full-screen-in-a-corner.md)
+- [2026-12-02: RimWorld's self-restart skipped the backup, and a restore overwrote a colony](../incidents/2026-12-02-rimworld-restart-skipped-backup-and-colony-overwritten.md)

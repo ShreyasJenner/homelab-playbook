@@ -3,7 +3,7 @@
 - **Date:** 2026-11-27
 - **Status:** resolved
 - **Service:** [Syncthing](../services/syncthing.md) (game-save sync with Ludusavi)
-- **Runbook:** [Restoring an older game save](../runbooks/restoring-an-older-game-save.md)
+- **Runbook:** [Restoring an older game save](../runbooks/restoring-an-older-game-save.md); [Ludusavi asks whether to restore or back up older data](../runbooks/ludusavi-downgrade-prompt.md)
 
 ## Symptom
 

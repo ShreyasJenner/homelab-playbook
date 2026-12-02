@@ -122,6 +122,43 @@ Check that:
 
 Restoring through `/api/0/import` is untested. Try it once on a copy (a second Windows account, or the Omen) before relying on it. Undo: `Unregister-ScheduledTask -TaskName 'ActivityWatch export' -Confirm:$false`, delete `C:\Tools\activitywatch`, and remove the Syncthing folder if one was added.
 
+**94. Wait-script shortcuts for second-account games** (Surface, as `ShreyasJenner`, not elevated). Read-only first: list that account's shortcuts that start Fields of Mistria, and Ludusavi's view of its saves:
+```powershell
+& {
+  $sh = New-Object -ComObject WScript.Shell
+  Get-ChildItem "$HOME\Desktop", "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar" -Recurse -Filter *.lnk -ErrorAction SilentlyContinue |
+    ForEach-Object { $l = $sh.CreateShortcut($_.FullName); if ("$($l.TargetPath) $($l.Arguments)" -match 'Mistria') { '{0} -> {1} {2}' -f $_.FullName, $l.TargetPath, $l.Arguments } }
+  & C:\Tools\ludusavi\ludusavi.exe backup --preview --api "Fields of Mistria" | Select-String '"change"' | Group-Object { $_.Line.Trim() } | ForEach-Object { '{0}  x{1}' -f $_.Name, $_.Count }
+} 2>&1 | Tee-Object "$HOME\fu94-1-check.txt"
+```
+If the saves aren't `Same`, run `ludusavi backup --force "Fields of Mistria"` first. Then make the shortcut as for RimWorld, after `Copy-Item` of the old `.lnk` to `~\<name>.lnk.bak-<date>`:
+```powershell
+& {
+  $lnk = "$HOME\Desktop\Fields of Mistria.lnk"
+  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+  $s.TargetPath = 'C:\Tools\ludusavi\ludusavi.exe'
+  $s.WorkingDirectory = 'C:\Games\Fields of Mistria'
+  $s.Arguments = 'wrap --name "Fields of Mistria" --force --ask-downgrade --no-backup --gui -- "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\Tools\ludusavi\ludusavi-wait-game.ps1" "C:\Games\Fields of Mistria\FieldsOfMistria.exe" -Title "Fields of Mistria"'
+  $s.Save()
+  $c = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); "$($c.TargetPath) $($c.Arguments)"
+} 2>&1 | Tee-Object "$HOME\fu94-2-shortcut.txt"
+```
+Test: play, quit, then check that `~\ludusavi-wait-game.log` has `backup "Fields of Mistria" exit 0` and the preview is all `Same`. Undo: copy the `.bak` back, or delete the new `.lnk` if there was none. For the tools, change `$wrapRx` in `sunshine-sync-apps.ps1` and `ludusavi-remove-game.ps1`, and the `--\s+"?<dir>` match in `ludusavi-setup-games.ps1`, to take the quoted path after `ludusavi-wait-game.ps1"` when it's present. Test with dry runs against the RimWorld shortcut, then recopy the scripts to `C:\Tools\ludusavi\` and compare hashes.
+
+**95. Ludusavi upstream report.** Check first whether a release after v0.31.0 changed `is_downgraded_backup` (`src/scan/preview.rs`) or `ScannedFile::effective` (`src/scan/saves.rs`), and search the issues for "redirect downgrade". Repro, without touching real backups (any account, PowerShell):
+```powershell
+& {
+  $t = "$env:TEMP\ludusavi-repro"; New-Item -ItemType Directory -Force "$t\cfg", "$t\backup", "$t\game\Saves" | Out-Null
+  # config.yaml in $t\cfg: backup.path and restore.path = $t\backup; a customGames entry "ReproGame" with file "$t/game/Saves/*";
+  # a redirect, kind bidirectional, source "$t/game", target "C:/DoesNotExist/game"
+  Set-Content "$t\game\Saves\a.sav" 1
+  C:\Tools\ludusavi\ludusavi.exe --config "$t\cfg" backup --force ReproGame
+  Start-Sleep 2; Set-Content "$t\game\Saves\a.sav" 2
+  C:\Tools\ludusavi\ludusavi.exe --config "$t\cfg" backup --ask-downgrade ReproGame   # expect: asks "backup is newer", though a.sav is newer
+} 2>&1 | Tee-Object "$HOME\fu95-repro.txt"
+```
+File it with the output, the version, and the two functions quoted. Delete `$env:TEMP\ludusavi-repro` afterwards.
+
 ## 3. Maintenance
 
 **66. `guest` on the Omen, the Surface's way** (follow-up 72). First copy `tools/ludusavi-second-account.ps1` from the repo to `C:\Tools\ludusavi\` and compare SHA-256 hashes. `tools/syncthing-boot-task.ps1` runs from the repo. Both scripts do a dry run without `-Apply`, and both print undo lines.
