@@ -90,37 +90,25 @@ Check: log in, and the subscriptions are there. Once a backup has run, `sudo doc
 
 **71. A bigger backup disk** (4 TB), once the script's 85% warning fires. Read-only first: `df -h /mnt/backup-hdd | tail -1`, then `lsblk -o NAME,SIZE,MODEL,LABEL,MOUNTPOINT` to find the new disk. Plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1` (check the device twice: `sdX` changes between boots), and mount it at a temporary path. With the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move -p RequiresMountsFor=/mnt/backup-hdd rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, run `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. Keep the old disk untouched until a nightly run on the new one has passed.
 
-**93. Back up ActivityWatch's history** (Surface, as alice, not elevated). Start with the research step in `FOLLOWUPS.md`: a method that keeps only a running total of time in front per program, with no window titles, and how people normally record VN reading time. It may replace the full export below, so run `/homelab-research` on it before anything else. Then settle the destination (see `FOLLOWUPS.md`). If it's a new Syncthing folder, add it on the Surface and on homelab, add its server path to restic's media paths, and record it on the Syncthing and restic pages. Read-only pre-check. It prints only sizes and bucket names, never the export's contents:
-```powershell
-& {
-  $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:5600/api/0/export
-  "export bytes: $($r.RawContentLength)"
-  ($r.Content | ConvertFrom-Json).buckets.PSObject.Properties.Name
-  Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object TaskName -match 'activitywatch' | ForEach-Object { "$($_.TaskName) [$($_.State)]" }
-} 2>&1 | Tee-Object "$HOME\fu93-1-check.txt"
-```
-The change has two parts. First, write `C:\Tools\activitywatch\aw-export.ps1`, which:
-- saves the export to `<DEST>\aw-export-laptop-3-YYYYMMDD.json` (`Invoke-WebRequest … -OutFile`);
-- writes `<DEST>\aw-totals-laptop-3.csv` from the all-time query on the ActivityWatch page, grouped by `app`, with active minutes and first and last day;
-- deletes all but the newest N exports.
+**93. Back up ActivityWatch's history** (Surface, as alice, not elevated; plus homelab for the Syncthing folder). The plan and its reasons are in `docs/research/activitywatch-play-time-backup.md` ("The recommended method"), which has untested sketches of the filter, the totals script and the read block. The steps, each its own paste block:
+1. **Read-only pre-check:** read Tsukihime's real Firefox window title, using the totals block on `docs/services/activitywatch.md` with Tsukihime open. Check whether `Register-ScheduledTask` for alice works without elevation (`Get-ScheduledTask` only).
+2. **Local undo:** save one `/api/0/export` to `$HOME\aw-export-laptop-3-YYYYMMDD.json` with `Invoke-WebRequest -OutFile`, not in a synced folder. Print only its size.
+3. **Config:** `cp`-style backups of `aw-watcher-window.toml` and `aw-watcher-afk.toml` (`.bak-YYYYMMDD`). Append the two `privacy_filter` rules, and set `timeout = 600` under `[aw-watcher-afk]`, not the testing section. Quit ActivityWatch from the tray and start it again. Check: after a minute, the window bucket's newest events have the title `excluded` (print only the title, and only whether it equals `excluded` or `Tsukihime`). The aw-watcher-window log shows no "rule skipped" error, since a bad regex skips its rule silently and titles would leak.
+4. **Syncthing folder:** create `/mnt/hdd-4tb/media/games/saves/playtime` as `alice`. Add the folder `playtime` on homelab (`syncthing cli`, path `/saves-playtime` or a second mount, depending on how `/saves` is mounted; check the compose file first), with staggered versioning as for `ludusavi`, shared with `surface`. Accept it on the Surface at `C:\Users\alice\playtime`. restic's `media/games/saves` path already covers it. Check `restic ls latest | grep playtime` after the next nightly run.
+5. **Script and task:** copy the totals script to `C:\Tools\activitywatch\Write-PlayTotals.ps1`. Run it once by hand with `-Since 2026-11-30`, then compare `totals-laptop-3.csv`'s `SR_En.exe` rows against the lifetime block. Register the task: at logon with a 10-minute delay, daily at 12:00, `StartWhenAvailable`, run only when alice is signed in.
 
-Then register the weekly task as alice. It runs only while alice is signed in, because the server isn't running otherwise. `StartWhenAvailable` catches up a missed week at the next sign-in:
-```powershell
-& {
-  $a = New-ScheduledTaskAction -Execute powershell.exe -Argument '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\Tools\activitywatch\aw-export.ps1'
-  $t = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 20:00
-  $s = New-ScheduledTaskSettingsSet -StartWhenAvailable
-  Register-ScheduledTask -TaskName 'ActivityWatch export' -Action $a -Trigger $t -Settings $s -User $env:USERNAME
-  Start-ScheduledTask -TaskName 'ActivityWatch export'
-} 2>&1 | Tee-Object "$HOME\fu93-2-task.txt"
-```
-Check that:
-1. the task's `LastTaskResult` is 0;
-2. the JSON and the CSV are in `<DEST>`, and the CSV's `SR_En.exe` row matches the page's block;
-3. the files reach homelab (`ls -l` on the folder's server path);
-4. the next nightly restic snapshot lists them (`restic ls latest | grep aw-export`).
+Check: the task's `LastTaskResult` is 0; the CSV is on homelab (`ls -l` on the folder); the next restic snapshot lists it. Undo:
+- `Unregister-ScheduledTask -TaskName 'ActivityWatch totals' -Confirm:$false`;
+- restore the two `.toml` backups and restart ActivityWatch;
+- remove the `playtime` folder from Syncthing on both sides.
 
-Restoring through `/api/0/import` is untested. Try it once on a copy (a second Windows account, or the Omen) before relying on it. Undo: `Unregister-ScheduledTask -TaskName 'ActivityWatch export' -Confirm:$false`, delete `C:\Tools\activitywatch`, and remove the Syncthing folder if one was added.
+**94. ActivityWatch on the Omen** (as `alice`, not elevated). After 93, repeat its steps on the Omen:
+1. `winget install --id ActivityWatch.ActivityWatch -e --interactive`, then read the bucket names (`/api/0/buckets/`) for the host suffix.
+2. Copy the Surface's two `.toml` changes.
+3. In SyncTrayzor, accept `playtime` at `C:\Users\alice\playtime`, once homelab shares it with `omen`.
+4. Copy `Write-PlayTotals.ps1` to `C:\Tools\activitywatch\` and register the same task.
+
+Check: `totals-<suffix>.csv` appears on homelab and on the Surface, and the read block in the research note adds both files. Once Sunshine is on the Omen (86), stream a VN for a few minutes and check that it counts. Undo: as in 93, plus `winget uninstall --id ActivityWatch.ActivityWatch -e`.
 
 ## 3. Maintenance
 
