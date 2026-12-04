@@ -132,21 +132,27 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     5. Check the Syncthing wait on the Omen, where SyncTrayzor may start Syncthing with its own API key.
 
     Pages: `docs/services/syncthing.md` (Removing a game with the script), `docs/services/sunshine.md`.
-93. **Back up ActivityWatch's history** (user's request, 2026-11-30). On the Surface, ActivityWatch's history exists only in alice's `%LOCALAPPDATA%\activitywatch\activitywatch\aw-server`, and nothing backs it up. The user wants its per-VN totals for VNDB play-time votes, possibly months or years after playing. Plan: a weekly task as alice saves ActivityWatch's full export (`/api/0/export`, every bucket as JSON) and a small totals CSV (exe, active minutes, first and last day) into a folder that Syncthing sends to homelab, where restic backs it up each night. Two decisions are open:
-    - **Destination:** a new Syncthing folder shared with homelab only, so the window titles don't reach the Omen, which also needs a new restic path; or a subfolder of `ludusavi`, which is already backed up but also syncs to the Omen.
-    - **How many exports to keep.**
+93. **Back up ActivityWatch's history** (user's request, 2026-11-30). On the Surface, ActivityWatch's history exists only in alice's `%LOCALAPPDATA%\activitywatch\activitywatch\aw-server`, and nothing backs it up. The user wants its per-VN totals for VNDB play-time votes, possibly months or years after playing. **Researched 2026-12-02** in `docs/research/activitywatch-play-time-backup.md`. That replaced the weekly full export with this plan, all decided by the user on 2026-12-02:
+    - **No titles stored:** two `privacy_filter` rules in `aw-watcher-window.toml` turn Tsukihime's Firefox title into the label `Tsukihime` and every other title into `excluded`, before anything reaches aw-server. Read Tsukihime's real title first.
+    - **Idle timeout** `600` in `aw-watcher-afk.toml`, so auto mode counts.
+    - **Daily totals:** a scheduled task as alice (at sign-in after 10 minutes, and daily at noon, catching up after a missed start) writes `totals-laptop-3.csv`:
+      - one row per day per exe (`date,host,exe,vn,minutes`), every exe, no titles;
+      - `vn` is the `C:\Games\<Title>` folder that holds that exe;
+      - each run recomputes from three days before the newest row, and swaps the file in with `[IO.File]::Replace`.
+    - **Destination:** a new Syncthing folder `playtime`:
+      - `C:\Users\alice\playtime` on the Surface;
+      - `/mnt/hdd-4tb/media/games/saves/playtime` on homelab, with staggered versioning as for `ludusavi`;
+      - restic's `media/games/saves` path already covers it.
+    - **No raw exports kept.** One export goes to the Surface's local disk before the config change, as the undo. The 3 titled days stay in the local database.
 
-    **Research first** (user's request, 2026-11-30): find a method that keeps only the time the window in front has had, added to a running total per program, instead of a full log of every window title. For example:
-    - a weekly query that adds the past week's active minutes per exe to the totals CSV, with no titles;
-    - aw-watcher-window's option to leave titles out;
-    - a small watcher of its own in place of ActivityWatch.
+    The export holds every window title alice has had in front, so it's never printed whole. Drafted in `HOWTO.md`. Pages: `docs/services/activitywatch.md`, `docs/services/syncthing.md` (the new folder).
+94. **ActivityWatch on the Omen** (from follow-up 93's research, 2026-12-02). Install ActivityWatch on the Omen's Windows as `alice`, the same way as on the Surface (winget, per-user). Give it:
+    - the same `privacy_filter` rules and `timeout = 600`;
+    - the totals task, writing `totals-<host>.csv`;
+    - the `playtime` Syncthing folder (in SyncTrayzor), shared with homelab.
 
-    Also research how people normally record VN reading time, for VNDB votes or otherwise (user's request, 2026-11-30). Cover the tools and methods in common use, what they count (idle, auto mode, menus, rereads), and whether VNDB's guidance says what to include. The results may change which method to use, or what goes into a vote.
-
-    Compare the candidates on accuracy (idle left out, Sunshine sessions counted), what's stored, and what happens after a missed run or a crash. If one is good enough, it can replace the full export, and the destination question gets easier, since there's no window title left to keep from the Omen. The research note goes in `docs/research/`.
-
-    The export holds every window title alice has had in front, so it's never printed whole. Drafted in `HOWTO.md`. Page: `docs/services/activitywatch.md`.
-94. **Use `ludusavi-wait-game.ps1` for the other second-account games, and teach the tools its shortcut** (from incident `docs/incidents/2026-12-02-rimworld-restart-skipped-backup-and-colony-overwritten.md`).
+    Check the bucket suffix (probably `desktop-pc`), and that winget installs without elevation. Once Sunshine is there (follow-up 86), check that a streamed session counts. Do 93 first. Drafted in `HOWTO.md`. Pages: `docs/services/activitywatch.md`, `docs/services/syncthing.md`.
+95. **Use `ludusavi-wait-game.ps1` for the other second-account games, and teach the tools its shortcut** (from incident `docs/incidents/2026-12-02-rimworld-restart-skipped-backup-and-colony-overwritten.md`).
     - **Fields of Mistria** is also played from `ShreyasJenner` on the Surface, through the same redirect. So its quit will falsely ask "The existing backup is newer than the current data" after every session.
       - First check whether `ShreyasJenner` has a wrapped shortcut at all. The Playbook can't tell, because alice can't read that profile.
       - Then give it the RimWorld-style shortcut. The same goes for any game later added to a second account, including the Omen's `guest` (66).
@@ -155,7 +161,7 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
       - Optionally, let `addgame` create that shortcut with a switch.
 
     Drafted in `HOWTO.md`. Pages: `docs/services/syncthing.md`, `docs/runbooks/ludusavi-downgrade-prompt.md`.
-95. **Report the redirect bug in Ludusavi's `--ask-downgrade` upstream** (same incident).
+96. **Report the redirect bug in Ludusavi's `--ask-downgrade` upstream** (same incident).
     - **The bug:** in v0.31.0, `is_downgraded_backup` stats `ScannedFile::effective`, which is the redirected path. When that path doesn't exist, every file counts as older, so the backup prompt appears after every changed session.
     - **What to check before filing:** first see whether a newer release fixes it (the CHANGELOG, or `src/scan/preview.rs` on `master`). Search the issues for "redirect" and "downgrade". Then file it with a minimal repro: a scratch config (`ludusavi --config <dir>`) with a redirect to a missing folder, a test game, a change, then `backup --ask-downgrade`.
     - **Once a fixed release is out:** update Ludusavi on both laptops. The RimWorld shortcut could then go back to the backup at wrap's own quit, but it still needs the wait script for restarts.

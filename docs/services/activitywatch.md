@@ -24,15 +24,17 @@ Chosen on 2026-11-30 from five options, as the easiest to set up. Ranked from ea
 
 ActivityWatch needs nothing per game, sees every launch path, and leaves out idle time. In exchange it keeps separate totals on each laptop, and it records every window title, not only VNs.
 
+How to back up the totals, and how to keep titles out, was researched on 2026-12-02 in [Recording and backing up VN play time](../research/activitywatch-play-time-backup.md). That note also re-checked the alternatives, ManicTime included, and VNDB's length-vote form. It kept ActivityWatch, adding a title filter and a daily per-day totals CSV (follow-ups 93 and 94).
+
 ## How it's set up
 
 - **Install:** `winget install --id ActivityWatch.ActivityWatch -e --interactive`, v0.14.3. It's the Inno Setup installer from the project's GitHub release, and winget verified its hash. It installs for alice alone, under `%LOCALAPPDATA%\Programs\ActivityWatch`, and doesn't need elevation.
 - **Processes:** `aw-qt` (tray), `aw-server` (the Python server, on `127.0.0.1:5600` only), `aw-watcher-window` and `aw-watcher-afk`. Buckets: `aw-watcher-window_laptop-3` and `aw-watcher-afk_laptop-3`. All verified 2026-11-30.
 - **Autostart:** `ActivityWatch.lnk` in alice's Startup folder, pointing to `aw-qt.exe`. Task Manager has no entry that disables it, so it runs at each of alice's sign-ins. It doesn't run for ShreyasJenner, so time played in that account (RimWorld, for example) isn't counted.
-- **Data:** under `%LOCALAPPDATA%\activitywatch\activitywatch\aw-server`. Nothing backs it up yet: restic covers homelab only, and a weekly export to homelab is follow-up 93. Losing it loses the history, not the games or their saves. After an ActivityWatch upgrade, run the lifetime block below once to check that old totals are still there.
-- **Idle:** you count as AFK after 180 s with no keyboard or mouse input. That's the upstream default, `timeout` in `aw-watcher-afk\aw-watcher-afk.toml`, and it hasn't been read on the host. So **auto-advance stops counting after 3 minutes** unless you click. Taps and clicks from the phone over Sunshine count as input. A session on the panel and one over Sunshine both counted in full on 2026-11-30: Symphonic Rain was in front for 6.2 min and active the whole time.
+- **Data:** under `%LOCALAPPDATA%\activitywatch\activitywatch\aw-server`. It's small: on 2026-12-02, after three days, the `aw-server` folder was 0.1 MB, and the full export (`/api/0/export`) was 37 KB, holding 229 window events and 27 AFK events. Nothing backs it up yet: restic covers homelab only. Follow-up 93 adds a daily per-day totals CSV, with no titles, in a Syncthing folder that homelab backs up. Losing it loses the history, not the games or their saves. After an ActivityWatch upgrade, run the lifetime block below once to check that old totals are still there.
+- **Idle:** you count as AFK after 180 s with no keyboard or mouse input. That's the upstream default: `aw-watcher-afk\aw-watcher-afk.toml` holds only the commented defaults `#timeout = 180` and `#poll_time = 5` (verified 2026-12-02). `aw-watcher-window.toml` likewise holds only commented defaults, so titles are recorded (`#exclude_title = false`, `#exclude_titles = []`). When the timeout fires, the AFK period is dated back to the last input ([research](../research/activitywatch-play-time-backup.md#auto-advance-and-the-idle-timeout)). So **an auto-advance stretch of 3 minutes or more without a click counts nothing**, not 3 minutes. Raising it to 600 s is part of follow-up 93. Taps and clicks from the phone over Sunshine count as input. A session on the panel and one over Sunshine both counted in full on 2026-11-30: Symphonic Rain was in front for 6.2 min and active the whole time.
 - **Not installed:** the Firefox web watcher. Without it, Tsukihime (tsukiweb in Firefox) counts as `firefox.exe` and can only be told apart by its window title. That title isn't known yet.
-- **The Omen:** not installed there. Its totals would be separate.
+- **The Omen:** not installed there yet. Installing it, with its own totals file next to the Surface's, is follow-up 94.
 - **Uninstall:** `winget uninstall --id ActivityWatch.ActivityWatch -e`. Then delete `%LOCALAPPDATA%\activitywatch` to remove the history.
 
 ### Reading the totals
@@ -90,6 +92,6 @@ What can make the number wrong:
 - **Same exe name:** programs are told apart by exe name, not by folder. Today's VNs all have different names, but two VNs on the same engine with the same exe name (`game.exe`) would add up together. Separate them by window title.
 - **Launchers and config tools** (`leylinelauncher.exe`, `CONFIG.exe`) are counted apart from their VN.
 - **Sessions on the Omen** aren't recorded.
-- **Auto-advance** stops counting after 3 minutes without input.
+- **Auto-advance:** a stretch of 3 minutes or more without input counts nothing.
 
 The blocks print plain text on purpose. In PowerShell 5.1, a `Select-Object` result that follows a table with different columns prints as blank lines.
