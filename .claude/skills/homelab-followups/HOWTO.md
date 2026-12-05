@@ -158,6 +158,21 @@ done | sort
 ```
 Compare each with the project's latest release and read the notes for breaking changes. Pin Nextcloud to the running major first (`cp -p docker-compose.yml docker-compose.yml.bak-YYYYMMDD`, `image: nextcloud:<major>`; undo: copy the backup back). Then `cd ~/docker && ./stacks.sh update`, or name only the stacks you've checked, and do the After checks in the runbook. To roll back, use the previous digests in `~/docker/.image-manifest.txt`.
 
+**102. A hand-found cover** (homelab, change). Upload the image to the server first (for example `scp cover.jpg homelab:~/`), then:
+```bash
+{
+d="/mnt/hdd-4tb/media/music/A Silver Mt. Zion/“This Is Our Punk‐Rock,” Thee Rusted Satellites Gather + Sing, (2003)"
+ls "$d" | grep -iE '^(cover|folder|front)\.' && echo 'STOP: a cover file already exists'
+file -b ~/cover.jpg | grep -q JPEG && install -m 644 ~/cover.jpg "$d/cover.jpg"
+file -b "$d/cover.jpg"
+# Undo: rm "$d/cover.jpg"
+} 2>&1 | tee ~/fu102-cover.txt
+```
+Then Quick scan in Navidrome. The folder name uses curly quotes and a non-ASCII hyphen: if `ls "$d"` fails, use `find /mnt/hdd-4tb/media/music/"A Silver Mt. Zion" -maxdepth 1 -type d`. The cleanup, once nothing is missed:
+```bash
+rm -r ~/navidrome-fix-20261205; rm ~/covers-before-20261205.txt ~/covers-after-20261205.txt ~/cover-sizes-20261205.txt ~/audio-touched-20261205.txt
+```
+
 ## 3. Maintenance
 
 **66. `guest` on the Omen, the Surface's way** (follow-up 72). First copy `tools/ludusavi-second-account.ps1` from the repo to `C:\Tools\ludusavi\` and compare SHA-256 hashes. `tools/syncthing-boot-task.ps1` runs from the repo. Both scripts do a dry run without `-Apply`, and both print undo lines.
