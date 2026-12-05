@@ -38,6 +38,8 @@ The NVMe logged read errors on 2026-10-21 at 01:34 (`I/O Error (sct 0x3 / sc 0x7
 
 **Docker won't start without the 4 TB disk.** `docker.service` has `RequiresMountsFor=/mnt/hdd-4tb`. Before that was added, the disk sometimes enumerated too late at boot and the containers started against the empty mountpoint on the NVMe. Now, if the disk doesn't mount, *every* service is down, not just the media ones. The backup disk isn't required.
 
+**No SATA disk is attached** (verified 2026-12-04): the chipset's AHCI controller has ata5–ata8 enabled, all `SATA link down`. The board has one SATA data connector and the case one 3.5" bay, both free. Whether Lenovo fitted the bay's cables isn't known. A SAS drive needs an HBA, which this small case likely has no slot for, so buy SATA.
+
 ## Network
 
 - **Wi-Fi only** (`wlp130s0`), DHCP from the ISP's router at `198.51.100.1`. NetworkManager manages the connection (`HomeWiFi`). The Ethernet port `enp131s0` can't be used: there's no space to run a cable to the router (user, 2026-10-30). `/etc/systemd/network/20-wired.network` exists but nothing uses it.
