@@ -274,9 +274,18 @@ function Resolve-GameInput([string]$Item) {
 # it only reports, and never stops the run, because the backup stays on this laptop either way.
 function Wait-SyncthingPush {
   $homes = @($SyncthingHome, (Join-Path $env:LOCALAPPDATA 'Syncthing'), 'C:\Users\alice\AppData\Local\Syncthing') | Where-Object { $_ }
-  $cfg = @($homes | ForEach-Object { Join-Path $_ 'config.xml' } | Where-Object { Test-Path -LiteralPath $_ })[0]
+  # A second account (ShreyasJenner, guest) can't read alice's profile unless elevated: say so, not "not found".
+  $cfg = $null; $denied = $false
+  foreach ($d in $homes) {
+    $f = Join-Path $d 'config.xml'
+    try { if (Test-Path -LiteralPath $f -ErrorAction Stop) { $cfg = $f; break } } catch { $denied = $true }
+  }
   $later = "Check that Syncthing (Save sync status, or SyncTrayzor) shows homelab Up to Date before switching laptops."
-  if (-not $cfg) { Write-Host "  Syncthing: no config.xml found to ask it. $later"; return }
+  if (-not $cfg) {
+    if ($denied) { Write-Host "  Syncthing: its config.xml is in another account's profile, which this account can't read without admin (run removegame from an elevated PowerShell to have it checked). $later" }
+    else { Write-Host "  Syncthing: no config.xml found to ask it. $later" }
+    return
+  }
   try {
     $m = @(Select-String -LiteralPath $cfg -Pattern '<apikey>([^<]+)</apikey>' -ErrorAction Stop)[0]
     if (-not $m) { Write-Host "  Syncthing: no API key in its config. $later"; return }

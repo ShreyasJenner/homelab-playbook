@@ -28,4 +28,4 @@ Neither touched the saves. The backups, all 7 with the newest full one `backup-2
   - `sunshine-sync-apps.ps1 -Remove "Hentai Prison"` listed only `remove  Hentai Prison` in its dry run. With `-Apply` it removed that app alone, backed up `apps.json` to `apps.json.bak-20261130-000739`, and restarted SunshineService (`~\removegame-fix-2.txt`, `-3.txt`).
   - `apps.json` now lists Desktop, Steam Big Picture, 9-nine-Episode 1, A Clockwork Ley-Line The Borderline of Dusk, Monkeys and Symphonic Rain.
   - Undo, elevated: `Copy-Item 'C:\Program Files\Sunshine\config\apps.json.bak-20261130-000739' 'C:\Program Files\Sunshine\config\apps.json' -Force; Restart-Service SunshineService`.
-- **Not yet run:** the Syncthing fix. The next `removegame` run will show whether it reports homelab correctly.
+- **Syncthing fix verified (2026-12-04):** the next real run, on RimWorld from an elevated PowerShell (follow-up 92), printed `Syncthing: homelab (homelab) has all of ludusavi (100%)` (`~\fu92-2-remove.txt`, as `ShreyasJenner`).

@@ -124,11 +124,13 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     - The files are installed with `Desktop\Remove game.lnk`, and a dry run on Hentai Prison by folder name was right (52 files `Same`, nothing uncovered).
     - The user then removed Hentai Prison for real, giving its shortcut. The saves were kept, but two bugs showed: the Sunshine app stayed, and Syncthing was misread as disconnected. Both are fixed. The fixed scripts are installed, and the leftover app was removed with `-Remove`. The Syncthing fix hasn't run yet (incident `docs/incidents/2026-11-30-removegame-left-sunshine-app-and-misread-syncthing.md`, resolved).
 
-    Steps:
-    1. Copy all three to `C:\Tools\ludusavi\` on each laptop, after backing up the old `sunshine-sync-apps.ps1`, and check the SHA-256s. **Surface done; Omen to do.**
-    2. Do dry runs (the `.ps1` without `-Apply`) on Hentai Prison, given as a folder name, the folder path and the Desktop shortcut. Check that the save count matches the backup preview and that nothing in `savedata` is reported as uncovered. **The folder name was checked on the Surface; the folder path and the shortcut are still to do.**
-    3. Do a real run on a throwaway copy, such as a small game set up with `addgame` for the test, not on a VN with saves that matter. Then check that a reinstall plus `addgame` restores the saves.
-    4. Drag a wrapped shortcut onto the `.cmd` file to see whether Windows passes the `.lnk` or `ludusavi.exe`. The script handles both.
+    - **Surface tests finished on 2026-12-04** (as `ShreyasJenner`; `docs/services/syncthing.md`, "Tests on 2026-12-04"):
+      - The folder path worked in a dry run on RimWorld.
+      - The real run removed RimWorld from an elevated PowerShell. It verified the Syncthing fix (`100%`) and kept the mods, backed up beforehand. RimWorld 1.6 was reinstalled, and the saves were `Same` after a wrapped session.
+      - Dragging a wrapped shortcut onto the `.cmd` passes the `.lnk`.
+      - A new message bug, where a second account can't read Syncthing's config, was fixed and redeployed (incident `docs/incidents/2026-12-04-removegame-syncthing-config-access-denied.md`, resolved).
+
+    Left: **the Omen.** Back up its `sunshine-sync-apps.ps1` if it has one. Copy `removegame.cmd`, `ludusavi-remove-game.ps1` and `sunshine-sync-apps.ps1` from the repo to `C:\Tools\ludusavi\`, and check the SHA-256s with CRs stripped, because this checkout has CRLF. Add `Desktop\Remove game.lnk`, as on the Surface. Then do a dry run by folder name on one game.
     5. Check the Syncthing wait on the Omen, where SyncTrayzor may start Syncthing with its own API key.
 
     Pages: `docs/services/syncthing.md` (Removing a game with the script), `docs/services/sunshine.md`.
@@ -154,7 +156,7 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     Check the bucket suffix (probably `desktop-pc`), and that winget installs without elevation. Once Sunshine is there (follow-up 86), check that a streamed session counts. Do 93 first. Drafted in `HOWTO.md`. Pages: `docs/services/activitywatch.md`, `docs/services/syncthing.md`.
 95. **Use `ludusavi-wait-game.ps1` for the other second-account games, and teach the tools its shortcut** (from incident `docs/incidents/2026-12-02-rimworld-restart-skipped-backup-and-colony-overwritten.md`).
     - **Fields of Mistria** is also played from `ShreyasJenner` on the Surface, through the same redirect. So its quit will falsely ask "The existing backup is newer than the current data" after every session.
-      - First check whether `ShreyasJenner` has a wrapped shortcut at all. The Playbook can't tell, because alice can't read that profile.
+      - `ShreyasJenner` has a plain wrapped shortcut, `Desktop\Fields of Mistria.lnk`: `removegame` read the title `Fields of Mistria` from it (2026-12-04).
       - Then give it the RimWorld-style shortcut. The same goes for any game later added to a second account, including the Omen's `guest` (66).
     - **The tools:** `addgame` (`ludusavi-setup-games.ps1`), `removegame` and `sunshine-sync-apps.ps1` take the first quoted path after `--` as the game's exe. In a wait-script shortcut that's PowerShell. So `addgame` would treat RimWorld as not wrapped, `removegame` falls back to `ludusavi find`, and a VN wrapped this way would get a Sunshine app that runs the script.
       - Make them read the exe after `ludusavi-wait-game.ps1` when it's there.
