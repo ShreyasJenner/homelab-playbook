@@ -141,6 +141,8 @@ Commands: `up` (`up -d`), `stop`, `down`, `restart` (doesn't pick up compose cha
 
 Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every live stack (17, with `gitea` and `vaultwarden` added; `materialious` is commented out). `lrcget` was added on 2026-11-03, making 18, and `syncthing` on 2026-11-22, making 19. The same day, unused images (51 GB) and build cache (20 GB) were pruned: `/` went from 170 GB to 104 GB used. The leftover stack folders above no longer have images.
 
+Nothing runs it on a schedule, and the nightly backup only stops and starts containers, so images change only when it's run by hand (verified 2026-12-04, [incident](../incidents/2026-12-04-containers-never-updated-by-backup.md)). On that day, the last broad update had been about 2026-10-30.
+
 Known gaps in the script:
 - Almost every image follows `latest` (Gitea is pinned), so an update can pull a release with breaking config changes.
 - The prune only takes dangling images. Images of stacks that were stopped for good stay until `sudo docker image prune -a`.

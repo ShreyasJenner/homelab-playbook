@@ -38,7 +38,7 @@ The timer fires at 02:30 (with up to 10 minutes of random delay; `Persistent=tru
    restic backup ~/docker \
      --host homelab --tag docker --exclude-caches --exclude-if-present .nobackup
    ```
-5. **Starts the projects again** straight away (`start_all`), before the media, retention and the check.
+5. **Starts the projects again** straight away (`start_all`), before the media, retention and the check. `start_all` runs `docker compose start`, which reuses each container and its image. **The backup never updates a container** (verified 2026-12-04, [incident](../incidents/2026-12-04-containers-never-updated-by-backup.md)). Updates are manual, as described in [Updating containers](../runbooks/updating-containers.md).
 6. **Backs up the media** with everything running, as a separate snapshot. The paths are the `EXTRA_PATHS` array near the top of the script, one per line:
    ```
    EXTRA_PATHS=(
@@ -161,3 +161,4 @@ A bare `latest` is the newest snapshot of any kind, which is usually the `media`
 - [2026-11-15: a seed run left a stale lock after logout](../incidents/2026-11-15-restic-seed-stale-lock-after-logout.md)
 - [2026-11-24: a `forget` ran after its backup copy had failed](../incidents/2026-11-24-restic-forget-ran-after-failed-backup-copy.md) (recovered from B2)
 - [2026-11-24: the password prompt failed inside a `tee` block](../incidents/2026-11-24-restic-password-prompt-without-terminal.md)
+- [2026-12-04: no container had been updated since about 2026-10-30](../incidents/2026-12-04-containers-never-updated-by-backup.md) (the backup restarts containers but doesn't update them)

@@ -147,6 +147,17 @@ Test: play, quit, then check that `~\ludusavi-wait-game.log` has `backup "Fields
 ```
 File it with the output, the version, and the two functions quoted. Delete `$env:TEMP\ludusavi-repro` afterwards.
 
+**101. Catch-up update** (homelab, not around 02:30). Read-only first: the running Nextcloud version, and the version label each image carries now:
+```bash
+{
+sudo docker exec -u www-data nextcloud_app php occ status 2>&1 | grep -E 'versionstring'
+for c in $(sudo docker ps --format '{{.Names}}'); do
+  echo "$c  $(sudo docker inspect -f '{{.Config.Image}}  {{index .Config.Labels "org.opencontainers.image.version"}}' "$c")"
+done | sort
+} 2>&1 | tee ~/fu101-1-versions.txt
+```
+Compare each with the project's latest release and read the notes for breaking changes. Pin Nextcloud to the running major first (`cp -p docker-compose.yml docker-compose.yml.bak-YYYYMMDD`, `image: nextcloud:<major>`; undo: copy the backup back). Then `cd ~/docker && ./stacks.sh update`, or name only the stacks you've checked, and do the After checks in the runbook. To roll back, use the previous digests in `~/docker/.image-manifest.txt`.
+
 ## 3. Maintenance
 
 **66. `guest` on the Omen, the Surface's way** (follow-up 72). First copy `tools/ludusavi-second-account.ps1` from the repo to `C:\Tools\ludusavi\` and compare SHA-256 hashes. `tools/syncthing-boot-task.ps1` runs from the repo. Both scripts do a dry run without `-Apply`, and both print undo lines.

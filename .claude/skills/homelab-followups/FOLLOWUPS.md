@@ -167,5 +167,6 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     - **Once a fixed release is out:** update Ludusavi on both laptops. The RimWorld shortcut could then go back to the backup at wrap's own quit, but it still needs the wait script for restarts.
 
     Drafted in `HOWTO.md`. Page: `docs/services/syncthing.md`.
+101. **Catch-up update: images about five weeks old** (2026-12-04). Every image except syncthing and jellyfin was last pulled between 2026-08-19 and 2026-10-30, because nothing updates automatically (incident `docs/incidents/2026-12-04-containers-never-updated-by-backup.md`). The user runs updates by hand after checking that releases are safe. Before a full `./stacks.sh update`, check what each `latest` would jump to. Above all, check Nextcloud: `nextcloud:latest` can't skip a major version, so pin it to its current major, the way Jellyfin is pinned. Drafted in `HOWTO.md`. Runbook: `docs/runbooks/updating-containers.md`.
 
 Retracted: the "Caddy token trap". The token is in `~/docker/caddy/.env` as `DNS_TOK`, mapped to `DNS_API_TOKEN`.

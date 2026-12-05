@@ -4,6 +4,7 @@ A procedure rather than a fix. Containers are updated with `~/docker/stacks.sh`.
 
 ## Before
 
+- **Nothing updates automatically.** The nightly backup restarts every container with `docker compose stop`/`start`, which keeps the same image. There's no cron job, update timer or Watchtower (verified 2026-12-04). Updates happen only when this procedure is run, after reading the release notes. That's deliberate: a nightly pull was considered and rejected on 2026-12-04, because almost every image follows `latest` ([incident](../incidents/2026-12-04-containers-never-updated-by-backup.md)).
 - **Not around 02:30**, when the nightly backup stops every stack.
 - **Know what a plain `update` covers.** It acts on `DEFAULT_STACKS` in the script, which covers every live stack since 2026-10-30 (`gitea` and `vaultwarden` were added; follow-up 12). `./stacks.sh list` prints it.
 - **Know the special cases:**
@@ -42,3 +43,4 @@ Pin the previous image tag in the stack's compose file (`image: <name>:<old vers
 ## Related incidents
 
 - [2026-10-04: `stacks.sh` found no compose files](../incidents/2026-10-04-stacks-sh-no-compose-file-found.md)
+- [2026-12-04: no container had been updated since about 2026-10-30](../incidents/2026-12-04-containers-never-updated-by-backup.md)
