@@ -67,6 +67,7 @@ Since 2026-11-24 (follow-up 43), a failed run sends a push titled "lrcget-fetch 
 ## Gotchas
 
 - **The track IDs are LRCGET's database row IDs.** If `data/` is lost or the library is rebuilt (`full_scan_library`, or removing and re-adding `/music`), the IDs change, and the next run tries every lyric-less track once more (about 380 requests today).
+- **A retag also counts as a new track.** On 2026-12-04, missing disc and track numbers were filled in 252 files. The next hourly run (17:16) logged `tried 38 new tracks: 12 got lyrics, 26 missed`, and created 12 new `.lrc` files. So every retag gives the retagged album's lyric-less tracks one more try, which is harmless. Seen once; the exact rule (which tag changes give a new ID) isn't known.
 - **Romaji tags can give romanised lyrics.** LRCLIB returned romaji lyrics for LiSA "Gurenge" tagged in romaji (research probe, 2026-11-03), and LRCGET doesn't check the script. Fix such a track by hand.
 - **The image follows `latest` from a one-person fork.** `stacks.sh update` can pull a breaking change. If it breaks, pin `:2.2.1` in the compose file.
 - **The fetch script relies on an undocumented API.** An update that renames `scan_library`, `get_track_ids`, `queue_downloads` or `get_download_queue` makes the service fail with an HTTP error in the journal. Since 2026-11-24 that sends a push ([Failure alert](#failure-alert), follow-up 43).

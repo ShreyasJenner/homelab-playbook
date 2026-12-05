@@ -62,3 +62,6 @@ cp -p "<file>.flac" "$B/<name>.flac.bak-$(date +%Y%m%d)"
 Then run a Quick scan and check the album in Navidrome. Undo: copy the backups back with `cp -p`.
 
 Folders don't matter to Navidrome's grouping. Moving tracks into one folder is a tidy-up, not a fix.
+
+## Related incidents
+
