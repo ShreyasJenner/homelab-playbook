@@ -288,7 +288,7 @@ Follow-up 103. Caller `guest`, target `alice`, on Windows 11 Home Single Languag
 
 ## The Surface (2026-12-07)
 
-Follow-up 104. Caller `alice`, target `ShreyasJenner`, Windows 11 Pro (`Professional`), build 26300. Outputs are in `C:\Users\Public\Documents\fu104-*.txt`. The current setup is on [the Surface host page § Accounts](../hosts/surface.md#accounts).
+Follow-up 104. Caller `alice`, target `ShreyasJenner`, Windows 11 Pro (`Professional`), build 26300. The outputs (`C:\Users\Public\Documents\fu104-*.txt`) were deleted on 2026-12-07, once recorded here. The current setup is on [the Surface host page § Accounts](../hosts/surface.md#accounts).
 
 - **`acctbridge-setup.ps1` as a whole** ran clean on its first run, dry run then `-Apply`. The task's DACL came out as on the Omen, with `alice`'s SID in place of `guest`'s.
 - **Runner v3** (follow-up 108's repo change) was installed first. It resets `PSModulePath` to the machine's before any cmdlet autoloads, and compiles `Add-Type` through `tmp\` beside it, which only admins can write. Then it gives the step back the target's own TEMP and module path, since steps that write to TEMP would fail in an admin-only folder, and puts its own back when the step ends. `done.txt` records `utility=<where Microsoft.PowerShell.Utility loaded from> temp=<TEMP while compiling>`, and on the Surface it read `C:\Windows\System32\WindowsPowerShell\v1.0` and `…\as-ShreyasJenner\tmp`.
