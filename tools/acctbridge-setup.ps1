@@ -8,6 +8,7 @@
   makes the changes:
     1. C:\ProgramData\AcctBridge\as-<target>\ with inheritance removed: SYSTEM and Administrators
        Full, target and caller Read & execute; in\ also gives the caller Modify, out\ the target.
+       tmp\ inherits only that: the runner's TEMP while it compiles, which only admins can write.
     2. runner.ps1, copied from acctbridge-runner.ps1 next to this script. Only admins can change it.
     3. The task \AcctBridge\as-<target>: no trigger, runs the runner as the target with the S4U
        logon type ("run whether user is logged on or not", no stored password), 30-minute limit,
@@ -48,11 +49,11 @@ if (Get-ScheduledTask -TaskPath '\AcctBridge\' -TaskName $taskName -ErrorAction 
   -join ([Security.Cryptography.SHA256]::Create().ComputeHash([byte[]]$b) | ForEach-Object { $_.ToString('X2') }))"
 
 if (-not $Apply) {
-  "Dry run. With -Apply this creates $base (in\, out\, runner.ps1) and the S4U task \AcctBridge\$taskName, and lets $Caller run it."
+  "Dry run. With -Apply this creates $base (in\, out\, tmp\, runner.ps1) and the S4U task \AcctBridge\$taskName, and lets $Caller run it."
   return
 }
 
-New-Item -ItemType Directory -Force -Path "$base\in", "$base\out" | Out-Null
+New-Item -ItemType Directory -Force -Path "$base\in", "$base\out", "$base\tmp" | Out-Null
 if (-not (Get-Acl -LiteralPath $root).AreAccessRulesProtected) {
   icacls $root /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F'
 }

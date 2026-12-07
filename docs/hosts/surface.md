@@ -9,7 +9,7 @@ OS:         dual-boot: Windows 11 Pro 26H2, build 26300.9974 (laptop-3); Linux (
 Accounts:   Windows: alice (bob, VNs) and ShreyasJenner (dev, since 2026-11-26), both local
             Administrators; Linux: alice
 Tailnet:    laptop-3 192.0.2.12 (Tailscale unattended, owned by alice); laptop-1 (Linux)
-Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size, display scales); 2026-11-30 (panel modes)
+Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size, display scales); 2026-11-30 (panel modes); 2026-12-07 (AcctBridge)
 ```
 
 ## What it's for
@@ -28,7 +28,16 @@ The HP Omen (`desktop-pc` / `laptop-2`) is the other laptop. It has no host page
 | `ShreyasJenner` | ShreyasJenner, full name "Shreyas Jenner" | dev work, RimWorld | Local, since 2026-11-26 (follow-up 72). Tailscale's CLI refuses it (`401 … server mode`), though its traffic goes over the tailnet. |
 | `Administrator` | built-in | none | In the Administrators group (2026-11-28) |
 
-Both user accounts are local Administrators and run unelevated under UAC. Each has its own key to homelab ([homelab § SSH](homelab.md#ssh)). Each also has its own Gitea key `~/.ssh/id_gitea`, used through the `gitea` alias, and its `homeserver-repo` clone pushes over SSH (2026-11-28, [Gitea § SSH and clone URLs](../services/gitea.md#ssh-and-clone-urls)). alice's key is on Gitea account bob, ShreyasJenner's on ShreyasJenner. A Claude session in one account can't run commands in the other, so for now the user signs in to that account and runs them by hand. A scheduled task that runs them for Claude, unelevated, is in [Research: running commands in a second Windows account](../research/second-windows-account-commands.md). It's set up with `tools/acctbridge-setup.ps1`, and a step runs with `tools/acctbridge-run.ps1`. It has worked on the Omen since 2026-12-06 (follow-up 103, `guest` → `alice`; [trial results](../research/second-windows-account-commands.md#trial-results-the-omen-2026-12-06)). The Surface's direction, `alice` → `ShreyasJenner`, is follow-up 104. One catch: an S4U task for an admin account runs with its full admin token, so only the runner keeps steps unelevated ([incident](../incidents/2026-12-06-acctbridge-s4u-task-ran-with-admin-token.md)).
+Both user accounts are local Administrators and run unelevated under UAC. Each has its own key to homelab ([homelab § SSH](homelab.md#ssh)). Each also has its own Gitea key `~/.ssh/id_gitea`, used through the `gitea` alias, and its `homeserver-repo` clone pushes over SSH (2026-11-28, [Gitea § SSH and clone URLs](../services/gitea.md#ssh-and-clone-urls)). alice's key is on Gitea account bob, ShreyasJenner's on ShreyasJenner. A Claude session in one account can't run commands in the other, so for now the user signs in to that account and runs them by hand. A scheduled task that runs them for Claude, unelevated, is in [Research: running commands in a second Windows account](../research/second-windows-account-commands.md). It's set up with `tools/acctbridge-setup.ps1`, and a step runs with `tools/acctbridge-run.ps1`. It has worked on the Omen since 2026-12-06 (follow-up 103, `guest` → `alice`; [trial results](../research/second-windows-account-commands.md#trial-results-the-omen-2026-12-06)).
+
+**AcctBridge on the Surface** (follow-up 104, verified 2026-12-07): `alice` runs steps as `ShreyasJenner`.
+- **Task:** `\AcctBridge\as-ShreyasJenner`, S4U as `ShreyasJenner`, no trigger, 30-minute limit. Only `alice` (with read and execute) and the admins can start it; `alice` unelevated can't disable it.
+- **Folder:** `C:\ProgramData\AcctBridge\as-ShreyasJenner\`. `in\` is writable by `alice`, `out\` by `ShreyasJenner`, and `runner.ps1` and `tmp\` only by Administrators and SYSTEM. `runner.ps1` is runner v3, SHA-256 with CRs stripped `BFF051B6A3E398E6D484E22BA6F01D7F4A495290C6BF8F52C8B8E65CC7C5D89B`. `runner.ps1.bak-20261207` beside it is v3 without the `done.txt` hardening line.
+- **Running a step**, from `alice`, unelevated, in-process from its clone: `& tools\acctbridge-run.ps1 -Target ShreyasJenner -Command '…'` (or `-File`). The step runs as `laptop-3\shreyasjenner` in session 0, Medium, Administrators deny-only, with its own TEMP and HKCU. `ssh` to Gitea works from it with `ShreyasJenner`'s key. It has no window and no DPAPI, so no GCM.
+- **Not during a Sunshine stream:** steps aren't run while streaming (user, 2026-12-07), so that was never tested.
+- **Undo** (elevated): `Unregister-ScheduledTask -TaskPath '\AcctBridge\' -TaskName 'as-ShreyasJenner' -Confirm:$false; Remove-Item -LiteralPath 'C:\ProgramData\AcctBridge\as-ShreyasJenner' -Recurse -Force`.
+
+One catch: an S4U task for an admin account runs with its full admin token, so only the runner keeps steps unelevated ([incident](../incidents/2026-12-06-acctbridge-s4u-task-ran-with-admin-token.md)). The runner itself holds that token, so it loads only the machine's modules and compiles in its admin-only `tmp\`. `done.txt` shows both on every run (`utility=…`, `temp=…`).
 
 ### Display
 

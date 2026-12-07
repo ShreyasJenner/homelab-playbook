@@ -250,7 +250,7 @@ Undo, only if it succeeded (elevated): `Enable-ScheduledTask -TaskPath '\AcctBri
 
 **Step 6. If a probe shows DPAPI failing,** try the runner-up once for a GCM step. That's a `prompt-as-alice.ps1` that runs `Get-Credential`, then `Start-Process -Credential … -LoadUserProfile -Wait` on the same runner. Compare its probe output.
 
-After the trial, the result goes into the Playbook as a section on the Surface host page plus a tool script. That was follow-up 103. The Omen part and the tool scripts are done. The Surface is follow-up 104.
+After the trial, the result goes into the Playbook as a section on the Surface host page plus a tool script. That was follow-up 103. The Omen part and the tool scripts are done. The Surface was follow-up 104, done 2026-12-07 ([results](#the-surface-2026-12-07)).
 
 ## Trial results (the Omen, 2026-12-06)
 
@@ -283,15 +283,25 @@ Follow-up 103. Caller `guest`, target `alice`, on Windows 11 Home Single Languag
 - **Per step, the caller runs** `& tools\acctbridge-run.ps1 -Target alice -Command '…'` (or `-File`). It exits 0 on `status=ok`. Call it in-process. Passing `-Command` through a nested `powershell.exe` mangles inner quotes in PowerShell 5.1.
 - **Found on the way:** on the Omen, `guest` can read and write `C:\Users\alice\Documents` unelevated. On the Surface, `alice` gets "Access is denied" on `ShreyasJenner`'s profile. Why the Omen's profile ACLs differ wasn't looked into.
 - **Registering for another account fails** (2026-12-06, follow-up 66): an elevated `guest` registering an S4U task with `alice` as principal got "Access is denied" ([incident](../incidents/2026-12-06-s4u-task-register-denied-for-other-account.md)). So each S4U task is registered from its own account, as this note's setup already does. Why is follow-up 106.
-- **The runner trusts the target's module path and TEMP** (found 2026-12-06, follow-up 66). It runs with the full admin token, autoloads cmdlets from a `PSModulePath` that starts with the target's `Documents\WindowsPowerShell\Modules`, and compiles `Add-Type` through the target's `TEMP`. A planted fake `Microsoft.PowerShell.Utility` took over `Get-Date` in a test. On the Omen, `guest` can write `alice`'s Documents. The Syncthing launcher (`tools/syncthing-launch.ps1`) already resets both, and the runner gets the same fix in follow-up 108.
+- **The runner trusts the target's module path and TEMP** (found 2026-12-06, follow-up 66). It runs with the full admin token, autoloads cmdlets from a `PSModulePath` that starts with the target's `Documents\WindowsPowerShell\Modules`, and compiles `Add-Type` through the target's `TEMP`. A planted fake `Microsoft.PowerShell.Utility` took over `Get-Date` in a test. On the Omen, `guest` can write `alice`'s Documents. The Syncthing launcher (`tools/syncthing-launch.ps1`) already resets both. Runner v3 does too (follow-up 108, 2026-12-07): see the Surface below. The Omen still has v2.
 - **Step 2b's script** (installing runner v2) printed everything up to "task state after: Ready" but not its final `icacls` listing. A read of the ACLs afterwards showed them unchanged.
+
+## The Surface (2026-12-07)
+
+Follow-up 104. Caller `alice`, target `ShreyasJenner`, Windows 11 Pro (`Professional`), build 26300. Outputs are in `C:\Users\Public\Documents\fu104-*.txt`. The current setup is on [the Surface host page § Accounts](../hosts/surface.md#accounts).
+
+- **`acctbridge-setup.ps1` as a whole** ran clean on its first run, dry run then `-Apply`. The task's DACL came out as on the Omen, with `alice`'s SID in place of `guest`'s.
+- **Runner v3** (follow-up 108's repo change) was installed first. It resets `PSModulePath` to the machine's before any cmdlet autoloads, and compiles `Add-Type` through `tmp\` beside it, which only admins can write. Then it gives the step back the target's own TEMP and module path, since steps that write to TEMP would fail in an admin-only folder, and puts its own back when the step ends. `done.txt` records `utility=<where Microsoft.PowerShell.Utility loaded from> temp=<TEMP while compiling>`, and on the Surface it read `C:\Windows\System32\WindowsPowerShell\v1.0` and `…\as-ShreyasJenner\tmp`.
+- **The step's token** was the same as on the Omen: Medium, Administrators deny-only, `C:\Program Files` not writable, session 0. `alice` couldn't disable the task.
+- **`ssh -o BatchMode=yes -T gitea`** from the step greeted ShreyasJenner, so the S4U task's `~\.ssh\id_gitea` works.
+- **A filter catch:** `whoami /groups | Select-String 'BUILTIN\\Administrators'` printed nothing in the step, though the group was there. `whoami /groups /fo csv | ConvertFrom-Csv`, filtered on the SID `S-1-5-32-544`, showed it. Check groups by SID.
+- **Not tested:** a step during a Sunshine stream. The user doesn't run steps while streaming.
 
 ## Open questions and Unverified
 
-Answered by the Omen trial (2026-12-06): S4U runs on Home; HKCU loads whether or not the target is signed in; DPAPI fails with the reduced token; `FRFX` is enough to run the task and read its status; `SetSecurityDescriptor` kept the owner and inherited entries and added the principal's; the integrity level is High from the task and Medium from the runner. Still open:
+Answered by the Surface (2026-12-07): the same results on Pro, and `ssh` with `~\.ssh\id_gitea` works from the S4U task. Answered by the Omen trial (2026-12-06): S4U runs on Home; HKCU loads whether or not the target is signed in; DPAPI fails with the reduced token; `FRFX` is enough to run the task and read its status; `SetSecurityDescriptor` kept the owner and inherited entries and added the principal's; the integrity level is High from the task and Medium from the runner. Still open:
 
-- That the same holds on the Surface (Pro), and that a step doesn't disturb a Sunshine stream (follow-up 104).
-- That `ssh` with `~\.ssh\id_gitea` works from the S4U task. TCP works (Syncthing), and the key file has no passphrase (Unverified).
+- Whether a step disturbs a Sunshine stream. Not tested, since steps aren't run while streaming (2026-12-07).
 - For the runner-up: that `Get-Credential` plus `Start-Process -Credential` gives a filtered token, a loaded HKCU and working GCM; and that the Secondary Logon service runs on the Omen.
 - Whether both accounts on each laptop have passwords. The runner-up and variant C need one; S4U doesn't.
 - Where Task Scheduler keeps a stored password (variant C). The API docs say only that it "must be supplied at registration time".

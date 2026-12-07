@@ -41,7 +41,20 @@ The change (as `alice`). It rewrites the permissions on every file in the profil
 ```
 Check: no `guest` line on either. As `guest`, `Get-ChildItem C:\Users\alice` gives "Access is denied", and `ssh homelab` still works from both accounts. Undo: `icacls C:\Users /restore C:\Users\alice\profile-acl.bak-YYYYMMDD.txt /c`. `/save` on a folder stores paths relative to its parent, so the restore runs from `C:\Users`.
 
-**108. The AcctBridge runner, hardened like the Syncthing launcher.** Repo change first. In `tools/acctbridge-runner.ps1`, as its first statement, set `$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')`. Then, before `Add-Type`, point `TEMP` and `TMP` at a folder under `C:\ProgramData\AcctBridge\as-<target>\` that only Administrators and SYSTEM can write. That's the same as `tools/syncthing-launch.ps1`, and `acctbridge-setup.ps1` should create the folder. Install on the Omen, elevated as `alice`: back up `runner.ps1` as `runner.ps1.bak-YYYYMMDD`, copy the new one over, and compare hashes with CRs stripped. Check from `guest` with `acctbridge-run.ps1 -Target alice -Command 'whoami /groups | Select-String Mandatory; $env:PSModulePath'`: Medium, and no `Documents` path. Then the Surface (with or after 104). Undo: copy the `.bak` back.
+**108. AcctBridge runner v3 on the Omen, and the trial's leftovers.** The repo change is done, and v3 has run on the Surface (2026-12-07, follow-up 104). One block on the Omen, elevated as `alice` (or any admin), from an up-to-date clone:
+```powershell
+& {
+  $d = 'C:\ProgramData\AcctBridge\as-alice'
+  Get-ChildItem -LiteralPath $d -Name
+  Copy-Item -LiteralPath "$d\runner.ps1" -Destination "$d\runner.ps1.bak-YYYYMMDD"
+  Copy-Item -LiteralPath '<clone>\tools\acctbridge-runner.ps1' -Destination "$d\runner.ps1"
+  $b = [IO.File]::ReadAllBytes("$d\runner.ps1") | Where-Object { $_ -ne 13 }
+  "runner.ps1  $(-join ([Security.Cryptography.SHA256]::Create().ComputeHash([byte[]]$b) | ForEach-Object { $_.ToString('X2') }))"
+  Remove-Item -LiteralPath "$d\runner.ps1.bak-20261206", "$d\dpapi-test.bin" -Verbose
+  Get-ChildItem -LiteralPath $d -Name
+} 2>&1 | Tee-Object 'C:\Users\Public\Documents\fu108-1.txt'
+```
+The hash must be the repo's (CRs stripped). The runner makes `tmp\` itself on its first run. Check from `guest`, unelevated: `& tools\acctbridge-run.ps1 -Target alice -Command 'whoami /groups /fo csv | ConvertFrom-Csv | Where-Object { $_.SID -match ''^S-1-5-32-544|^S-1-16-'' } | ForEach-Object { "$($_.SID) $($_.Attributes)" }'`. Expect Administrators deny-only, Medium, and a last line `status=ok … utility=C:\Windows\System32\WindowsPowerShell\v1.0 temp=C:\ProgramData\AcctBridge\as-alice\tmp`. Undo: copy the new `.bak` back. The `.bak-20261206` (the first runner, which ran steps with the admin token) must not come back, and `dpapi-test.bin` was only a test.
 
 ## 2. Backups
 
@@ -286,34 +299,6 @@ For each `https://gitea.example.com/…` remote:
 3. Switch the remote with `set-url`, as in `docs/runbooks/gitea-https-push-fails-authentication.md`.
 
 Save the output to `C:\Users\Public\Documents`, not the profile, so the other account can read it.
-
-**104. AcctBridge on the Surface, and cleanup on the Omen.** The tools were tested on the Omen (follow-up 103). `acctbridge-setup.ps1` as a whole has never run, though: it combines the two setup blocks that did. On the Surface, the user runs step 2 signed in as `ShreyasJenner`, elevated. Claude, as `alice`, runs the rest. Put each block in `C:\Users\Public\Documents` for the other account, and the command in a `.txt` in that account's Documents. The Surface's locale is `ja-JP`, so keep blocks ASCII.
-
-1. Read-only check (as `alice`). First ask the user to pull `ShreyasJenner`'s clone, since `alice` can't read it. Then:
-   ```powershell
-   & {
-     (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
-     Get-LocalUser -Name alice, ShreyasJenner | Select-Object Name, Enabled, SID
-     "AcctBridge folder exists: $(Test-Path 'C:\ProgramData\AcctBridge')"
-     Get-ScheduledTask -TaskPath '\AcctBridge\' -ErrorAction SilentlyContinue | Select-Object TaskName, State
-   } 2>&1 | Tee-Object "$HOME\fu104-1.txt"
-   ```
-2. Setup (a change, `ShreyasJenner`, elevated, from its repo clone). Nothing exists yet, so there's nothing to back up. The script prints its undo lines.
-   ```powershell
-   & { powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\acctbridge-setup.ps1 -Caller alice; powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\acctbridge-setup.ps1 -Caller alice -Apply } 2>&1 | Tee-Object 'C:\Users\Public\Documents\fu104-2.txt'
-   ```
-3. The probe (as `alice`, unelevated, in-process from the repo root). It passes on `laptop-3\shreyasjenner`, Medium, Administrators deny-only, session 0 and `status=ok`. The `ssh` line should greet ShreyasJenner. If it asks for a passphrase or fails, note it: the step has no console.
-   ```powershell
-   & { & .\tools\acctbridge-run.ps1 -Target ShreyasJenner -Command 'whoami; whoami /groups | Select-String "Mandatory Label|BUILTIN\\Administrators"; "session: $((Get-Process -Id $PID).SessionId)"; ssh -o BatchMode=yes -T gitea 2>&1 | Select-Object -First 2' } 2>&1 | Tee-Object "$HOME\fu104-3.txt"
-   ```
-4. The same probe during a Sunshine stream from `alice`. The stream must not stutter or drop.
-5. Negative test, its own block: `Disable-ScheduledTask -TaskPath '\AcctBridge\' -TaskName 'as-ShreyasJenner'` from `alice`, unelevated, must say "Access is denied".
-6. On the Omen (a change, any admin, elevated). Delete the leftovers from the trial:
-   ```powershell
-   & { Remove-Item -LiteralPath 'C:\ProgramData\AcctBridge\as-alice\runner.ps1.bak-20261206', 'C:\ProgramData\AcctBridge\as-alice\dpapi-test.bin' -Verbose; Get-ChildItem 'C:\ProgramData\AcctBridge\as-alice' -Name } 2>&1 | Tee-Object 'C:\Users\Public\Documents\fu104-6.txt'
-   ```
-   No undo: the `.bak` must not come back (it ran steps with the admin token), and the blob was only a test.
-7. Record on `docs/hosts/surface.md` § Accounts: the task, its folder and how a step is run.
 
 **105. Does the Surface's Syncthing run with `alice`'s full admin token?** One read-only block, elevated (any account). The integrity-level reader was tested on the Omen (2026-12-06): it read its own process as Medium.
 ```powershell

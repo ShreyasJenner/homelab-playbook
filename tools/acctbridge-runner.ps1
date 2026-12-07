@@ -1,7 +1,19 @@
-# AcctBridge runner v2 (follow-up 103). Runs in\step.ps1 with a reduced token: Safer "normal user"
+# AcctBridge runner v3 (follow-ups 103, 108). Runs in\step.ps1 with a reduced token: Safer "normal user"
 # (Administrators deny-only, privileges stripped) at Medium integrity. If that token can't be made,
 # the step does not run. Output: out\step.txt; status: out\done.txt.
+# This script itself runs with the target's FULL admin token (S4U), so it trusts nothing the target's
+# unelevated side can write: first, before any cmdlet autoloads, only the machine module paths (the
+# user's Documents\WindowsPowerShell\Modules comes first by default, and a planted fake
+# Microsoft.PowerShell.Utility took over Get-Date in a test, 2026-12-06); and Add-Type compiles
+# through tmp\ beside this script, which only Administrators and SYSTEM can write. The step gets
+# the original TEMP and PSModulePath back, since it runs with the reduced token anyway.
+$origModulePath = $env:PSModulePath
+$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+$origTemp = $env:TEMP; $origTmp = $env:TMP
 $base = Split-Path -Parent $MyInvocation.MyCommand.Path
+$tmp = Join-Path $base 'tmp'
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+$env:TEMP = $tmp; $env:TMP = $tmp
 $out = Join-Path $base 'out'
 Get-ChildItem -LiteralPath $out -File | Remove-Item -Force
 $log = Join-Path $out 'step.txt'
@@ -65,9 +77,15 @@ exit 0
 $inner = $inner.Replace('__STEP__', $step).Replace('__LOG__', $log)
 $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))
 $status = 'error'
+$hardening = 'utility=? temp=?'
 try {
   Add-Type -TypeDefinition $cs
-  $code = [AcctBridgeLua]::Run("powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $enc", $base, 1500000)
+  # For done.txt: where the runner's cmdlets came from, and where it compiled.
+  $hardening = "utility=$((Get-Module Microsoft.PowerShell.Utility).ModuleBase) temp=$env:TEMP"
+  # The step inherits this process's environment; give it the target's own, then take it back.
+  $env:TEMP = $origTemp; $env:TMP = $origTmp; $env:PSModulePath = $origModulePath
+  try { $code = [AcctBridgeLua]::Run("powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $enc", $base, 1500000) }
+  finally { $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine'); $env:TEMP = $tmp; $env:TMP = $tmp }
   if ($code -eq 0) { $status = 'ok' } else { $status = "exit=$code" }
 } catch { "runner: $($_.Exception.Message)" | Out-File -FilePath $log -Encoding utf8 -Append; $status = 'error' }
-"status=$status end=$((Get-Date).ToString('s'))" | Out-File -FilePath (Join-Path $out 'done.txt') -Encoding ascii
+"status=$status end=$((Get-Date).ToString('s')) $hardening" | Out-File -FilePath (Join-Path $out 'done.txt') -Encoding ascii
