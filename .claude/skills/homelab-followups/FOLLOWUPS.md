@@ -135,7 +135,7 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
       - Dragging a wrapped shortcut onto the `.cmd` passes the `.lnk`.
       - A new message bug, where a second account can't read Syncthing's config, was fixed and redeployed (incident `docs/incidents/2026-12-04-removegame-syncthing-config-access-denied.md`, resolved).
 
-    Left: **the Omen.** Back up its `sunshine-sync-apps.ps1` if it has one. Copy `removegame.cmd`, `ludusavi-remove-game.ps1` and `sunshine-sync-apps.ps1` from the repo to `C:\Tools\ludusavi\`, and check the SHA-256s with CRs stripped, because this checkout has CRLF. Add `Desktop\Remove game.lnk`, as on the Surface. Then do a dry run by folder name on one game.
+    Left: **the Omen.** Back up its `sunshine-sync-apps.ps1` if it has one. Copy `removegame.cmd`, `ludusavi-remove-game.ps1` and `sunshine-sync-apps.ps1` from the repo to `C:\Tools\ludusavi\`, and check the SHA-256s with CRs stripped, because this checkout has CRLF. Add `Desktop\Remove game.lnk`, as on the Surface, for `alice` and then for `guest` (`ShreyasJenner` on the Surface got one on 2026-12-07, through AcctBridge). Then do a dry run by folder name on one game.
     5. Check the Syncthing wait on the Omen, where SyncTrayzor may start Syncthing with its own API key.
 
     Pages: `docs/services/syncthing.md` (Removing a game with the script), `docs/services/sunshine.md`.

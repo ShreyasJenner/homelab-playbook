@@ -14,7 +14,7 @@
   files go through C:\Users\Public\ludusavi-handoff\:
 
   1. In the first account (alice):
-       ludusavi-second-account.ps1 -Stage -Shortcut "Add game.lnk,RimWorld.lnk"
+       ludusavi-second-account.ps1 -Stage -Shortcut "Add game.lnk,Remove game.lnk,RimWorld.lnk"
      Copies %APPDATA%\ludusavi\config.yaml and the named Desktop shortcuts there, with the
      account's name and where its Documents folder is.
 
@@ -38,7 +38,7 @@
 [CmdletBinding()]
 param(
   [switch]$Stage,
-  [string[]]$Shortcut  = @('Add game.lnk'),
+  [string[]]$Shortcut  = @('Add game.lnk', 'Remove game.lnk'),
   [switch]$Apply,
   [string[]]$Restore   = @(),
   [string]$Handoff     = 'C:\Users\Public\ludusavi-handoff',
