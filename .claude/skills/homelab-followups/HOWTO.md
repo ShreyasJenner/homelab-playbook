@@ -41,6 +41,8 @@ The change (as `alice`). It rewrites the permissions on every file in the profil
 ```
 Check: no `guest` line on either. As `guest`, `Get-ChildItem C:\Users\alice` gives "Access is denied", and `ssh homelab` still works from both accounts. Undo: `icacls C:\Users /restore C:\Users\alice\profile-acl.bak-YYYYMMDD.txt /c`. `/save` on a folder stores paths relative to its parent, so the restore runs from `C:\Users`.
 
+**108. The AcctBridge runner, hardened like the Syncthing launcher.** Repo change first. In `tools/acctbridge-runner.ps1`, as its first statement, set `$env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')`. Then, before `Add-Type`, point `TEMP` and `TMP` at a folder under `C:\ProgramData\AcctBridge\as-<target>\` that only Administrators and SYSTEM can write. That's the same as `tools/syncthing-launch.ps1`, and `acctbridge-setup.ps1` should create the folder. Install on the Omen, elevated as `alice`: back up `runner.ps1` as `runner.ps1.bak-YYYYMMDD`, copy the new one over, and compare hashes with CRs stripped. Check from `guest` with `acctbridge-run.ps1 -Target alice -Command 'whoami /groups | Select-String Mandatory; $env:PSModulePath'`: Medium, and no `Documents` path. Then the Surface (with or after 104). Undo: copy the `.bak` back.
+
 ## 2. Backups
 
 **47. The backup disk's loose plug.** Physical, nothing to run. Replace the USB 3.0 Micro-B cable, and relieve the strain on the connector (tape the cable to the case, or use a right-angle plug). After any move, run `lsblk -o NAME,MODEL,MOUNTPOINT`: both USB disks should be listed, and if `/mnt/backup-hdd` isn't mounted, `sudo mount /mnt/backup-hdd`. Check: after a reboot, the kernel log has two `USB HDD` lines: `sudo journalctl -k -b --no-pager | grep -c 'Product: USB HDD'` prints `2`.
@@ -175,26 +177,7 @@ rm -r ~/navidrome-fix-20261205; rm ~/covers-before-20261205.txt ~/covers-after-2
 
 ## 3. Maintenance
 
-**66. `guest` on the Omen, the Surface's way** (follow-up 72). First copy `tools/ludusavi-second-account.ps1` from the repo to `C:\Tools\ludusavi\` and compare SHA-256 hashes. `tools/syncthing-boot-task.ps1` runs from the repo. Both scripts do a dry run without `-Apply`, and both print undo lines.
-
-1. Syncthing from boot. Check first, as `alice`, that `alice` is an Administrator (`Get-LocalGroupMember -SID S-1-5-32-544`). Then, in an **elevated** PowerShell as `alice`:
-```powershell
-& { powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\tools\syncthing-boot-task.ps1 -Apply } 2>&1 | Tee-Object "$HOME\fu66-1-syncthing.txt"
-```
-Pass: `health OK: True`, two `syncthing.exe` in session 0, `device homelab connected=True`, and `folder ludusavi: state=idle`. The device ID doesn't change, so homelab needs nothing.
-
-2. Stage, as `alice`. Name only the shortcuts `guest` should get; the VNs stay in `alice`:
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Tools\ludusavi\ludusavi-second-account.ps1 -Stage -Shortcut "Add game.lnk"
-```
-
-3. As `guest`, run it once without `-Apply`, then again with it. The transcripts go to `C:\Users\Public\ludusavi-handoff\second-account-guest-*.txt`:
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Tools\ludusavi\ludusavi-second-account.ps1 -Apply
-```
-It refuses if `guest`'s Documents isn't where alice's is, or if `guest` can't modify `C:\GameSaves\ludusavi` and `C:\Games`.
-
-4. RimWorld, as `guest`: install it to `C:\Games\RimWorld`, with no mods and no "Run as administrator", then run `addgame RimWorld`. Don't make a first backup: the Surface's backups exist, and the first wrapped launch restores them. Before that launch, `C:\Tools\ludusavi\ludusavi.exe restore --preview RimWorld` should list paths under `C:/Users/guest/AppData/LocalLow/…`. Then play, save, quit, and on homelab check `ls -t /mnt/hdd-4tb/media/games/saves/ludusavi/RimWorld/ | head -3` and the conflict count (`find /mnt/hdd-4tb/media/games/saves/ludusavi -name '*.sync-conflict-*' | wc -l`, expect `0`). If `alice` has RimWorld saves under `AppData\LocalLow\Ludeon Studios`, move them out first, and add `RimWorld` to alice's `backup.ignoredGames` (back up `config.yaml` first).
+**106. Registering an S4U task for another account.** Research first, with the `research` skill: Microsoft's Task Scheduler docs (`TASK_LOGON_S4U`, `ITaskFolder::RegisterTaskDefinition`, Security Contexts for Tasks) on who may register an S4U task for a principal other than the caller. Rule out any way that loosens the task's DACL: the task runs with the target's full admin token (2026-12-06 incident), so whoever can change its action can run anything as admin. Then reproduce it with a throwaway task, from `guest` elevated. The failing call was `Register-ScheduledTask` with `New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\alice" -LogonType S4U -RunLevel Limited`. Give the probe a harmless action (`cmd /c exit 0`), no trigger and a name like `fu106-probe`, and unregister it at the end of the same block. If only the target account can register it, change `tools/syncthing-boot-task.ps1` to throw when `-User` isn't `$env:USERNAME`, before it installs the launcher, and take `-User` out of its help.
 
 **107. Files and folders uid 33 can't read in Nextcloud's external folders** (homelab, read-only):
 ```bash
@@ -363,9 +346,11 @@ public static class TokIL {
   }
 } 2>&1 | Tee-Object "$HOME\fu105-1.txt"
 ```
-High means the hole is real. Then choose with the user:
-- Start Syncthing through a reduced token, as `tools/acctbridge-runner.ps1` does. That would be a launcher the task runs in place of `syncthing.exe`, with a dated backup of the task's XML (`Export-ScheduledTask`).
-- At least set a GUI user and password in Syncthing, which closes the "any account's process" path but not the admin rights.
+High means the hole is real. The fix exists since follow-up 66 (2026-12-06, the Omen): `tools/syncthing-boot-task.ps1` now installs `tools/syncthing-launch.ps1` in `C:\ProgramData\SyncthingBoot` and points the task at it, and it replaces a task that runs `syncthing.exe` directly. On the Surface:
+- Pull the repo, then back up the task: `Export-ScheduledTask 'Syncthing (save sync)' | Out-File "$HOME\syncthing-task.bak-YYYYMMDD.xml" -Encoding unicode`.
+- Run the script **signed in as `alice`, elevated**, first without and then with `-Apply`. `-User` from another account is refused (follow-up 106).
+- Pass: both `syncthing.exe` at Integrity `Medium`, `launch.log` with `started pid … (reduced token)`, homelab connected, `ludusavi` idle. Then reboot with only `ShreyasJenner` signed in and check `launch.log` again.
+- Undo: `Register-ScheduledTask 'Syncthing (save sync)' -Xml (Get-Content "$HOME\syncthing-task.bak-YYYYMMDD.xml" -Raw) -Force`, elevated as `alice`, then delete `C:\ProgramData\SyncthingBoot`.
 
 Medium means the Omen's result doesn't carry over to a task with a trigger. Record that on `docs/services/syncthing.md` and in the incident note.
 

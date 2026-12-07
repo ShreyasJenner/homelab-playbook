@@ -15,6 +15,13 @@
        network credentials, which Syncthing doesn't use. No time limit, runs on battery, restarts
        on failure. It runs the same syncthing.exe with the same home folder SyncTrayzor used, so
        the device ID, keys and config don't change and homelab needs no change.
+       An S4U task for an administrator gets the full admin token, whatever its RunLevel (incident
+       2026-12-06, AcctBridge). So the task doesn't run syncthing.exe itself: it runs
+       syncthing-launch.ps1 (next to this script), which starts Syncthing with a reduced token,
+       Medium integrity and Administrators deny-only. The launcher is copied to -LauncherDir
+       (C:\ProgramData\SyncthingBoot), which only Administrators and SYSTEM can change, because the
+       task runs it with the admin token. Re-running -Apply replaces an older task that ran
+       syncthing.exe directly.
     2. Removes SyncTrayzor's autostart (HKCU Run value "SyncTrayzor"), after a reg export.
     3. Moves the Public Desktop SyncTrayzor.lnk to ~\synctrayzor-retired-<date>\. Starting
        SyncTrayzor by hand later does no harm: its Syncthing finds the home folder locked and exits.
@@ -32,7 +39,8 @@ param(
   [string]$User         = $env:USERNAME,
   [string]$SyncthingExe = '',
   [string]$HomeDir      = '',
-  [string]$TaskName     = 'Syncthing (save sync)'
+  [string]$TaskName     = 'Syncthing (save sync)',
+  [string]$LauncherDir  = 'C:\ProgramData\SyncthingBoot'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -46,6 +54,36 @@ $runBak        = Join-Path $HOME "synctrayzor-run.bak-$date.reg"
 $statusUrl     = Join-Path $publicDesktop 'Save sync status.url'
 $gui           = 'http://127.0.0.1:8384'
 $undo          = New-Object System.Collections.Generic.List[string]
+$launcherSrc   = Join-Path $PSScriptRoot 'syncthing-launch.ps1'
+$launcher      = Join-Path $LauncherDir 'syncthing-launch.ps1'
+
+# Integrity level of a process (Medium, High, System), read from its token.
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class StTokIL {
+  [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr OpenProcess(uint a, bool i, int pid);
+  [DllImport("advapi32.dll", SetLastError=true)] static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);
+  [DllImport("advapi32.dll", SetLastError=true)] static extern bool GetTokenInformation(IntPtr t, int c, IntPtr b, int l, out int r);
+  [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthority(IntPtr sid, uint n);
+  [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  public static string Get(int pid) {
+    IntPtr p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "OpenProcess failed " + Marshal.GetLastWin32Error();
+    IntPtr t; if (!OpenProcessToken(p, 8, out t)) { int e = Marshal.GetLastWin32Error(); CloseHandle(p); return "OpenProcessToken failed " + e; }
+    int len; GetTokenInformation(t, 25, IntPtr.Zero, 0, out len); IntPtr b = Marshal.AllocHGlobal(len);
+    try {
+      if (!GetTokenInformation(t, 25, b, len, out len)) return "GetTokenInformation failed " + Marshal.GetLastWin32Error();
+      IntPtr sid = Marshal.ReadIntPtr(b); int n = Marshal.ReadByte(GetSidSubAuthorityCount(sid));
+      int rid = Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(n - 1)));
+      switch (rid) { case 0x2000: return "Medium"; case 0x3000: return "High"; case 0x4000: return "System"; default: return "0x" + rid.ToString("X4"); }
+    } finally { Marshal.FreeHGlobal(b); CloseHandle(t); CloseHandle(p); }
+  }
+}
+'@
+function Get-Sha([string]$f) {   # SHA-256 with CRs stripped, so CRLF and LF copies compare equal
+  $b = [IO.File]::ReadAllBytes($f) | Where-Object { $_ -ne 13 }
+  -join ([Security.Cryptography.SHA256]::Create().ComputeHash([byte[]]$b) | ForEach-Object { $_.ToString('X2') })
+}
 
 function Get-ApiKey {
   $m = Select-String -Path "$HomeDir\config.xml" -Pattern '<apikey>([^<]+)</apikey>' | Select-Object -First 1
@@ -58,7 +96,7 @@ function Get-StProcesses {
   Get-CimInstance Win32_Process -Filter "Name = 'syncthing.exe'" -ErrorAction SilentlyContinue | ForEach-Object {
     # A process that exits between the two calls (as during a shutdown) is skipped.
     try { $o = Invoke-CimMethod -InputObject $_ -MethodName GetOwner -ErrorAction Stop } catch { return }
-    [pscustomobject]@{ Pid = $_.ProcessId; Session = $_.SessionId; Owner = "$($o.Domain)\$($o.User)"; Path = $_.ExecutablePath }
+    [pscustomobject]@{ Pid = $_.ProcessId; Session = $_.SessionId; Owner = "$($o.Domain)\$($o.User)"; Integrity = [StTokIL]::Get([int]$_.ProcessId); Path = $_.ExecutablePath }
   }
 }
 
@@ -69,7 +107,14 @@ $elevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIde
 "syncthing.exe:   $SyncthingExe  exists=$(Test-Path $SyncthingExe)"
 "home:            $HomeDir  config.xml=$(Test-Path "$HomeDir\config.xml")"
 if (Test-Path $SyncthingExe) { "version:         " + ((& $SyncthingExe --version) -split ' ')[1] }
-"task exists:     " + [bool](Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue)
+try {
+  $isAdmin = [bool](Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop | Where-Object { $_.Name -eq "$env:COMPUTERNAME\$User" })
+  "admin:           $User is in Administrators: $isAdmin (S4U needs 'Log on as a batch job', which Administrators have)"
+} catch { "admin:           couldn't list Administrators: $($_.Exception.Message)" }
+"launcher (repo): $launcherSrc  exists=$(Test-Path $launcherSrc)$(if (Test-Path $launcherSrc) { '  sha256 ' + (Get-Sha $launcherSrc) })"
+"launcher (inst): $launcher  exists=$(Test-Path $launcher)$(if (Test-Path $launcher) { '  sha256 ' + (Get-Sha $launcher) })"
+$oldTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+"task exists:     " + [bool]$oldTask + $(if ($oldTask) { "  state $($oldTask.State), runs $($oldTask.Actions[0].Execute) $($oldTask.Actions[0].Arguments)" })
 $runVal = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).SyncTrayzor
 "Run SyncTrayzor: " + $(if ($runVal) { $runVal } else { '(none)' })
 "Public lnk:      " + (Test-Path "$publicDesktop\SyncTrayzor.lnk")
@@ -77,13 +122,30 @@ $runVal = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run
 Get-StProcesses | Format-Table -AutoSize | Out-String -Width 200 | ForEach-Object { $_.TrimEnd() }
 
 if (-not (Test-Path $SyncthingExe) -or -not (Test-Path "$HomeDir\config.xml")) { throw 'syncthing.exe or its config.xml is missing: pass -SyncthingExe / -HomeDir.' }
+if (-not (Test-Path $launcherSrc)) { throw "syncthing-launch.ps1 must sit next to this script ($launcherSrc)." }
 if (-not $Apply) { "`nDry run. Run again with -Apply, from an elevated PowerShell."; return }
 if (-not $elevated) { throw 'Registering an S4U task and writing the Public Desktop need an elevated PowerShell.' }
 if ($User -ne $env:USERNAME) { "Note: -User is not the account running this, so the Run value of $User is left alone." }
 
-# ---------- 1. the task ----------
-$argLine = "serve --no-browser --home=`"$HomeDir`" --log-file=`"$HomeDir\syncthing.log`""
-$action    = New-ScheduledTaskAction -Execute $SyncthingExe -Argument $argLine -WorkingDirectory $HomeDir
+# ---------- 1. the launcher and the task ----------
+$newDir = -not (Test-Path $LauncherDir)
+if (-not $newDir) {   # any user can create a folder in ProgramData, and its owner could change its ACL
+  $owner = (Get-Acl -LiteralPath $LauncherDir).Owner
+  if ($owner -notin @('BUILTIN\Administrators', 'NT AUTHORITY\SYSTEM')) { throw "$LauncherDir exists and is owned by $owner, not Administrators: check it and delete it first." }
+}
+New-Item -ItemType Directory -Force $LauncherDir | Out-Null
+# Only SYSTEM and Administrators may change it; Users may read and run it.
+icacls $LauncherDir /setowner '*S-1-5-32-544' | Out-Null
+icacls $LauncherDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+if ((Test-Path $launcher) -and -not $newDir) { Copy-Item -LiteralPath $launcher "$launcher.bak-$date" -Force; "backed up the installed launcher to $launcher.bak-$date" }
+Copy-Item -LiteralPath $launcherSrc $launcher -Force
+if ((Get-Sha $launcher) -ne (Get-Sha $launcherSrc)) { throw 'the installed launcher differs from the repo copy' }
+"installed:       $launcher  sha256 $(Get-Sha $launcher)"
+icacls $LauncherDir | Out-String | ForEach-Object { $_.TrimEnd() }
+if ($newDir) { $undo.Add("Remove-Item -Recurse -Force '$LauncherDir'") }
+
+$argLine = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$launcher`" -SyncthingExe `"$SyncthingExe`" -HomeDir `"$HomeDir`""
+$action    = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $argLine -WorkingDirectory $HomeDir
 $trigger   = New-ScheduledTaskTrigger -AtStartup
 $principal = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$User" -LogonType S4U -RunLevel Limited
 $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
@@ -91,8 +153,12 @@ $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGo
                -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
   -Description 'One Syncthing per laptop for C:\GameSaves\ludusavi (tools/syncthing-boot-task.ps1 in the Playbook).' -Force | Out-Null
-"registered:      \$TaskName -> $SyncthingExe $argLine"
-$undo.Add("Stop-ScheduledTask '$TaskName'; Unregister-ScheduledTask '$TaskName' -Confirm:`$false")
+"registered:      \$TaskName -> powershell.exe $argLine"
+if ($oldTask) {
+  $undo.Add("the task existed before and was replaced: to go back, re-register it with its old action, $($oldTask.Actions[0].Execute) $($oldTask.Actions[0].Arguments)")
+} else {
+  $undo.Add("Stop-ScheduledTask '$TaskName'; Unregister-ScheduledTask '$TaskName' -Confirm:`$false")
+}
 
 # ---------- 2. SyncTrayzor autostart ----------
 if ($runVal -and $User -eq $env:USERNAME) {
@@ -124,6 +190,7 @@ if (Get-StProcesses) {
   for ($i = 0; $i -lt 30 -and (Get-StProcesses); $i++) { Start-Sleep 1 }
   if (Get-StProcesses) { 'still running after 30 s, stopping it'; Get-Process syncthing -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
 }
+if ((Get-ScheduledTask -TaskName $TaskName).State -eq 'Running') { Stop-ScheduledTask -TaskName $TaskName; Start-Sleep 2 }
 Start-ScheduledTask -TaskName $TaskName
 $ok = $false
 for ($i = 0; $i -lt 60; $i++) {
@@ -133,8 +200,10 @@ for ($i = 0; $i -lt 60; $i++) {
 "health OK:       $ok"
 $t = Get-ScheduledTask -TaskName $TaskName
 "task state:      $($t.State); last result $((Get-ScheduledTaskInfo -TaskName $TaskName).LastTaskResult)"
-"running now:"
+"running now (expect Integrity Medium):"
 Get-StProcesses | Format-Table -AutoSize | Out-String -Width 200 | ForEach-Object { $_.TrimEnd() }
+"launch.log:"
+Get-Content (Join-Path $LauncherDir 'launch.log') -Tail 3 -ErrorAction SilentlyContinue | ForEach-Object { "  $_" }
 if ($ok) {
   Start-Sleep 10   # give the connections a moment
   $names = @{}; (Invoke-St GET '/rest/config/devices') | ForEach-Object { $names[$_.deviceID] = $_.name }
