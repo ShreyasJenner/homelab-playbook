@@ -3,7 +3,7 @@
 - **Date:** 2026-08-23
 - **Status:** probably resolved (the fix wasn't confirmed in the chat)
 - **Service:** Nextcloud (an external storage folder)
-- **Runbook:** [Nextcloud can't create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
+- **Runbook:** [Nextcloud can't open, create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
 - **Source:** chat "Nextcloud tailscale funnel setup" (2026-08-05 onwards). Unverified.
 
 ## Symptom

@@ -3,7 +3,7 @@
 - **Date:** 2026-09-30
 - **Status:** probably resolved (no reply in the chat)
 - **Service:** Nextcloud (external storage)
-- **Runbook:** [Nextcloud can't create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
+- **Runbook:** [Nextcloud can't open, create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
 - **Source:** chat "Nextcloud file permission issue" (2026-09-30). Unverified.
 
 ## Symptom

@@ -196,6 +196,17 @@ It refuses if `guest`'s Documents isn't where alice's is, or if `guest` can't mo
 
 4. RimWorld, as `guest`: install it to `C:\Games\RimWorld`, with no mods and no "Run as administrator", then run `addgame RimWorld`. Don't make a first backup: the Surface's backups exist, and the first wrapped launch restores them. Before that launch, `C:\Tools\ludusavi\ludusavi.exe restore --preview RimWorld` should list paths under `C:/Users/guest/AppData/LocalLow/…`. Then play, save, quit, and on homelab check `ls -t /mnt/hdd-4tb/media/games/saves/ludusavi/RimWorld/ | head -3` and the conflict count (`find /mnt/hdd-4tb/media/games/saves/ludusavi -name '*.sync-conflict-*' | wc -l`, expect `0`). If `alice` has RimWorld saves under `AppData\LocalLow\Ludeon Studios`, move them out first, and add `RimWorld` to alice's `backup.ignoredGames` (back up `config.yaml` first).
 
+**107. Files and folders uid 33 can't read in Nextcloud's external folders** (homelab, read-only):
+```bash
+{
+for d in media/manga media/lns backup/vns media/games; do
+  echo "--- $d"
+  find "/mnt/hdd-4tb/$d" \( -type d ! -perm -o=rx -o -type f ! -perm -o=r \) ! -user 33 -printf '%M %u:%g %p\n' | head -20
+done
+} 2>&1 | tee ~/fu107-1.txt
+```
+Files owned by uid 33 are left out, because Nextcloud reads them as their owner. For each folder that has hits, save the modes first (`find <path> -printf '%m\t%p\n' > ~/fu107-<name>.bak-YYYYMMDD`), then run `chmod -R o+rX <path>` as `alice` and `occ files:scan --path="/<user>/files/<Mount>"`. Undo: `while IFS=$'\t' read -r m p; do chmod "$m" "$p"; done < ~/fu107-<name>.bak-YYYYMMDD`. Leave anything Syncthing owns in `saves/ludusavi` as it is, apart from adding read access. Pass: the check prints only the `---` lines.
+
 **74. The Omen's Tailscale in unattended mode.** As `guest`, which owns tailscaled now:
 ```powershell
 & {

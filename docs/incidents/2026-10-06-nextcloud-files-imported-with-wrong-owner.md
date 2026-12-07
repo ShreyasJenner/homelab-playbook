@@ -3,7 +3,7 @@
 - **Date:** 2026-10-06
 - **Status:** resolved
 - **Service:** Nextcloud
-- **Runbook:** [Nextcloud can't create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
+- **Runbook:** [Nextcloud can't open, create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
 - **Source:** chat "Nextcloud desktop logs location" (2026-10-06). Unverified.
 
 ## Symptom

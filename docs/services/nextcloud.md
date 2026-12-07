@@ -12,7 +12,7 @@ Depends on: nextcloud_db (MariaDB); Tailscale Funnel; the 4 TB HDD (external sto
 Per-User:   no; one instance, one account per User (plus admin)
 Verified:   2026-10-28 (config, apps, mounts); 2026-11-05 (2FA, version 35.0.1); 2026-11-18 (trusted_domains,
             office network); 2026-11-22 (Surface desktop client, classic sync; external mounts); other compose
-            details unverified
+            details unverified; 2026-12-06 (permissions of the external folders, `Games` mount)
 ```
 
 ## What it's for
@@ -73,9 +73,14 @@ Local folders on the 4 TB HDD, mounted into `nextcloud_app` and added with the E
 | `media/manga` | `/mnt/manga` | yes |
 | `media/lns` | `/mnt/lns` | yes |
 | `backup/vns` | `/mnt/backup/vns` | yes (since 2026-11-15) |
-| `media/games` | `/mnt/games` | partly: `saves` yes (since 2026-11-15), `setups` no (on purpose: installers) |
+| `media/games` | `/mnt/games` (mount `/Games`, account `Shreyas` only) | partly: `saves` yes (since 2026-11-15), `setups` no (on purpose: installers) |
 
-Nextcloud runs as `www-data` (uid 33) inside the container, while the host folders belong to `alice` (uid 1000). A folder Nextcloud has to write to needs write access for uid 33. Both `o+w` and a shared group were applied at some point, and it isn't known which one made it work; `stat`/`getfacl` on the folders shows the current state.
+Nextcloud runs as `www-data` (uid 33) inside the container, while the host folders belong to `alice` (uid 1000). uid 33 gets in as "others", so it needs `o+rx` to open a folder and `o+w` to write to it. The folders' group is `alice`, and `www-data` isn't in it (`alice` is in group `www-data`, which doesn't help here). Verified 2026-12-06:
+
+- `manga`, `lns` and `media/games` are `drwxrwxrwx alice:alice` at the top. `backup/vns` is `drwxrwxrwx www-data:www-data`.
+- **`media/games` is writable only at the top and in `setups`** (`setups` and every folder in it have `o+w`). `saves` stays `drwxr-xr-x`, read-only for Nextcloud, because Syncthing writes to `saves/ludusavi`.
+- A folder copied in with mode `700` doesn't open in Nextcloud, and the iOS app shows it empty. That happened to `setups` ([2026-12-06](../incidents/2026-12-06-nextcloud-games-setups-unreadable.md)).
+- `getfacl`/`setfacl` aren't installed, so there are no ACLs.
 
 To add an external folder, the path must first be mounted into `nextcloud_app` as a compose volume. In Nextcloud you then enter the container path. Apply the compose change with `sudo docker compose up -d`, not `restart`.
 
@@ -134,7 +139,7 @@ Through `stacks.sh update` (`nextcloud` is in the default list). Nextcloud doesn
 ## Runbooks
 
 - [A service URL returns 502 or closes the connection](../runbooks/service-url-returns-502.md)
-- [Nextcloud can't create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
+- [Nextcloud can't open, create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
 - [`occ files:scan` says another process is already scanning](../runbooks/nextcloud-scan-already-running.md)
 - [Document editing broke after the host's LAN address changed](../runbooks/document-editing-broke-after-lan-ip-change.md)
 
@@ -155,3 +160,4 @@ Through `stacks.sh update` (`nextcloud` is in the default list). Nextcloud doesn
 - [2026-10-28: document editing broke after Euro-Office was switched to Funnel](../incidents/2026-10-28-euro-office-broken-after-funnel-switch.md)
 - [2026-11-18: Euro-Office check RED because the iOS app was tested off the tailnet](../incidents/2026-11-18-euro-office-check-red-from-ios-app-off-tailnet.md)
 - [2026-11-22: the Surface's desktop client couldn't sync folder names containing "?"](../incidents/2026-11-22-nextcloud-desktop-question-mark-folder-names.md)
+- [2026-12-06: Games/setups wouldn't open, and nothing could be moved into Games](../incidents/2026-12-06-nextcloud-games-setups-unreadable.md)

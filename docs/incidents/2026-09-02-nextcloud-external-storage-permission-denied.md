@@ -3,7 +3,7 @@
 - **Date:** 2026-09-02
 - **Status:** resolved
 - **Service:** Nextcloud (a newly added external storage folder)
-- **Runbook:** [Nextcloud can't create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
+- **Runbook:** [Nextcloud can't open, create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
 - **Source:** chat "Nextcloud external storage file editing issue" (2026-09-02). Unverified; fix from the user (2026-10-28).
 
 ## Symptom
