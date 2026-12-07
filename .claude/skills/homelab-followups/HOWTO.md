@@ -293,11 +293,19 @@ For each `https://gitea.example.com/…` remote:
 
 Save the output to `C:\Users\Public\Documents`, not the profile, so the other account can read it.
 
-**89. Research: commands in a second Windows account.** There are no commands to run. Start the session in the repo, as `alice` on the Surface, with:
-```
-/research How can a Claude session running as alice on the Surface (Windows 11 Pro, both local accounts Administrators, unelevated under UAC) run commands as ShreyasJenner and read that account's output, without signing in and out each time? Constraints and candidates: FOLLOWUPS.md item 89. Write docs/research/second-windows-account-commands.md.
-```
-A local read-only probe Claude can run itself as `alice`, without elevation, to ground the research: `whoami /groups | Select-String 'Mandatory Label|Administrators'`, `Get-Service sshd -ErrorAction SilentlyContinue`, `Get-LocalUser | Select-Object Name, Enabled`.
+**103. Trial: a scheduled task that runs steps as the other Windows account.** The blocks are in `docs/research/second-windows-account-commands.md`, "Proposed trial", steps 1–6. They're untested drafts. On the Omen, Claude runs steps 1, 3 and 4 itself as `guest`, unelevated. The user runs step 2 signed in as `alice`, elevated. The order:
+
+1. Read-only check: the edition, the two SIDs, no `AcctBridge` folder or task yet, and the `Schedule` and `seclogon` services.
+2. Setup (a change, once, as the target, elevated). It creates the `C:\ProgramData\AcctBridge\as-alice` folder and its ACL, `runner.ps1`, a DPAPI test blob, the S4U task `\AcctBridge\as-alice`, and the task ACL. Nothing exists yet, so there's nothing to back up. The undo is in the note.
+3. The probe, with `alice` still signed in. It passes if:
+   - `whoami` is `desktop-pc\alice`
+   - the label is Medium
+   - Administrators is deny-only
+   - the session is 0
+   - `done.txt` says `status=ok`
+4. The probe again with `alice` signed out. Then the negative test, in its own block: `Disable-ScheduledTask` from `guest` must be refused.
+5. The Surface, with `ShreyasJenner` as the target. Add `ssh -o BatchMode=yes -T gitea` to the probe, and run it once during a Sunshine stream.
+6. Only if DPAPI fails: one step through the runner-up, `Start-Process -Credential … -LoadUserProfile`.
 
 **90. `addgame` and a known title with no save paths.** Repo work on the Omen as `alice`, then a recopy. No host change. A draft was written and tested on 2026-11-29, then set aside, and its diff is in `.scratch/followup90-setup-script.patch` (`git apply --check` it first). What it changes in `tools/ludusavi-setup-games.ps1`:
 - `Get-Manifest` caches `manifest show --api`. That output is the merged manifest, primary plus `vn-manifest.yaml`, checked on 9-nine. `Get-InstallDirIndex` is built from it, and both caches are cleared after the script writes `vn-manifest.yaml`.

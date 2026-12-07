@@ -28,7 +28,7 @@ The HP Omen (`desktop-pc` / `laptop-2`) is the other laptop. It has no host page
 | `ShreyasJenner` | ShreyasJenner, full name "Shreyas Jenner" | dev work, RimWorld | Local, since 2026-11-26 (follow-up 72). Tailscale's CLI refuses it (`401 … server mode`), though its traffic goes over the tailnet. |
 | `Administrator` | built-in | none | In the Administrators group (2026-11-28) |
 
-Both user accounts are local Administrators and run unelevated under UAC. Each has its own key to homelab ([homelab § SSH](homelab.md#ssh)). Each also has its own Gitea key `~/.ssh/id_gitea`, used through the `gitea` alias, and its `homeserver-repo` clone pushes over SSH (2026-11-28, [Gitea § SSH and clone URLs](../services/gitea.md#ssh-and-clone-urls)). alice's key is on Gitea account bob, ShreyasJenner's on ShreyasJenner.
+Both user accounts are local Administrators and run unelevated under UAC. Each has its own key to homelab ([homelab § SSH](homelab.md#ssh)). Each also has its own Gitea key `~/.ssh/id_gitea`, used through the `gitea` alias, and its `homeserver-repo` clone pushes over SSH (2026-11-28, [Gitea § SSH and clone URLs](../services/gitea.md#ssh-and-clone-urls)). alice's key is on Gitea account bob, ShreyasJenner's on ShreyasJenner. A Claude session in one account can't run commands in the other, so for now the user signs in to that account and runs them by hand. A scheduled task that would run them for Claude is researched in [Research: running commands in a second Windows account](../research/second-windows-account-commands.md). Follow-up 103 will trial it.
 
 ### Display
 
