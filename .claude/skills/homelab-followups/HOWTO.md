@@ -293,19 +293,70 @@ For each `https://gitea.example.com/…` remote:
 
 Save the output to `C:\Users\Public\Documents`, not the profile, so the other account can read it.
 
-**103. Trial: a scheduled task that runs steps as the other Windows account.** The blocks are in `docs/research/second-windows-account-commands.md`, "Proposed trial", steps 1–6. They're untested drafts. On the Omen, Claude runs steps 1, 3 and 4 itself as `guest`, unelevated. The user runs step 2 signed in as `alice`, elevated. The order:
+**104. AcctBridge on the Surface, and cleanup on the Omen.** The tools were tested on the Omen (follow-up 103). `acctbridge-setup.ps1` as a whole has never run, though: it combines the two setup blocks that did. On the Surface, the user runs step 2 signed in as `ShreyasJenner`, elevated. Claude, as `alice`, runs the rest. Put each block in `C:\Users\Public\Documents` for the other account, and the command in a `.txt` in that account's Documents. The Surface's locale is `ja-JP`, so keep blocks ASCII.
 
-1. Read-only check: the edition, the two SIDs, no `AcctBridge` folder or task yet, and the `Schedule` and `seclogon` services.
-2. Setup (a change, once, as the target, elevated). It creates the `C:\ProgramData\AcctBridge\as-alice` folder and its ACL, `runner.ps1`, a DPAPI test blob, the S4U task `\AcctBridge\as-alice`, and the task ACL. Nothing exists yet, so there's nothing to back up. The undo is in the note.
-3. The probe, with `alice` still signed in. It passes if:
-   - `whoami` is `desktop-pc\alice`
-   - the label is Medium
-   - Administrators is deny-only
-   - the session is 0
-   - `done.txt` says `status=ok`
-4. The probe again with `alice` signed out. Then the negative test, in its own block: `Disable-ScheduledTask` from `guest` must be refused.
-5. The Surface, with `ShreyasJenner` as the target. Add `ssh -o BatchMode=yes -T gitea` to the probe, and run it once during a Sunshine stream.
-6. Only if DPAPI fails: one step through the runner-up, `Start-Process -Credential … -LoadUserProfile`.
+1. Read-only check (as `alice`). First ask the user to pull `ShreyasJenner`'s clone, since `alice` can't read it. Then:
+   ```powershell
+   & {
+     (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
+     Get-LocalUser -Name alice, ShreyasJenner | Select-Object Name, Enabled, SID
+     "AcctBridge folder exists: $(Test-Path 'C:\ProgramData\AcctBridge')"
+     Get-ScheduledTask -TaskPath '\AcctBridge\' -ErrorAction SilentlyContinue | Select-Object TaskName, State
+   } 2>&1 | Tee-Object "$HOME\fu104-1.txt"
+   ```
+2. Setup (a change, `ShreyasJenner`, elevated, from its repo clone). Nothing exists yet, so there's nothing to back up. The script prints its undo lines.
+   ```powershell
+   & { powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\acctbridge-setup.ps1 -Caller alice; powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\acctbridge-setup.ps1 -Caller alice -Apply } 2>&1 | Tee-Object 'C:\Users\Public\Documents\fu104-2.txt'
+   ```
+3. The probe (as `alice`, unelevated, in-process from the repo root). It passes on `laptop-3\shreyasjenner`, Medium, Administrators deny-only, session 0 and `status=ok`. The `ssh` line should greet ShreyasJenner. If it asks for a passphrase or fails, note it: the step has no console.
+   ```powershell
+   & { & .\tools\acctbridge-run.ps1 -Target ShreyasJenner -Command 'whoami; whoami /groups | Select-String "Mandatory Label|BUILTIN\\Administrators"; "session: $((Get-Process -Id $PID).SessionId)"; ssh -o BatchMode=yes -T gitea 2>&1 | Select-Object -First 2' } 2>&1 | Tee-Object "$HOME\fu104-3.txt"
+   ```
+4. The same probe during a Sunshine stream from `alice`. The stream must not stutter or drop.
+5. Negative test, its own block: `Disable-ScheduledTask -TaskPath '\AcctBridge\' -TaskName 'as-ShreyasJenner'` from `alice`, unelevated, must say "Access is denied".
+6. On the Omen (a change, any admin, elevated). Delete the leftovers from the trial:
+   ```powershell
+   & { Remove-Item -LiteralPath 'C:\ProgramData\AcctBridge\as-alice\runner.ps1.bak-20261206', 'C:\ProgramData\AcctBridge\as-alice\dpapi-test.bin' -Verbose; Get-ChildItem 'C:\ProgramData\AcctBridge\as-alice' -Name } 2>&1 | Tee-Object 'C:\Users\Public\Documents\fu104-6.txt'
+   ```
+   No undo: the `.bak` must not come back (it ran steps with the admin token), and the blob was only a test.
+7. Record on `docs/hosts/surface.md` § Accounts: the task, its folder and how a step is run.
+
+**105. Does the Surface's Syncthing run with `alice`'s full admin token?** One read-only block, elevated (any account). The integrity-level reader was tested on the Omen (2026-12-06): it read its own process as Medium.
+```powershell
+& {
+  Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class TokIL {
+  [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr OpenProcess(uint a, bool i, int pid);
+  [DllImport("advapi32.dll", SetLastError=true)] static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);
+  [DllImport("advapi32.dll", SetLastError=true)] static extern bool GetTokenInformation(IntPtr t, int c, IntPtr b, int l, out int r);
+  [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthority(IntPtr sid, uint n);
+  [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  public static string Get(int pid) {
+    IntPtr p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "OpenProcess failed " + Marshal.GetLastWin32Error();
+    IntPtr t; if (!OpenProcessToken(p, 8, out t)) { int e = Marshal.GetLastWin32Error(); CloseHandle(p); return "OpenProcessToken failed " + e; }
+    int len; GetTokenInformation(t, 25, IntPtr.Zero, 0, out len); IntPtr b = Marshal.AllocHGlobal(len);
+    try {
+      if (!GetTokenInformation(t, 25, b, len, out len)) return "GetTokenInformation failed " + Marshal.GetLastWin32Error();
+      IntPtr sid = Marshal.ReadIntPtr(b); int n = Marshal.ReadByte(GetSidSubAuthorityCount(sid));
+      int rid = Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(n - 1)));
+      switch (rid) { case 0x2000: return "Medium"; case 0x3000: return "High"; case 0x4000: return "System"; default: return "0x" + rid.ToString("X4"); }
+    } finally { Marshal.FreeHGlobal(b); CloseHandle(t); CloseHandle(p); }
+  }
+}
+'@
+  Get-CimInstance Win32_Process -Filter "Name='syncthing.exe'" | ForEach-Object {
+    $o = Invoke-CimMethod -InputObject $_ -MethodName GetOwner
+    "pid $($_.ProcessId) session $($_.SessionId) owner $($o.Domain)\$($o.User) integrity $([TokIL]::Get([int]$_.ProcessId))"
+  }
+} 2>&1 | Tee-Object "$HOME\fu105-1.txt"
+```
+High means the hole is real. Then choose with the user:
+- Start Syncthing through a reduced token, as `tools/acctbridge-runner.ps1` does. That would be a launcher the task runs in place of `syncthing.exe`, with a dated backup of the task's XML (`Export-ScheduledTask`).
+- At least set a GUI user and password in Syncthing, which closes the "any account's process" path but not the admin rights.
+
+Medium means the Omen's result doesn't carry over to a task with a trigger. Record that on `docs/services/syncthing.md` and in the incident note.
 
 **90. `addgame` and a known title with no save paths.** Repo work on the Omen as `alice`, then a recopy. No host change. A draft was written and tested on 2026-11-29, then set aside, and its diff is in `.scratch/followup90-setup-script.patch` (`git apply --check` it first). What it changes in `tools/ludusavi-setup-games.ps1`:
 - `Get-Manifest` caches `manifest show --api`. That output is the merged manifest, primary plus `vn-manifest.yaml`, checked on 9-nine. `Get-InstallDirIndex` is built from it, and both caches are cleared after the script writes `vn-manifest.yaml`.

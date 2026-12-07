@@ -21,6 +21,7 @@ On the Surface ([host page](../hosts/surface.md)), Claude runs as `alice`. Dev w
    - Per step, the user does one thing: approve Claude's tool call. Nothing is stored that's secret, nothing listens, and nothing needs elevation per use. Setup is one elevated block per direction, run once from the target account.
    - The task runs in a non-interactive desktop, so the console and Sunshine aren't touched. It runs with the target's filtered (unelevated) token.
    - The catch is S4U itself: Microsoft says it has "no access to either the network or to encrypted files". TCP works (the Syncthing task proves that), and so do plain key files in `~\.ssh`. Windows credentials, DPAPI-protected data, Credential Manager and so Git Credential Manager probably don't. That's Unverified until the trial.
+   - **Trial on the Omen (2026-12-06): it works, with one correction.** An S4U task for an admin account gets the account's *full* admin token, whatever its RunLevel ([incident](../incidents/2026-12-06-acctbridge-s4u-task-ran-with-admin-token.md)). So the runner now starts each step with a reduced token, Medium integrity with Administrators deny-only. With that token, HKCU, the profile and `.ssh` work, and DPAPI doesn't. See [Trial results](#trial-results-the-omen-2026-12-06). The tools are `tools/acctbridge-setup.ps1`, `acctbridge-runner.ps1` and `acctbridge-run.ps1`.
 2. **Runner-up: `Start-Process -Credential` from a small visible PowerShell window that Claude opens, where the user types the target's password for each step.** No setup, no stored secret and no listener. It's a full logon with a password, so DPAPI, Credential Manager and GCM should work (Unverified). It costs a second action per step, typing the password. It's also the fallback for steps the S4U task can't do, and for the Omen if S4U fails on Home.
 3. **Variants of the pick:** the same task with a **stored password** (logon type Password) gives network credentials and DPAPI, but the target's password is kept by Task Scheduler. With **"run only when user is logged on"** (interactive token) there's no password, but the task runs only while the target is signed in.
 4. **Not recommended:**
@@ -73,6 +74,7 @@ One step then goes like this. Claude writes `in\step.ps1` and runs `schtasks /ru
 - **The target registers its own task.** Microsoft's wording is that an administrator needs to "specify a password" when registering a task "under the security context of a different user's account" with S4U, but not for their own account ([Security Contexts for Tasks](https://learn.microsoft.com/en-us/windows/win32/taskschd/security-contexts-for-running-tasks), updated 2025-05-12). So setup is done signed in as the target, elevated, and no password is typed or stored. That's one sign-in per direction, once.
 - **The task ACL.** "A user who creates a task can read, update, delete, and run the task", and members of Administrators can run any task. Running needs "file execute permission on a task", and this default changes "when the DACL of the task file is changed" (same page). The caller's unelevated token has Administrators only as "deny only", so it needs its own entry. `RegisteredTask.SetSecurityDescriptor` sets the ACL ([docs](https://learn.microsoft.com/en-us/windows/win32/taskschd/registeredtask-setsecuritydescriptor)). By default, Task Scheduler also adds an allow entry for the task's principal, unless `TASK_DONT_ADD_PRINCIPAL_ACE` is passed ([RegisterTaskDefinition](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskfolder-registertaskdefinition)). The trial gives the caller `FRFX` (generic file read and execute). Unverified: that this is exactly what Task Scheduler checks for run and for status queries. The trial prints the resulting ACL.
 - **RunLevel Limited.** "By default, a task runs with low level privileges when UAC is turned on", and `TASK_RUNLEVEL_HIGHEST` is what elevates (same page). With Limited, the caller gets the target's unelevated rights, not a quiet way around UAC. Steps that need admin rights still go to the user in an elevated window, as today.
+  - **Wrong for S4U (trial, 2026-12-06):** the task got `alice`'s full admin token, High integrity with Administrators enabled ([incident](../incidents/2026-12-06-acctbridge-s4u-task-ran-with-admin-token.md)). An S4U logon isn't split by UAC, and Limited didn't filter it. The unelevated token now comes from the runner, not from the task.
 - **S4U.** "The service will log the user on using Service For User (S4U), and the task will run in a non-interactive desktop. When an S4U logon is used, no password is stored by the system and there is no access to either the network or to encrypted files" ([TASK_LOGON_TYPE](https://learn.microsoft.com/en-us/windows/win32/api/taskschd/ne-taskschd-task_logon_type), updated 2024-02-22).
   - "Non-interactive desktop" is why it can't take the console. It also means a step can't show a window or wait for input.
   - "No access to the network" means no Windows network credentials, not no TCP. The S4U Syncthing task on the Surface connects to homelab over the tailnet (verified 2026-11-26, [Syncthing](../services/syncthing.md#two-accounts-on-a-laptop)). So `ssh` with an unencrypted key file in `~\.ssh` (the `gitea` alias) should work. Unverified until the trial runs `ssh -T gitea`.
@@ -135,6 +137,8 @@ Each direction is its own task and folder. On the Surface that's `as-ShreyasJenn
 **A handoff folder by itself** is what's done today. It needs the sign-in and sign-out. It survives as the `in\` and `out\` folders above.
 
 ## Proposed trial
+
+**Ran on the Omen on 2026-12-06; see [Trial results](#trial-results-the-omen-2026-12-06).** The runner in step 2 below ran steps with the target's full admin token. Don't use it. Set up a direction with `tools/acctbridge-setup.ps1` instead. The blocks are kept as the record of what was run.
 
 On the Omen first, because it's Home and Claude runs there now: `guest` (caller) → `alice` (target). Then the Surface. Each block is PowerShell 5.1. Steps 1, 3 and 4 run in Claude's shell as `guest`, unelevated. Step 2 needs one sign-in to `alice`.
 
@@ -246,14 +250,45 @@ Undo, only if it succeeded (elevated): `Enable-ScheduledTask -TaskPath '\AcctBri
 
 **Step 6. If a probe shows DPAPI failing,** try the runner-up once for a GCM step. That's a `prompt-as-alice.ps1` that runs `Get-Credential`, then `Start-Process -Credential … -LoadUserProfile -Wait` on the same runner. Compare its probe output.
 
-After the trial, the result goes into the Playbook as a section on the Surface host page plus a tool script. That's follow-up 103.
+After the trial, the result goes into the Playbook as a section on the Surface host page plus a tool script. That was follow-up 103. The Omen part and the tool scripts are done. The Surface is follow-up 104.
+
+## Trial results (the Omen, 2026-12-06)
+
+Follow-up 103. Caller `guest`, target `alice`, on Windows 11 Home Single Language (`CoreSingleLanguage`), build 26300. Outputs are in `C:\Users\guest\acctbridge-*.txt` and `C:\Users\Public\Documents\acctbridge-2*.txt`.
+
+**What's on the Omen now (verified 2026-12-06):**
+- **Folder:** `C:\ProgramData\AcctBridge\as-alice\`. `AcctBridge` has inheritance removed and gives SYSTEM and Administrators Full, `guest` and `alice` Read & execute. `in\` adds Modify for `guest`, `out\` adds Modify for `alice`.
+- **Runner:** `runner.ps1`, the repo's `tools/acctbridge-runner.ps1`, SHA-256 with CRs stripped `1CE417E9784DDE02779666A3AE365C675752611509F54E249EC284D66737B796`. Only Administrators and SYSTEM can change it.
+- **Leftovers, to delete (elevated):** `runner.ps1.bak-20261206` (the first runner, which ran steps with the admin token) and `dpapi-test.bin` (it holds only the text `acctbridge-dpapi-test`).
+- **Task:** `\AcctBridge\as-alice`. Its principal is `alice`, S4U, RunLevel Limited, and it has no trigger. Its DACL is `D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x1200a9;;;<guest SID>)(A;ID;0x1f019f;;;BA)(A;ID;0x1f019f;;;SY)(A;ID;FA;;;BA)(A;;FR;;;<alice SID>)`. So `SetSecurityDescriptor` with only a DACL kept the inherited entries, and Task Scheduler added `FR` for the principal. `0x1200a9` is `FRFX`.
+
+**Results:**
+
+| Question | With `alice` signed in | With `alice` signed out |
+|---|---|---|
+| S4U runs on Home | Yes, `LastTaskResult` 0 | Yes |
+| Caller can start it (`FRFX` only) | Yes, `schtasks /run` and `Get-ScheduledTaskInfo` both work | Yes |
+| Caller can't disable it | "Access is denied" | (not repeated) |
+| Token from the task itself | **High, Administrators enabled** (first runner) | (not run) |
+| Token of the step (runner v2) | `alice`, Medium, Administrators deny-only, only `SeChangeNotifyPrivilege`; writing to `C:\Program Files` denied | Same |
+| Session | 0, so the console isn't touched | 0 |
+| HKCU loaded, `USERPROFILE`, `~\.ssh` | Yes, `C:\Users\alice`, yes | Yes |
+| DPAPI decrypt of a blob made by `alice` | Admin token: **worked**. Reduced token: "Key not valid for use in specified state" | Reduced token: fails the same way |
+| Credential Manager | `cmdkey /list` shows 4 entries (listing only) | 4 |
+| Non-ASCII in a step | `acctbridge-run.ps1` writes `step.ps1` with a BOM; `é` and `日` came through | — |
+
+**What changes from the design above:**
+- **The task's token is the target's full admin token.** The runner is what keeps steps unelevated. It starts `powershell.exe -EncodedCommand …` with `CreateProcessAsUser`, using a Safer `NORMALUSER` token lowered to Medium. If the token can't be made, nothing runs. So the runner is now the security boundary. Only admins can change it, and the task must never point at anything else.
+- **DPAPI:** "no access to encrypted files" holds for the step, but only because of the reduced token. The S4U token itself decrypted the blob. Steps that need GCM, Credential Manager secrets or other DPAPI data go to the runner-up, which hasn't been trialled.
+- **Per step, the caller runs** `& tools\acctbridge-run.ps1 -Target alice -Command '…'` (or `-File`). It exits 0 on `status=ok`. Call it in-process. Passing `-Command` through a nested `powershell.exe` mangles inner quotes in PowerShell 5.1.
+- **Found on the way:** on the Omen, `guest` can read and write `C:\Users\alice\Documents` unelevated. On the Surface, `alice` gets "Access is denied" on `ShreyasJenner`'s profile. Why the Omen's profile ACLs differ wasn't looked into.
+- **Step 2b's script** (installing runner v2) printed everything up to "task state after: Ready" but not its final `icacls` listing. A read of the ACLs afterwards showed them unchanged.
 
 ## Open questions and Unverified
 
-- That S4U tasks run on **Windows 11 Home** (the Omen). Microsoft's Task Scheduler pages name no edition limit.
-- Whether an S4U task gets the target's **HKCU** loaded, and whether **DPAPI / Credential Manager** work in it. Both may depend on whether the target is also signed in.
-- That `FRFX` on the task is enough for an unelevated caller to run it and read its status. Also that `SetSecurityDescriptor` with only a DACL keeps the task's owner and adds the principal entry.
-- The token's integrity level under RunLevel Limited (expected Medium).
+Answered by the Omen trial (2026-12-06): S4U runs on Home; HKCU loads whether or not the target is signed in; DPAPI fails with the reduced token; `FRFX` is enough to run the task and read its status; `SetSecurityDescriptor` kept the owner and inherited entries and added the principal's; the integrity level is High from the task and Medium from the runner. Still open:
+
+- That the same holds on the Surface (Pro), and that a step doesn't disturb a Sunshine stream (follow-up 104).
 - That `ssh` with `~\.ssh\id_gitea` works from the S4U task. TCP works (Syncthing), and the key file has no passphrase (Unverified).
 - For the runner-up: that `Get-Credential` plus `Start-Process -Credential` gives a filtered token, a loaded HKCU and working GCM; and that the Secondary Logon service runs on the Omen.
 - Whether both accounts on each laptop have passwords. The runner-up and variant C need one; S4U doesn't.
@@ -269,9 +304,9 @@ From follow-up 89 (2026-11-28) and the Omen probe of 2026-12-06. No grilling rou
 3. **Does anything secret get stored?** Not with the pick. The runner-up types the password each time. A stored-password task (C) or a saved PSCredential would store one.
 4. **Elevation?** Once per direction for setup, done from the target account. None per use.
 5. **Does anything listen?** No. OpenSSH and WinRM would, and both have worse problems.
-6. **Which token does the step get?** The target's filtered (unelevated) token, in a non-interactive session. OpenSSH would give an elevated one.
-7. **Does profile state come out right?** Files in the target's profile and `~\.ssh` key files, yes. HKCU is Unverified. Network credentials no. DPAPI, Credential Manager and GCM probably not (Unverified). Those steps go to the runner-up.
-8. **Home vs Pro?** No documented difference for the pick. The trial starts on the Omen (Home) to prove it.
+6. **Which token does the step get?** The target's filtered (unelevated) token, in a non-interactive session. OpenSSH would give an elevated one. *Trial (2026-12-06): the S4U task itself gets the full admin token; the runner gives the step a reduced Medium token.*
+7. **Does profile state come out right?** Files in the target's profile and `~\.ssh` key files, yes. HKCU yes (trial). Network credentials no. DPAPI, Credential Manager secrets and GCM no, with the reduced token (trial). Those steps go to the runner-up.
+8. **Home vs Pro?** No documented difference for the pick. It works on the Omen (Home; trial, 2026-12-06).
 9. **Does it disturb Sunshine or the console?** No. The task runs in a non-interactive desktop and signs no one in or out.
 10. **Both directions?** Yes, one task and folder per direction, each set up from its target account.
 11. **Is `C:\Users\Public` enough as the handoff folder?** It works (INTERACTIVE and BATCH have Modify), but any account or batch job could change a staged script. Use a dedicated `C:\ProgramData\AcctBridge` with explicit ACLs.
