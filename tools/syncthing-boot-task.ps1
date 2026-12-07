@@ -8,8 +8,12 @@
   fight over ports 8384 and 22000 and the same folder. SyncTrayzor starts Syncthing only when its
   own account signs in, so this script hands Syncthing to a scheduled task instead.
 
-  Run it from an elevated PowerShell, as the account SyncTrayzor runs in (alice). Dry run by
-  default; -Apply makes the changes:
+  Run it from an elevated PowerShell. Dry run by default; -Apply makes the changes. -User is the
+  account SyncTrayzor runs in (alice), and the task runs as it. It defaults to the account running
+  this. For another account, -Apply asks for that account's password: Windows lets an
+  administrator register an S4U task for another account only with its password (MS-TSCH
+  3.2.5.1.1). The password is checked when the task is registered and isn't stored, and the task
+  stays S4U (follow-up 106, tried on the Omen 2026-12-07).
     1. Registers the task "\Syncthing (save sync)": at startup, as -User, "Run whether user is
        logged on or not" without a stored password (S4U). It needs no password, and it has no
        network credentials, which Syncthing doesn't use. No time limit, runs on battery, restarts
@@ -22,7 +26,8 @@
        (C:\ProgramData\SyncthingBoot), which only Administrators and SYSTEM can change, because the
        task runs it with the admin token. Re-running -Apply replaces an older task that ran
        syncthing.exe directly.
-    2. Removes SyncTrayzor's autostart (HKCU Run value "SyncTrayzor"), after a reg export.
+    2. Removes SyncTrayzor's autostart (HKCU Run value "SyncTrayzor"), after a reg export. Only
+       when -User is the account running this; otherwise remove it later, signed in as -User.
     3. Moves the Public Desktop SyncTrayzor.lnk to ~\synctrayzor-retired-<date>\. Starting
        SyncTrayzor by hand later does no harm: its Syncthing finds the home folder locked and exits.
     4. Puts "Save sync status.url" (the local GUI, http://127.0.0.1:8384/) on the Public Desktop,
@@ -125,7 +130,17 @@ if (-not (Test-Path $SyncthingExe) -or -not (Test-Path "$HomeDir\config.xml")) {
 if (-not (Test-Path $launcherSrc)) { throw "syncthing-launch.ps1 must sit next to this script ($launcherSrc)." }
 if (-not $Apply) { "`nDry run. Run again with -Apply, from an elevated PowerShell."; return }
 if (-not $elevated) { throw 'Registering an S4U task and writing the Public Desktop need an elevated PowerShell.' }
-if ($User -ne $env:USERNAME) { "Note: -User is not the account running this, so the Run value of $User is left alone." }
+$password = $null   # only for another account: checked at registration, never stored or printed
+if ($User -ne $env:USERNAME) {
+  "Note: -User is not the account running this, so the Run value of $User is left alone."
+  # Asked for and checked before anything changes, so a wrong or cancelled password changes nothing.
+  $cred = Get-Credential -UserName "$env:COMPUTERNAME\$User" -Message "$User's password, to register the S4U task for it (checked, not stored)"
+  if (-not $cred) { throw 'No password given: nothing was changed.' }
+  $password = $cred.GetNetworkCredential().Password; $cred = $null
+  Add-Type -AssemblyName System.DirectoryServices.AccountManagement
+  $ctx = New-Object System.DirectoryServices.AccountManagement.PrincipalContext 'Machine'
+  try { if (-not $ctx.ValidateCredentials($User, $password)) { $password = $null; throw "That isn't $User's password: nothing was changed." } } finally { $ctx.Dispose() }
+}
 
 # ---------- 1. the launcher and the task ----------
 $newDir = -not (Test-Path $LauncherDir)
@@ -145,14 +160,23 @@ icacls $LauncherDir | Out-String | ForEach-Object { $_.TrimEnd() }
 if ($newDir) { $undo.Add("Remove-Item -Recurse -Force '$LauncherDir'") }
 
 $argLine = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$launcher`" -SyncthingExe `"$SyncthingExe`" -HomeDir `"$HomeDir`""
-$action    = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $argLine -WorkingDirectory $HomeDir
-$trigger   = New-ScheduledTaskTrigger -AtStartup
-$principal = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$User" -LogonType S4U -RunLevel Limited
-$settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
-               -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
-               -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
-  -Description 'One Syncthing per laptop for C:\GameSaves\ludusavi (tools/syncthing-boot-task.ps1 in the Playbook).' -Force | Out-Null
+# Through the Task Scheduler COM API, because Register-ScheduledTask can't pass a password with an
+# S4U principal. With a password this is the "Do not store password" registration: the task stays
+# S4U, and on the Omen no SYSTEM credential was stored (2026-12-07). Without one (this account) it's
+# the same as before.
+$svc = New-Object -ComObject Schedule.Service; $svc.Connect()
+$def = $svc.NewTask(0)
+$def.RegistrationInfo.Description = 'One Syncthing per laptop for C:\GameSaves\ludusavi (tools/syncthing-boot-task.ps1 in the Playbook).'
+$def.Principal.UserId    = "$env:COMPUTERNAME\$User"
+$def.Principal.LogonType = 2   # TASK_LOGON_S4U
+$def.Principal.RunLevel  = 0   # TASK_RUNLEVEL_LUA (Limited)
+$null = $def.Triggers.Create(8)   # TASK_TRIGGER_BOOT
+$a = $def.Actions.Create(0); $a.Path = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"; $a.Arguments = $argLine; $a.WorkingDirectory = $HomeDir
+$st = $def.Settings
+$st.DisallowStartIfOnBatteries = $false; $st.StopIfGoingOnBatteries = $false; $st.StartWhenAvailable = $true
+$st.ExecutionTimeLimit = 'PT0S'; $st.RestartCount = 3; $st.RestartInterval = 'PT1M'; $st.MultipleInstances = 2   # IgnoreNew
+try { $null = $svc.GetFolder('\').RegisterTaskDefinition($TaskName, $def, 6, "$env:COMPUTERNAME\$User", $password, 2) }   # 6 = create or update
+finally { $password = $null }
 "registered:      \$TaskName -> powershell.exe $argLine"
 if ($oldTask) {
   $undo.Add("the task existed before and was replaced: to go back, re-register it with its old action, $($oldTask.Actions[0].Execute) $($oldTask.Actions[0].Arguments)")

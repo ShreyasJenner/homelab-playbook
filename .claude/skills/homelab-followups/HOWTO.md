@@ -41,21 +41,6 @@ The change (as `alice`). It rewrites the permissions on every file in the profil
 ```
 Check: no `guest` line on either. As `guest`, `Get-ChildItem C:\Users\alice` gives "Access is denied", and `ssh homelab` still works from both accounts. Undo: `icacls C:\Users /restore C:\Users\alice\profile-acl.bak-YYYYMMDD.txt /c`. `/save` on a folder stores paths relative to its parent, so the restore runs from `C:\Users`.
 
-**108. AcctBridge runner v3 on the Omen, and the trial's leftovers.** The repo change is done, and v3 has run on the Surface (2026-12-07, follow-up 104). One block on the Omen, elevated as `alice` (or any admin), from an up-to-date clone:
-```powershell
-& {
-  $d = 'C:\ProgramData\AcctBridge\as-alice'
-  Get-ChildItem -LiteralPath $d -Name
-  Copy-Item -LiteralPath "$d\runner.ps1" -Destination "$d\runner.ps1.bak-YYYYMMDD"
-  Copy-Item -LiteralPath '<clone>\tools\acctbridge-runner.ps1' -Destination "$d\runner.ps1"
-  $b = [IO.File]::ReadAllBytes("$d\runner.ps1") | Where-Object { $_ -ne 13 }
-  "runner.ps1  $(-join ([Security.Cryptography.SHA256]::Create().ComputeHash([byte[]]$b) | ForEach-Object { $_.ToString('X2') }))"
-  Remove-Item -LiteralPath "$d\runner.ps1.bak-20261206", "$d\dpapi-test.bin" -Verbose
-  Get-ChildItem -LiteralPath $d -Name
-} 2>&1 | Tee-Object 'C:\Users\Public\Documents\fu108-1.txt'
-```
-The hash must be the repo's (CRs stripped). The runner makes `tmp\` itself on its first run. Check from `guest`, unelevated: `& tools\acctbridge-run.ps1 -Target alice -Command 'whoami /groups /fo csv | ConvertFrom-Csv | Where-Object { $_.SID -match ''^S-1-5-32-544|^S-1-16-'' } | ForEach-Object { "$($_.SID) $($_.Attributes)" }'`. Expect Administrators deny-only, Medium, and a last line `status=ok … utility=C:\Windows\System32\WindowsPowerShell\v1.0 temp=C:\ProgramData\AcctBridge\as-alice\tmp`. Undo: copy the new `.bak` back. The `.bak-20261206` (the first runner, which ran steps with the admin token) must not come back, and `dpapi-test.bin` was only a test.
-
 ## 2. Backups
 
 **47. The backup disk's loose plug.** Physical, nothing to run. Replace the USB 3.0 Micro-B cable, and relieve the strain on the connector (tape the cable to the case, or use a right-angle plug). After any move, run `lsblk -o NAME,MODEL,MOUNTPOINT`: both USB disks should be listed, and if `/mnt/backup-hdd` isn't mounted, `sudo mount /mnt/backup-hdd`. Check: after a reboot, the kernel log has two `USB HDD` lines: `sudo journalctl -k -b --no-pager | grep -c 'Product: USB HDD'` prints `2`.
