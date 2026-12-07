@@ -175,17 +175,6 @@ rm -r ~/navidrome-fix-20261205; rm ~/covers-before-20261205.txt ~/covers-after-2
 
 ## 3. Maintenance
 
-**107. Files and folders uid 33 can't read in Nextcloud's external folders** (homelab, read-only):
-```bash
-{
-for d in media/manga media/lns backup/vns media/games; do
-  echo "--- $d"
-  find "/mnt/hdd-4tb/$d" \( -type d ! -perm -o=rx -o -type f ! -perm -o=r \) ! -user 33 -printf '%M %u:%g %p\n' | head -20
-done
-} 2>&1 | tee ~/fu107-1.txt
-```
-Files owned by uid 33 are left out, because Nextcloud reads them as their owner. For each folder that has hits, save the modes first (`find <path> -printf '%m\t%p\n' > ~/fu107-<name>.bak-YYYYMMDD`), then run `chmod -R o+rX <path>` as `alice` and `occ files:scan --path="/<user>/files/<Mount>"`. Undo: `while IFS=$'\t' read -r m p; do chmod "$m" "$p"; done < ~/fu107-<name>.bak-YYYYMMDD`. Leave anything Syncthing owns in `saves/ludusavi` as it is, apart from adding read access. Pass: the check prints only the `---` lines.
-
 **74. The Omen's Tailscale in unattended mode.** As `guest`, which owns tailscaled now:
 ```powershell
 & {

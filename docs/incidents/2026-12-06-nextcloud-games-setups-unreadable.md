@@ -47,4 +47,4 @@ while IFS=$'\t' read -r m p; do chmod "$m" "$p"; done < ~/nc-games-setups-modes.
 
 Anything moved in through Nextcloud now belongs to `www-data`. From the host, `alice` can delete it, but can't change it, or delete anything inside a folder Nextcloud created, without `sudo`.
 
-Follow-up 107 checks the other external folders for files Nextcloud can't read.
+Follow-up 107 (done 2026-12-07) checked every external folder for anything Nextcloud can't read, by running `find` as `www-data` inside `nextcloud_app`. It found nothing, so `setups` was the only case.

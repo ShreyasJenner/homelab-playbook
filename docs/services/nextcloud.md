@@ -12,7 +12,8 @@ Depends on: nextcloud_db (MariaDB); Tailscale Funnel; the 4 TB HDD (external sto
 Per-User:   no; one instance, one account per User (plus admin)
 Verified:   2026-10-28 (config, apps, mounts); 2026-11-05 (2FA, version 35.0.1); 2026-11-18 (trusted_domains,
             office network); 2026-11-22 (Surface desktop client, classic sync; external mounts); other compose
-            details unverified; 2026-12-06 (permissions of the external folders, `Games` mount)
+            details unverified; 2026-12-06 (permissions of the external folders, `Games` mount); 2026-12-07
+            (`www-data` can read all five external mounts)
 ```
 
 ## What it's for
@@ -79,7 +80,11 @@ Nextcloud runs as `www-data` (uid 33) inside the container, while the host folde
 
 - `manga`, `lns` and `media/games` are `drwxrwxrwx alice:alice` at the top. `backup/vns` is `drwxrwxrwx www-data:www-data`.
 - **`media/games` is writable only at the top and in `setups`** (`setups` and every folder in it have `o+w`). `saves` stays `drwxr-xr-x`, read-only for Nextcloud, because Syncthing writes to `saves/ludusavi`.
-- A folder copied in with mode `700` doesn't open in Nextcloud, and the iOS app shows it empty. That happened to `setups` ([2026-12-06](../incidents/2026-12-06-nextcloud-games-setups-unreadable.md)).
+- A folder copied in with mode `700` doesn't open in Nextcloud, and the iOS app shows it empty. That happened to `setups` ([2026-12-06](../incidents/2026-12-06-nextcloud-games-setups-unreadable.md)). Verified 2026-12-07 (follow-up 107): `www-data` can read everything under all five mounts. To check again, run as Nextcloud's own user, so the kernel decides:
+  ```bash
+  sudo docker exec -u www-data nextcloud_app find /mnt/games \( -type d ! \( -readable -executable \) -o ! -type d ! -readable \) -printf '%M %u:%g %p\n'
+  ```
+  No output means nothing is hidden. Fix a hit with `chmod -R o+rX <host path>` as `alice`, then `occ files:scan`.
 - `getfacl`/`setfacl` aren't installed, so there are no ACLs.
 
 To add an external folder, the path must first be mounted into `nextcloud_app` as a compose volume. In Nextcloud you then enter the container path. Apply the compose change with `sudo docker compose up -d`, not `restart`.
