@@ -32,7 +32,7 @@ Both user accounts are local Administrators and run unelevated under UAC. Each h
 
 **AcctBridge on the Surface** (follow-up 104, verified 2026-12-07): `alice` runs steps as `ShreyasJenner`.
 - **Task:** `\AcctBridge\as-ShreyasJenner`, S4U as `ShreyasJenner`, no trigger, 30-minute limit. Only `alice` (with read and execute) and the admins can start it; `alice` unelevated can't disable it.
-- **Folder:** `C:\ProgramData\AcctBridge\as-ShreyasJenner\`. `in\` is writable by `alice`, `out\` by `ShreyasJenner`, and `runner.ps1` and `tmp\` only by Administrators and SYSTEM. `runner.ps1` is runner v3, SHA-256 with CRs stripped `BFF051B6A3E398E6D484E22BA6F01D7F4A495290C6BF8F52C8B8E65CC7C5D89B`. `runner.ps1.bak-20261207` beside it is v3 without the `done.txt` hardening line.
+- **Folder:** `C:\ProgramData\AcctBridge\as-ShreyasJenner\`. `in\` is writable by `alice`, `out\` by `ShreyasJenner`, and `runner.ps1` and `tmp\` only by Administrators and SYSTEM. `runner.ps1` is runner v3, SHA-256 with CRs stripped `BFF051B6A3E398E6D484E22BA6F01D7F4A495290C6BF8F52C8B8E65CC7C5D89B`.
 - **Running a step**, from `alice`, unelevated, in-process from its clone: `& tools\acctbridge-run.ps1 -Target ShreyasJenner -Command '…'` (or `-File`). The step runs as `laptop-3\shreyasjenner` in session 0, Medium, Administrators deny-only, with its own TEMP and HKCU. `ssh` to Gitea works from it with `ShreyasJenner`'s key. It has no window and no DPAPI, so no GCM.
 - **Not during a Sunshine stream:** steps aren't run while streaming (user, 2026-12-07), so that was never tested.
 - **Undo** (elevated): `Unregister-ScheduledTask -TaskPath '\AcctBridge\' -TaskName 'as-ShreyasJenner' -Confirm:$false; Remove-Item -LiteralPath 'C:\ProgramData\AcctBridge\as-ShreyasJenner' -Recurse -Force`.
