@@ -175,8 +175,6 @@ rm -r ~/navidrome-fix-20261205; rm ~/covers-before-20261205.txt ~/covers-after-2
 
 ## 3. Maintenance
 
-**106. Registering an S4U task for another account.** Research first, with the `research` skill: Microsoft's Task Scheduler docs (`TASK_LOGON_S4U`, `ITaskFolder::RegisterTaskDefinition`, Security Contexts for Tasks) on who may register an S4U task for a principal other than the caller. Rule out any way that loosens the task's DACL: the task runs with the target's full admin token (2026-12-06 incident), so whoever can change its action can run anything as admin. Then reproduce it with a throwaway task, from `guest` elevated. The failing call was `Register-ScheduledTask` with `New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\alice" -LogonType S4U -RunLevel Limited`. Give the probe a harmless action (`cmd /c exit 0`), no trigger and a name like `fu106-probe`, and unregister it at the end of the same block. If only the target account can register it, change `tools/syncthing-boot-task.ps1` to throw when `-User` isn't `$env:USERNAME`, before it installs the launcher, and take `-User` out of its help.
-
 **107. Files and folders uid 33 can't read in Nextcloud's external folders** (homelab, read-only):
 ```bash
 {
