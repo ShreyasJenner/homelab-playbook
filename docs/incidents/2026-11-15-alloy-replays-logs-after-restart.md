@@ -4,7 +4,7 @@
 - **Status:** resolved 2026-11-15 (the 2026-11-16 nightly run is the last confirmation)
 - **Service:** [Monitoring stack](../services/monitoring.md) (Alloy, Loki)
 - **Runbook:** none (the cause is fixed, not a recurring fault). Check script: [`loki-storage-check.sh`](../runbooks/loki-storage-check.sh)
-- **Source:** verified on homelab, 2026-11-15 (`~/fu15-precheck.txt`, `~/fu15-step2.txt` to `~/fu15-step5.txt`). Follow-up 15.
+- **Source:** verified on homelab, 2026-11-15 (`~/fu15-precheck.txt`, `~/fu15-step2.txt` to `~/fu15-step5.txt`, all deleted on 2026-12-07). Follow-up 15.
 
 ## Symptom
 

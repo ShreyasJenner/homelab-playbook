@@ -4,7 +4,7 @@
 - **Status:** resolved (2026-11-23)
 - **Service:** [Kavita](../services/kavita.md) (`kavita_admin` account, Kavita 0.9.1.4)
 - **Runbook:** none (one-off)
-- **Source:** verified on homelab, 2026-11-23 (`~/fu67-check.txt` and `~/fu67-after.txt`, read-only queries of `kavita.db`), and Kavita's source at tag `v0.9.1.4`.
+- **Source:** verified on homelab, 2026-11-23 (`~/fu67-check.txt` and `~/fu67-after.txt`, both deleted on 2026-12-07; read-only queries of `kavita.db`), and Kavita's source at tag `v0.9.1.4`.
 
 ## Symptom
 

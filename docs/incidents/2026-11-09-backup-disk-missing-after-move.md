@@ -4,7 +4,7 @@
 - **Status:** resolved
 - **Service:** Restic backup
 - **Runbook:** [The nightly backup failed](../runbooks/backup-failed.md)
-- **Source:** verified on homelab, 2026-11-14 (`~/fu6-precheck2.txt`, `~/backupdisk-{1,2,3,3c,3d}.txt`).
+- **Source:** verified on homelab, 2026-11-14 (`~/fu6-precheck2.txt`, since deleted on 2026-12-07; `~/backupdisk-{1,2,3,3c,3d}.txt`).
 
 ## Symptom
 

@@ -4,7 +4,7 @@
 - **Status:** resolved
 - **Service:** Restic backup
 - **Runbook:** [The nightly backup failed](../runbooks/backup-failed.md)
-- **Source:** verified on homelab, 2026-11-15 (`~/fu6-seed-*.txt`, `~/fu6-unlock.txt`).
+- **Source:** verified on homelab, 2026-11-15 (`~/fu6-seed-*.txt`, `~/fu6-unlock.txt`, all deleted on 2026-12-07).
 
 ## Symptom
 

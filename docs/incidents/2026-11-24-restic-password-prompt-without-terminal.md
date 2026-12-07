@@ -4,7 +4,7 @@
 - **Status:** resolved
 - **Service:** Restic backup
 - **Runbook:** none (one-off)
-- **Source:** verified on homelab, 2026-11-24 (`~/fu5-vaultwarden-copy.txt`).
+- **Source:** verified on homelab, 2026-11-24 (`~/fu5-vaultwarden-copy.txt`, deleted on 2026-12-07).
 
 ## Symptom
 

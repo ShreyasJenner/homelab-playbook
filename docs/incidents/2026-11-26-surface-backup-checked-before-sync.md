@@ -13,7 +13,7 @@ During follow-up 73's check, after a restart with only `ShreyasJenner` signed in
 
 The server was checked before the sync had finished. The Surface's `ludusavi` folder went idle at 19:18:38. A second `ls` on homelab a few minutes later listed `031818Z` first.
 
-Ruled out, with one probe on the Surface (`fu73-5-probe.txt`) and homelab's container log (`fu73-7-server-log.txt`):
+Ruled out, with one probe on the Surface (`fu73-5-probe.txt`) and homelab's container log (`~/fu73-7-server-log.txt`, deleted on 2026-12-07):
 - **No tailnet without alice signed in:** `Test-NetConnection 192.0.2.10 -Port 22000` succeeded, and Syncthing showed `homelab: connected=True`. tailscaled runs in server mode as `alice`. Its 401 to `ShreyasJenner`'s CLI only blocks the command; traffic still flows.
 - **alice's Syncthing can't read files written by ShreyasJenner:** there were no folder or pull errors, and the new backup folder has `Authenticated Users:(I)(M)`.
 - **The scan missed the files:** the index listed `backup-20261127T031818Z-diff`, with 162/162 files and `needFiles` 0.
