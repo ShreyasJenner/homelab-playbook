@@ -10,7 +10,6 @@ A procedure rather than a fix. Containers are updated with `~/docker/stacks.sh`.
 - **Know the special cases:**
   - Gitea is pinned to a version tag, so `update` doesn't change it; edit the tag to upgrade.
   - Jellyfin is pinned to its major version, `jellyfin/jellyfin:12` (since 2026-11-27), so `update` brings 12.x releases only. Before moving to 13, check that the Ani-Sync plugin has a 13.x build ([Jellyfin](../services/jellyfin.md)).
-  - Redlib is built locally; `pull` can't update it. Use the [Redlib update steps](../services/redlib.md#updating).
   - Caddy may be built from a Dockerfile (unverified); if so, it needs `docker compose build --pull`.
   - Everything else follows `latest` (Uptime Kuma `:2`, Memos `:stable`), so an update can bring breaking changes, as happened with a Loki config change.
 
@@ -30,7 +29,7 @@ After the loop, `update` runs `docker image prune -f` (`==> prune: dangling imag
 
 ```bash
 sudo docker ps -a --filter status=exited --filter status=restarting --format '{{.Names}}\t{{.Status}}'   # anything down?
-sudo docker ps --filter health=unhealthy --format '{{.Names}}'   # redlib-* always shows here (broken healthcheck)
+sudo docker ps --filter health=unhealthy --format '{{.Names}}'
 ```
 
 - Check Uptime Kuma is all green, and open a few `https://<name>.example.com` pages.

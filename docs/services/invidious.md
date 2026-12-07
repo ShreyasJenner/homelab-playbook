@@ -1,48 +1,40 @@
 # Invidious
 
 ```
-Status:     live (since 2026-09-23), used seldom
+Status:     retired 2026-12-07 (→ none)
 Host:       homelab
-Exposure:   tailnet-only (intended); 3000 is published on 0.0.0.0, so also reachable from the home LAN.
-            The companion binds 127.0.0.1:8282 only.
-URL:        https://youtube.example.com
-Config:     ~/docker/invidious/ (docker-compose.yml, .env, config/sql, docker/init-invidious-db.sh)
-Depends on: invidious-db (Postgres 14, named volume invidious_postgresdata); invidious-companion;
-            the hourly restart timer
-Per-User:   no; one instance, an account per person
-Verified:   2026-10-28
+Config:     ~/docker/invidious/ and the named volumes invidious_postgresdata, invidious_companioncache (left in place)
 ```
 
-## What it's for
+## Why retired
 
-A private YouTube frontend, in the browser. The iOS app Yattee can use it too.
+It was used seldom. It ran from 2026-09-23 as a private YouTube frontend.
 
-## How it's set up
+## What replaced it
 
-**Three containers:**
+Nothing.
 
-| Container | Image | Notes |
-|---|---|---|
-| `invidious-invidious-1` | `quay.io/invidious/invidious:latest` | port 3000; its healthcheck calls `/api/v1/stats` |
-| `invidious-companion-1` | `quay.io/invidious/invidious-companion:latest` | `127.0.0.1:8282`; volume `invidious_companioncache`; `read_only`, `cap_drop: ALL` |
-| `invidious-invidious-db-1` | `postgres:14` | **named volume `invidious_postgresdata`** |
+## How it was removed (2026-12-07)
 
-**Config in compose** (secrets come from `.env`):
-- `domain: ${DOMAIN}`, `https_only: true`, `registration_enabled: true`, `popular_enabled: true`
-- Companion: `private_url: http://companion:8282/companion`, `public_url: https://youtube.example.com/companion`
-- `hmac_key` and the companion key (`SERVER_SECRET_KEY` must equal `invidious_companion_key`, exactly 16 characters) are in `.env`.
+- `docker compose down` removed `invidious-invidious-1`, `invidious-companion-1`, `invidious-invidious-db-1` and the `invidious_default` network. Ports `3000` and `127.0.0.1:8282` are closed.
+- `invidious` is commented out in `DEFAULT_STACKS` in `~/docker/stacks.sh`, so `stacks.sh update` doesn't start it again.
+- The hourly restart timer was disabled: `sudo systemctl disable --now invidous-restart.timer` (spelled that way).
+- The [Caddy](caddy.md) route `youtube` was deleted, so the name now falls into the `abort`.
+- The [Homepage](homepage.md) tiles were deleted from `config_a` and `config_b`.
+- The images `quay.io/invidious/invidious:latest`, `quay.io/invidious/invidious-companion:latest` and `postgres:14` (used by nothing else) were deleted.
+- The ufw rule `3407/tcp` from `192.0.2.0/20`, a leftover of Invidious's old Serve port and of [Materialious](materialious.md), was deleted. Backup: `/etc/ufw/user.rules.bak-20261207`.
 
-**The database service must take its user and password from the same `.env` variables as `INVIDIOUS_CONFIG`.** Upstream's example file hard-codes its own ([2026-09-23](../incidents/2026-09-23-invidious-database-login-failed.md)). Postgres reads `POSTGRES_*` only when it first initialises; changing them later needs a new volume.
+Backups of the edited files: `~/docker/stacks.sh.bak-20261207`, `~/docker/caddy/Caddyfile.bak-20261207`, `~/docker/homepage/config_a/services.yaml.bak-20261207`, `~/docker/homepage/config_b/services.yaml.bak-20261207`.
 
-**Hourly restart:** upstream says Invidious degrades over time and should be restarted at least daily. `invidous-restart.timer` (spelled that way) runs `invidous-restart.service` every hour, which restarts the `invidious` container. Check it with `systemctl list-timers | grep invid`.
+## Leftovers
 
-## Known gaps
+Kept on purpose:
+- the `~/docker/invidious/` folder (compose file, `.env` with the HMAC and companion keys, `config/sql`, `docker/init-invidious-db.sh`)
+- the named volume `invidious_postgresdata`, which holds the accounts and subscriptions. It's in `/var/lib/docker/volumes`, outside `~/docker`, so **no backup has it**. Deleting it loses them for good.
+- the named volume `invidious_companioncache`
+- the unit files `/etc/systemd/system/invidous-restart.{timer,service}`, disabled
 
-- **The database isn't backed up.** It's a named volume in `/var/lib/docker/volumes`, outside `~/docker`, so restic doesn't see it. Losing it loses accounts and subscriptions. The fixes are a bind mount under `~/docker/invidious`, or a `pg_dump` before the backup.
-- **`public_url` points at `youtube.example.com/companion`, but Caddy sends that hostname only to port 3000.** If playback ever depends on the public companion URL, it won't reach the companion. Playback hasn't been reported broken.
-- **Registration is open** to anyone who can reach it (the tailnet, and the LAN until the exposure fix). It was meant to be open only while creating accounts.
-- `popular_enabled: true` mixes everyone's subscriptions into one "Popular" feed. Use each account's Subscriptions feed instead.
-- Uptime Kuma doesn't monitor it.
+To bring it back: uncomment `invidious` in `stacks.sh`, restore the route and tiles from the `.bak-20261207` files (`cat` the Caddyfile backup into place, then reload Caddy), run `sudo docker compose up -d` in the folder (it pulls the images again), and `sudo systemctl enable --now invidous-restart.timer`. The database user and password must still come from the same `.env` variables as `INVIDIOUS_CONFIG` ([2026-09-23](../incidents/2026-09-23-invidious-database-login-failed.md)).
 
 ## Runbooks
 

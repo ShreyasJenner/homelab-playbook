@@ -4,7 +4,7 @@ Drafted 2026-10-28 and untested; the numbers are those in [`FOLLOWUPS.md`](FOLLO
 
 ## 1. Security
 
-**4. Bind published ports to `127.0.0.1`, one stack at a time.** The monitoring stack is done (follow-up 10, 2026-11-03); the same `sed` worked there: `sed -i -E 's/- "\$\{([A-Z]+_HOST_PORT)\}:/- "127.0.0.1:${\1}:/' docker-compose.yml`, after a `cp -p` backup and followed by a `diff`. Stacks that write their port lines differently need their own edit. Nextcloud `8080` and Euro-Office `9917` can be included since 37 (2026-11-18): they call each other on the `office` network, and Funnel and Caddy use `localhost`. Ports: Nextcloud 8080, Euro-Office 9917, ntfy 10230, Gitea 8310/8312, Memos 9418, Mindwtr 6301/6302, Actual Budget 5006, Invidious 3000, Navidrome 4533, Kavita 5000, Jellyfin 8167 (TCP only), Redlib 8943/8941. Before starting, find callers that use the LAN IP (`-o` prints only the match, so no secrets):
+**4. Bind published ports to `127.0.0.1`, one stack at a time.** The monitoring stack is done (follow-up 10, 2026-11-03); the same `sed` worked there: `sed -i -E 's/- "\$\{([A-Z]+_HOST_PORT)\}:/- "127.0.0.1:${\1}:/' docker-compose.yml`, after a `cp -p` backup and followed by a `diff`. Stacks that write their port lines differently need their own edit. Nextcloud `8080` and Euro-Office `9917` can be included since 37 (2026-11-18): they call each other on the `office` network, and Funnel and Caddy use `localhost`. Ports: Nextcloud 8080, Euro-Office 9917, ntfy 10230, Gitea 8310/8312, Memos 9418, Mindwtr 6301/6302, Actual Budget 5006, Navidrome 4533, Kavita 5000, Jellyfin 8167 (TCP only). Before starting, find callers that use the LAN IP (`-o` prints only the match, so no secrets):
 ```bash
 sudo grep -rno '198\.51\.100\.10:[0-9]*' ~/docker --include='*.yml' --include='*.yaml' --include='.env' --include='*.ini' --include='*.json' --include='*.xml' 2>/dev/null | sort -u
 ```
@@ -75,18 +75,6 @@ sudo journalctl -k -b -1 --no-pager | grep -E 'nvme nvme0' | head -10     # the 
 sudo smartctl -a /dev/nvme0n1 | grep -E -i 'overall-health|Critical Warning|Media and Data Integrity|Error Information Log Entries|Percentage Used|Unsafe Shutdowns'
 ```
 If only that one boot has errors, and SMART shows `PASSED` with 0 media errors, record it as a one-off. Rising media errors, or resets in the current boot, mean the system disk needs a replacement plan: everything in `~/docker` lives on it, and only the nightly backup protects it.
-
-**23. Invidious Postgres into `~/docker`** (or accept the risk: Invidious is used seldom).
-```bash
-cd ~/docker/invidious
-cp -p docker-compose.yml docker-compose.yml.bak-20261028
-grep -n 'postgresdata' docker-compose.yml
-sudo docker compose stop
-sudo mkdir postgresdata && sudo cp -a /var/lib/docker/volumes/invidious_postgresdata/_data/. postgresdata/
-nano docker-compose.yml   # invidious-db: - ./postgresdata:/var/lib/postgresql/data ; drop postgresdata: under top-level volumes:
-sudo docker compose up -d && sudo docker compose logs --tail 20 invidious-db
-```
-Check: log in, and the subscriptions are there. Once a backup has run, `sudo docker volume rm invidious_postgresdata`.
 
 **71. A bigger backup disk** (4 TB), once the script's 85% warning fires. Read-only first: `df -h /mnt/backup-hdd | tail -1`, then `lsblk -o NAME,SIZE,MODEL,LABEL,MOUNTPOINT` to find the new disk. Plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1` (check the device twice: `sdX` changes between boots), and mount it at a temporary path. With the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move -p RequiresMountsFor=/mnt/backup-hdd rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, run `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. Keep the old disk untouched until a nightly run on the new one has passed.
 
@@ -369,15 +357,6 @@ sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml |
 ```
 `Mal` should show `ClientSecret: 0 chars`, or not appear at all.
 
-**20/25. Redlib healthcheck.**
-```bash
-cd ~/docker/redlib && cp -p docker-compose.yml docker-compose.yml.bak-20261028
-grep -n -A6 'healthcheck' docker-compose.yml
-```
-If the compose file has a `healthcheck:` block, delete it. If not (it comes from the image), add `healthcheck: { disable: true }` to both services. Then `sudo docker compose up -d`, and check that `sudo docker ps --filter name=redlib` shows no "(unhealthy)".
-
-**33. Redlib on the published image** (after the home-IP block lifts; pairs well with 20/25, same file). Back up the compose file, set the anchor's `image:` to `quay.io/redlib/redlib:latest`, delete the `build:` block and both `pull_policy:` lines, then `sudo docker compose pull && sudo docker compose up -d`. Check: `sudo docker exec redlib-shreyas redlib --version` is 0.40.0 or later, and `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8943/r/selfhosted` is `200`. Then `sudo docker image rm redlib-local:latest`, and update the service page's Updating section and the runbook (no more "never pull"). Undo: restore the `.bak`, then `build --no-cache` and `up -d`.
-
 **34. CGNAT check** (no change, a fact to record). On the server, `curl -s https://ifconfig.me; echo`; in the ISP's app, the WAN/Internet IP. Compare them by eye and don't paste either one. The same means a public IPv4 (no CGNAT); a `100.64.x.x`–`100.127.x.x` WAN address means CGNAT.
 
 **11. More Kuma monitors** (tick "Kuma Alert" on each):
@@ -386,10 +365,8 @@ If the compose file has a `healthcheck:` block, delete it. If not (it comes from
 - `https://journal.example.com/healthz`
 - `https://ntfyhub.example.com/v1/health`
 - `https://grafana.example.com/api/health`
-- `https://dasha.example.com`, `https://youtube.example.com`, `https://rla.example.com`
+- `https://dasha.example.com`
 - `http://localhost:9917/healthcheck` (Euro-Office)
-
-**26. Invidious:** `grep -n -E 'registration_enabled|popular_enabled' ~/docker/invidious/docker-compose.yml`, set both to `false` once all accounts exist, then `up -d`. Companion: add `reverse_proxy /companion* localhost:8282` above the existing `reverse_proxy` in the Caddyfile's `youtube` block, then validate and reload (`docs/services/caddy.md`). Optional: playback works today.
 
 **32. Slim Nextcloud's server side.** Read-only pre-check first; it decides the rest:
 ```bash

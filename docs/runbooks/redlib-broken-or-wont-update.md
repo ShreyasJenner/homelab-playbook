@@ -1,5 +1,7 @@
 # Redlib is broken or won't update
 
+**Redlib was retired on 2026-12-07** ([Redlib](../services/redlib.md)). This runbook is kept for its incidents, and in case it comes back.
+
 ## Symptom
 
 - Pages fail with "Failed to create OAuth client: expected value at line 1 column 1", "Failed to parse page JSON data", or Reddit 403 errors in the log.

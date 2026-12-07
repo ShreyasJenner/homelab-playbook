@@ -1,7 +1,7 @@
 # Redlib: Reddit refuses the home IP
 
 - **Date:** 2026-10-30
-- **Status:** open (waiting for Reddit to lift the block)
+- **Status:** resolved 2026-12-07, by retiring Redlib (the block itself was never seen to lift)
 - **Service:** Redlib (both instances)
 - **Runbook:** [Redlib is broken or won't update](../runbooks/redlib-broken-or-wont-update.md)
 
@@ -29,9 +29,9 @@ Why Reddit blocked the address isn't known. The home connection has been with th
 
 ## Fix
 
-Not fixed yet. Waiting for Reddit to lift the block, using a public instance meanwhile. A router restart wasn't tried: the ISP usually hands back the same public IP, and `198.51.100.10` isn't reserved in the router yet (follow-up 1).
+Never fixed. Redlib was retired on 2026-12-07 ([Redlib](../services/redlib.md)); whether the block had lifted by then wasn't checked. Until then the fix was to wait for Reddit to lift the block, using a public instance meanwhile. A router restart wasn't tried: the ISP usually hands back the same public IP, and `198.51.100.10` isn't reserved in the router yet (follow-up 1).
 
 Done along the way, and kept:
 - `~/docker/redlib/docker-compose.yml`: `build: context:` changed from `https://github.com/polak14/redlib.git#main` to `https://github.com/redlib-org/redlib.git#main`, then `build --no-cache` and `up -d --force-recreate`. Both instances run v0.40.0. Backup: `docker-compose.yml.bak-20261030`.
 
-To check whether the block has lifted: `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8943/r/selfhosted` on the server returns `200`. A `sudo docker compose restart` first gets a fresh token.
+The check for the block, while Redlib ran: `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8943/r/selfhosted` on the server returned `200` once it lifted, after a `sudo docker compose restart` for a fresh token.

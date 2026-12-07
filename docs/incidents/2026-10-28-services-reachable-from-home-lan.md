@@ -2,7 +2,7 @@
 
 - **Date:** found 2026-10-28
 - **Status:** open
-- **Service:** every service whose container publishes on `0.0.0.0` (most of them; Vaultwarden and invidious-companion bind `127.0.0.1` and are not affected)
+- **Service:** every service whose container publishes on `0.0.0.0` (most of them; Vaultwarden binds `127.0.0.1` and is not affected, as did invidious-companion until Invidious was retired)
 - **Runbook:** none
 
 ## Symptom
@@ -23,9 +23,9 @@ Ports recorded so far (2026-10-28; all published on `0.0.0.0` and `[::]`):
 | `9418` | Memos | not tested | Memos login |
 | `6301`, `6302` | Mindwtr app and cloud | not tested | |
 | `5006` | Actual Budget | not tested | Actual login |
-| `3000` | Invidious | not tested | |
+| `3000` | Invidious | not tested; **closed 2026-12-07** (Invidious retired) | |
 
-Not affected: host-network services behind ufw (Caddy, Uptime Kuma `3001` (tested: times out), Homepage `9640`/`9641` (tested)), and services bound to `127.0.0.1` (Vaultwarden, invidious-companion). The monitoring stack (Grafana plus the four ports with no authentication) is fixed: since 2026-11-03 every one of its ports binds `127.0.0.1` ([monitoring stack](../services/monitoring.md), follow-up 10, done). Caddy and Homepage still reach Grafana on `localhost`.
+Not affected: host-network services behind ufw (Caddy, Uptime Kuma `3001` (tested: times out), Homepage `9640`/`9641` (tested)), and services bound to `127.0.0.1` (Vaultwarden; invidious-companion until 2026-12-07). Redlib's `8943`/`8941` were published on `0.0.0.0` too, and closed on 2026-12-07 when it was retired. The monitoring stack (Grafana plus the four ports with no authentication) is fixed: since 2026-11-03 every one of its ports binds `127.0.0.1` ([monitoring stack](../services/monitoring.md), follow-up 10, done). Caddy and Homepage still reach Grafana on `localhost`.
 
 ## Cause (probable)
 

@@ -2,7 +2,7 @@
 # List follow-ups from FOLLOWUPS.md: the open ones in HOWTO.md's priority order (default), the done ones, or both.
 # Usage: bash .claude/skills/homelab-followups/list.sh [open|done|all]
 # Open: grouped by HOWTO.md section; open ones with no HOWTO.md section come last.
-# Done: in number order, with the date it was done. "Not an issue" items count as done.
+# Done: in number order, with the date it was done. "Not an issue" and "retired" items count as done.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 mode=${1:-open}
@@ -46,10 +46,11 @@ match($0, /^[0-9]+\. /) {
   status[n] = "open"
   if (body ~ /^~~[^~]+~~: *(\*\*)?[Dd]one/ || body ~ /\*\*Done \(/) status[n] = "done"
   else if (body ~ /^~~[^~]+~~: *not an issue/) status[n] = "not an issue"
+  else if (body ~ /^~~[^~]+~~: *(\*\*)?[Rr]etired/) status[n] = "retired"
 
-  # Date done: the last "done (YYYY-MM-DD", else the first date on the line.
+  # Date done: the last "done (YYYY-MM-DD" or "retired (YYYY-MM-DD", else the first date on the line.
   d = ""; rest = body
-  while (match(rest, /[Dd]one \([0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) {
+  while (match(rest, /([Dd]one|[Rr]etired) \([0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) {
     d = substr(rest, RSTART + RLENGTH - 10, 10); rest = substr(rest, RSTART + RLENGTH)
   }
   if (d == "" && match(body, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) d = substr(body, RSTART, 10)
@@ -70,6 +71,7 @@ match($0, /^[0-9]+\. /) {
     else if (body ~ /\*\*Blocked/) tag = " [blocked]"
   }
   if (status[n] == "not an issue") tag = " (not an issue)"
+  if (status[n] == "retired") tag = " (retired)"
   title[n] = t; tagof[n] = tag
 }
 

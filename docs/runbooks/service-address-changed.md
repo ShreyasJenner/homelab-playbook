@@ -13,7 +13,6 @@ When a service moves to a new URL (for example from a `ts.net:<port>` Serve addr
 | Memos | the server URL in each client |
 | ntfy | `NTFY_BASE_URL`; the server URL in the phone app |
 | Nextcloud | `trusted_domains`, `overwrite.cli.url`, `trusted_proxies`; each client's account; Euro-Office's document server address |
-| Invidious | `domain` (and the companion `public_url`) |
 | Uptime Kuma, Homepage | monitors and tiles that use the old address |
 | Caddy | the route itself |
 

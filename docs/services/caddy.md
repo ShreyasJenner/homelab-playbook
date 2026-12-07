@@ -59,12 +59,12 @@ All are `https://<host>.example.com` → `localhost:<port>`.
 | `budget` | 5006 | Actual Budget |
 | `journal` | 9418 | Memos |
 | `ntfyhub` | 10230 | ntfy |
-| `youtube` | 3000 | Invidious |
-| `rla` / `rlb` | 8943 / 8941 | Redlib (`redlib-shreyas` / `redlib-bob`) |
 | `gitea` | 8310 | Gitea web (SSH goes through Tailscale Serve) |
 | `dasha` / `dashb` | 9640 / 9641 | Homepage instances a / b (host network) |
 | `lyrics` | 5411 | LRCGET web (binds `127.0.0.1` only) |
 | `sync` | 8384 | Syncthing GUI (host network, binds `127.0.0.1`; `header_up Host {upstream_hostport}`) |
+
+The `youtube` (Invidious) and `rla` / `rlb` (Redlib) routes were deleted on 2026-12-07, when both were retired (backup `Caddyfile.bak-20261207`). Those names now fall into the `abort`.
 
 Euro-Office (`9917`) has no Caddy route. It's reached only through Funnel `:8443`.
 

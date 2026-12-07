@@ -73,12 +73,11 @@ Default deny incoming, allow outgoing, deny routed. Rules:
 | `2207/tcp` LIMIT | SSH |
 | all traffic on `tailscale0` | the tailnet |
 | `443/tcp on tailscale0` | Caddy |
-| `3407/tcp` from `192.0.2.0/20` | leftover; no current Docker network is in that range |
 | deny `1080/tcp` (v6) | leftover, probably from an abandoned SOCKS/frp attempt |
 
-The leftovers are recorded, not cleaned up.
+The leftovers are recorded, not cleaned up. The exception is `3407/tcp` from `192.0.2.0/20`, Invidious's old Serve port, which was deleted on 2026-12-07 when Invidious was retired (backup `/etc/ufw/user.rules.bak-20261207`).
 
-**ufw doesn't cover ports that Docker publishes.** Docker's own iptables rules come first, so a port published on `0.0.0.0` is reachable from the home LAN at `198.51.100.10:<port>`, bypassing Caddy and Tailscale. Host-network services (Caddy, Uptime Kuma, Homepage) are filtered correctly. So are Vaultwarden, invidious-companion and the [monitoring stack](../services/monitoring.md) (since 2026-11-03), which bind `127.0.0.1`. See the open incident [Tailnet-only services are reachable from the home LAN](../incidents/2026-10-28-services-reachable-from-home-lan.md).
+**ufw doesn't cover ports that Docker publishes.** Docker's own iptables rules come first, so a port published on `0.0.0.0` is reachable from the home LAN at `198.51.100.10:<port>`, bypassing Caddy and Tailscale. Host-network services (Caddy, Uptime Kuma, Homepage) are filtered correctly. So are Vaultwarden and the [monitoring stack](../services/monitoring.md) (since 2026-11-03), which bind `127.0.0.1`. See the open incident [Tailnet-only services are reachable from the home LAN](../incidents/2026-10-28-services-reachable-from-home-lan.md).
 
 ### SSH
 
@@ -111,7 +110,6 @@ Every stack is a Compose project in `~/docker/<stack>/`, with its config and dat
 | `euro-office` | `euro-office` | [Euro-Office](../services/euro-office.md) |
 | `gitea` | `gitea` | [Gitea](../services/gitea.md) |
 | `homepage` | `homepage-homepage-a-1`, `homepage-homepage-b-1` | [Homepage](../services/homepage.md) (one instance per User) |
-| `invidious` | `invidious-invidious-1`, `invidious-companion-1`, `invidious-invidious-db-1` | [Invidious](../services/invidious.md) |
 | `jellyfin` | `jellyfin` | [Jellyfin](../services/jellyfin.md) |
 | `kavita` | `kavita` | [Kavita](../services/kavita.md) |
 | `lrcget` | `lrcget` | [LRCGET web](../services/lrcget.md) (plus `lrcget-fetch.timer` on the host) |
@@ -121,14 +119,13 @@ Every stack is a Compose project in `~/docker/<stack>/`, with its config and dat
 | `navidrome` | `navidrome` | [Navidrome](../services/navidrome.md) |
 | `nextcloud` | `nextcloud_app`, `nextcloud_db` | [Nextcloud](../services/nextcloud.md) |
 | `ntfy` | `ntfy` | [ntfy](../services/ntfy.md) |
-| `redlib` | `redlib-shreyas`, `redlib-bob` | [Redlib](../services/redlib.md) (one instance per User) |
 | `syncthing` | `syncthing` | [Syncthing](../services/syncthing.md) (game saves; host network) |
 | `uptime-kuma` | `uptime-kuma` | [Uptime Kuma](../services/uptime-kuma.md) |
 | `vaultwarden` | `vaultwarden` | [Vaultwarden](../services/vaultwarden.md) |
 
 **Not on this host:** [Sunshine](../services/sunshine.md) (VN streaming to the iPhone) and [ActivityWatch](../services/activitywatch.md) (VN play time) run on [the Surface](surface.md)'s Windows, `laptop-3`.
 
-**Leftovers in `~/docker`** (recorded, not cleaned up): stack folders for retired, evaluated or never-run services (`authentik` ([page](../services/authentik.md)), `collabora` ([page](../services/collabora.md)), `dailytxt`, `donetick` ([page](../services/donetick.md)), `maloja` ([page](../services/maloja.md)), `materialious` ([page](../services/materialious.md)), `onlyoffice` ([page](../services/onlyoffice.md)), `paperless-ngx` ([page](../services/paperless-ngx.md)), `tududi`), `venv/`, `service-list.txt`, and a top-level `docker-compose.yml`. That file (2026-10-04) is only an `include:` list of stack compose files, `jellyfin/docker-compose.yml` among them. No Compose project uses it (`docker compose ls -a` shows every stack from its own folder, verified 2026-11-19), so editing a stack's own file is enough.
+**Leftovers in `~/docker`** (recorded, not cleaned up): stack folders for retired, evaluated or never-run services (`authentik` ([page](../services/authentik.md)), `collabora` ([page](../services/collabora.md)), `dailytxt`, `donetick` ([page](../services/donetick.md)), `invidious` ([page](../services/invidious.md); also its two named volumes, with the accounts), `maloja` ([page](../services/maloja.md)), `materialious` ([page](../services/materialious.md)), `onlyoffice` ([page](../services/onlyoffice.md)), `paperless-ngx` ([page](../services/paperless-ngx.md)), `redlib` ([page](../services/redlib.md)), `tududi`), `venv/`, `service-list.txt`, and a top-level `docker-compose.yml`. That file (2026-10-04) is only an `include:` list of stack compose files, `jellyfin/docker-compose.yml` among them. No Compose project uses it (`docker compose ls -a` shows every stack from its own folder, verified 2026-11-19), so editing a stack's own file is enough.
 
 ### Updating: `~/docker/stacks.sh`
 
@@ -141,7 +138,7 @@ The procedure is in the runbook [Updating containers](../runbooks/updating-conta
 
 Commands: `up` (`up -d`), `stop`, `down`, `restart` (doesn't pick up compose changes; use `up`), `pull`, `update` (`pull`, then `up -d`; after the loop, `docker image prune -f`), `ps`, `logs` (`-f --tail 50`), `list`. With no stack names it acts on the `DEFAULT_STACKS` list in the script. A stack that fails prints `!! <stack> failed` and the loop carries on; the exit code is 1 if anything failed.
 
-Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every live stack (17, with `gitea` and `vaultwarden` added; `materialious` is commented out). `lrcget` was added on 2026-11-03, making 18, and `syncthing` on 2026-11-22, making 19. The same day, unused images (51 GB) and build cache (20 GB) were pruned: `/` went from 170 GB to 104 GB used. The leftover stack folders above no longer have images.
+Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every live stack (17, with `gitea` and `vaultwarden` added; `materialious` is commented out). `lrcget` was added on 2026-11-03, making 18, and `syncthing` on 2026-11-22, making 19. `invidious` and `redlib` were commented out on 2026-12-07, when both were retired, making 20. The same day, unused images (51 GB) and build cache (20 GB) were pruned: `/` went from 170 GB to 104 GB used. The leftover stack folders above no longer have images.
 
 Nothing runs it on a schedule, and the nightly backup only stops and starts containers, so images change only when it's run by hand (verified 2026-12-04, [incident](../incidents/2026-12-04-containers-never-updated-by-backup.md)). On that day, the last broad update had been about 2026-10-30.
 
