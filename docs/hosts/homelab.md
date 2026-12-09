@@ -133,17 +133,20 @@ The procedure is in the runbook [Updating containers](../runbooks/updating-conta
 
 
 ```
-./stacks.sh <command> [stack ...]
+sudo ./stacks.sh <command> [stack ...]
 ```
+
+**Run it with `sudo`.** It calls `docker` itself, and `alice` isn't in the `docker` group (the group has no members, verified 2026-12-08). Without `sudo`, every stack fails with `permission denied while trying to connect to the docker API` ([2026-12-08](../incidents/2026-12-08-stacks-sh-docker-permission-denied.md)). It finds the stacks from its own folder (`ROOT` from `BASH_SOURCE`), so `$HOME` being `/root` under `sudo` doesn't matter.
 
 Commands: `up` (`up -d`), `stop`, `down`, `restart` (doesn't pick up compose changes; use `up`), `pull`, `update` (`pull`, then `up -d`; after the loop, `docker image prune -f`), `ps`, `logs` (`-f --tail 50`), `list`. With no stack names it acts on the `DEFAULT_STACKS` list in the script. A stack that fails prints `!! <stack> failed` and the loop carries on; the exit code is 1 if anything failed.
 
 Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every live stack (17, with `gitea` and `vaultwarden` added; `materialious` is commented out). `lrcget` was added on 2026-11-03, making 18, and `syncthing` on 2026-11-22, making 19. `invidious` and `redlib` were commented out on 2026-12-07, when both were retired, making 20. The same day, unused images (51 GB) and build cache (20 GB) were pruned: `/` went from 170 GB to 104 GB used. The leftover stack folders above no longer have images.
 
-Nothing runs it on a schedule, and the nightly backup only stops and starts containers, so images change only when it's run by hand (verified 2026-12-04, [incident](../incidents/2026-12-04-containers-never-updated-by-backup.md)). On that day, the last broad update had been about 2026-10-30.
+Nothing runs it on a schedule, and the nightly backup only stops and starts containers, so images change only when it's run by hand (verified 2026-12-04, [incident](../incidents/2026-12-04-containers-never-updated-by-backup.md)). On that day, the last broad update had been about 2026-10-30. The next was on 2026-12-08 (follow-up 101): every default stack except `syncthing`, plus a Caddy rebuild ([versions](../runbooks/updating-containers.md#last-run-2026-12-08-follow-up-101)).
 
 Known gaps in the script:
-- Almost every image follows `latest` (Gitea is pinned), so an update can pull a release with breaking config changes.
+- Almost every image follows `latest` (Gitea, Jellyfin `:12` and Nextcloud `:35` are pinned), so an update can pull a release with breaking config changes.
+- Caddy is `build: .`, so `update` doesn't rebuild it ([runbook](../runbooks/updating-containers.md#run)).
 - The prune only takes dangling images. Images of stacks that were stopped for good stay until `sudo docker image prune -a`.
 
 ### Backups

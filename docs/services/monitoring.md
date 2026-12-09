@@ -60,8 +60,8 @@ All six are on the Docker network `monitoring_default` and reach each other by c
 | `grafana` | `grafana/grafana` | `4710 → 3000` | dashboards; data sources `http://prometheus:9090` and `http://loki:3100` | `grafana/data` (uid 472) |
 | `prometheus` | `prom/prometheus` | `9090 → 9090` | scrapes every 15 s; retention 30 days, no size cap (2.3 GB) | `prometheus/data` (uid 65534), `.nobackup` |
 | `node-exporter` | `prom/node-exporter` | not published | host metrics, `node-exporter:9100` | none |
-| `cadvisor` | `gcr.io/cadvisor/cadvisor` | `8186 → 8080` | per-container metrics, `cadvisor:8080`; `privileged` | none |
-| `loki` | `grafana/loki` (3.7.7) | `3517 → 3100` | log store, `auth_enabled: false` | `loki/data` (uid 10001), `.nobackup` |
+| `cadvisor` | `gcr.io/cadvisor/cadvisor` (build of 2025-12-25: this tag doesn't follow releases, follow-up 109) | `8186 → 8080` | per-container metrics, `cadvisor:8080`; `privileged` | none |
+| `loki` | `grafana/loki` (3.7.11 since 2026-12-08) | `3517 → 3100` | log store, `auth_enabled: false` | `loki/data` (uid 10001), `.nobackup` |
 | `alloy` | `grafana/alloy` | `12761 → 12345` | ships logs to Loki | `alloy/data` (read positions, since 2026-11-15) |
 
 **Prometheus:** `prometheus.yml` is plain (no templating). Jobs `prometheus`, `node-exporter` and `cadvisor`, all up. The targets use container ports (`cadvisor:8080`), not host ports ([2026-08-29 incident](../incidents/2026-08-29-cadvisor-dashboards-empty.md)). `/targets` in a browser is a JavaScript page; from a shell use `sudo docker exec prometheus wget -qO- http://localhost:9090/api/v1/targets`.
@@ -87,7 +87,7 @@ It mounts `docker.sock` (ro), `/var/lib/docker/containers`, `/var/log/journal` a
 
 - **Prometheus, Loki, cAdvisor and the Alloy UI have no authentication.** Since 2026-11-03 (follow-up 10) they bind `127.0.0.1` only, so only someone already on the host can reach them. Before that, they and Grafana were open on the home LAN ([LAN-exposure incident](../incidents/2026-10-28-services-reachable-from-home-lan.md)).
 - **Alloy (`docker.sock`) and cAdvisor (`privileged`) are effectively root on the host.** Read-only on the socket doesn't change that.
-- **Everything follows `latest`**, so `stacks.sh update` can pull a Loki or Alloy release with breaking config changes. A Loki 3.x config change has already broken it once ([2026-08-29](../incidents/2026-08-29-loki-crash-loop-compactor-config.md)).
+- **Everything follows `latest`**, so `stacks.sh update` can pull a Loki or Alloy release with breaking config changes. A Loki 3.x config change has already broken it once ([2026-08-29](../incidents/2026-08-29-loki-crash-loop-compactor-config.md)). Loki 4.0 is in release candidates (2026-12-08), so read its notes before the `latest` tag reaches it. Alloy's 1.20 to 1.22 breaking changes were all in `otelcol.*` and `loki.enrich` components, which this config doesn't use. On 2026-12-08 every image here moved except cAdvisor's (follow-up 101; versions in the [runbook](../runbooks/updating-containers.md#last-run-2026-12-08-follow-up-101)).
 
 ## Runbooks
 

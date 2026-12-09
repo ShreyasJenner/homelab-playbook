@@ -7,7 +7,7 @@ Exposure:   tailnet-only (ufw allows 443 only on tailscale0)
 URL:        https://<name>.example.com
 Config:     ~/docker/caddy/ (docker-compose.yml, Caddyfile, data/, config/, .env)
 Depends on: Tailscale (the only way in); the DNS provider's API token; each backend on localhost
-Verified:   2026-10-28
+Verified:   2026-12-08 (image build and version); the rest 2026-10-28
 ```
 
 ## What it's for
@@ -39,7 +39,8 @@ The front door for every tailnet-only service. Each one gets a clean `https://<n
 - **DNS:** `*.example.com` points at the server, and only tailnet devices can reach it.
 - **Certificate:** a wildcard Let's Encrypt certificate through a DNS-01 challenge (`acme_dns <provider> {env.DNS_API_TOKEN}`), so no inbound port is needed. The API token is scoped to this one zone.
 - **Token:** stored in `~/docker/caddy/.env` as `DNS_TOK`. The compose file maps it with `DNS_API_TOKEN: ${DNS_TOK}`. Compose reads `.env` on every recreate, so Caddy always gets it.
-- **Container:** `caddy`, `network_mode: host`, listening on `*:80` and `*:443`. ufw allows only `443/tcp on tailscale0`. The image includes the DNS provider's plugin, built with `xcaddy` from a Dockerfile (unverified, see Gaps).
+- **Container:** `caddy`, `network_mode: host`, listening on `*:80` and `*:443`. ufw allows only `443/tcp on tailscale0`. The image `caddy-caddy` is built from `~/docker/caddy/Dockerfile` (`build: .`, verified 2026-12-08): `caddy:builder` runs `xcaddy build --with github.com/caddy-dns/<provider>`, and the binary is copied into `caddy:latest`. Nothing pins a version, so each rebuild brings the newest Caddy and plugin. v2.11.9 with `dns.providers.<provider>` since 2026-12-08 (follow-up 101; the previous image is tagged `caddy-caddy:pre-20261208`).
+- **Updating:** `stacks.sh update` doesn't rebuild a `build: .` image, so Caddy is rebuilt on its own with `sudo docker compose build --pull && sudo docker compose up -d` ([runbook](../runbooks/updating-containers.md#run)). The 2.11.8 and 2.11.9 breaking changes were in FastCGI and mTLS, neither used here.
 - **Caddyfile:** one wildcard site block. Each service is an `@name host …` matcher plus `reverse_proxy localhost:<port>`. Unmatched hostnames are aborted. `caddy validate` passes, with a formatting warning only.
 
 ### Routes
@@ -90,7 +91,6 @@ A change to the compose file (volumes, env) needs `sudo docker compose up -d` in
 
 ## Gaps
 
-- **How Caddy gets updated.** If the compose file uses `build: .` (the custom image), `stacks.sh update` only pulls and won't rebuild, so Caddy stays on its old version. To check: `grep -n -E 'image:|build:' ~/docker/caddy/docker-compose.yml; ls ~/docker/caddy`. If it's built, the update is `sudo docker compose build --pull && sudo docker compose up -d`.
 - **Uptime Kuma doesn't check Caddy.** Every Kuma monitor uses `localhost`, so a Caddy, certificate or DNS failure wouldn't raise an alert (follow-up 11).
 
 ## Runbooks

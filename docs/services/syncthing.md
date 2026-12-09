@@ -62,7 +62,7 @@ Researched on 2026-11-22: [Research: game save sync](../research/game-save-sync.
 
 ## How it's set up
 
-- **Image:** `syncthing/syncthing:2`. That tag was the same image as `2.1.7` on 2026-11-22. It follows the 2.x line so the server keeps pace with the laptops' SyncTrayzor. The container is `syncthing`, with `hostname: homelab`, which is the device name the laptops see. The image is built `[noupgrade]`, so updates come from `stacks.sh update`. Its Dockerfile has a `HEALTHCHECK` on `/rest/noauth/health`, and the compose file doesn't repeat it. Sources: [README-Docker](https://github.com/syncthing/syncthing/blob/main/README-Docker.md), [Dockerfile](https://github.com/syncthing/syncthing/blob/main/Dockerfile).
+- **Image:** `syncthing/syncthing:2`. That tag was the same image as `2.1.7` on 2026-11-22. It follows the 2.x line so the server keeps pace with the laptops' SyncTrayzor. The container is `syncthing`, with `hostname: homelab`, which is the device name the laptops see. The image is built `[noupgrade]`, so updates come from `stacks.sh update`. Its Dockerfile has a `HEALTHCHECK` on `/rest/noauth/health`, and the compose file doesn't repeat it. Sources: [README-Docker](https://github.com/syncthing/syncthing/blob/main/README-Docker.md), [Dockerfile](https://github.com/syncthing/syncthing/blob/main/Dockerfile). **Not updated on 2026-12-08** with the other stacks: v2.2.0 came out that day, so the server stays on 2.1.7 until follow-up 110.
 - **Environment:**
   - `PUID=1000`/`PGID=1000`: `alice`, who owns the 4 TB disk's folders.
   - `STGUIADDRESS=` (empty): the image's default is `0.0.0.0:8384`. Empty makes the GUI fall back to the config file's `127.0.0.1:8384`.

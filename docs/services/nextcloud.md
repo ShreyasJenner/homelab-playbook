@@ -10,7 +10,7 @@ Config:     ~/docker/nextcloud/ (docker-compose.yml; data/ → /var/www/html, th
 Depends on: nextcloud_db (MariaDB); Tailscale Funnel; the 4 TB HDD (external storage);
             Euro-Office for document editing, over the `office` Docker network
 Per-User:   no; one instance, one account per User (plus admin)
-Verified:   2026-10-28 (config, apps, mounts); 2026-11-05 (2FA, version 35.0.1); 2026-11-18 (trusted_domains,
+Verified:   2026-10-28 (config, apps, mounts); 2026-11-05 (2FA, version 35.0.1); 2026-12-08 (version 35.0.3, image `nextcloud:35`); 2026-11-18 (trusted_domains,
             office network); 2026-11-22 (Surface desktop client, classic sync; external mounts); other compose
             details unverified; 2026-12-06 (permissions of the external folders, `Games` mount); 2026-12-07
             (`www-data` can read all five external mounts)
@@ -132,11 +132,12 @@ Skipping the `chown` caused the [2026-10-06 incident](../incidents/2026-10-06-ne
 
 ## Updating
 
-Through `stacks.sh update` (`nextcloud` is in the default list). Nextcloud doesn't support skipping major versions. If an update fails, check `occ status` and the log before anything else.
+Through `sudo ./stacks.sh update` (`nextcloud` is in the default list). **The image is pinned to its major, `nextcloud:35`** (since 2026-12-08, follow-up 101; it was `:latest`; backup `~/docker/nextcloud/docker-compose.yml.bak-20261208`). Nextcloud doesn't support skipping major versions, so `update` brings 35.x only. To move to 36, read its upgrade notes and check the apps in use (the eurooffice connector, `twofactor_totp`) support it, then change the tag to `nextcloud:36`, one major at a time. The container upgrades itself on start. If an update fails, check `occ status` and the log before anything else.
+
+On 2026-12-08, 35.0.1 → 35.0.3: `occ status` showed `versionstring: 35.0.3`, `maintenance: false`, `needsDbUpgrade: false`, and `drive.example.com` answered with its login redirect.
 
 ## Gaps
 
-- **The update path is unverified.** With `:latest`, a pull can jump a major version.
 - **The background jobs mode** (AJAX, Webcron or cron) has never been checked: `occ config:app:get core backgroundjobs_mode`.
 - The `nextcloud_db` mounts and the image tags. If the tag is `mariadb:10.6`, it isn't on the current supported list, which starts at 10.11 (follow-up 32).
 - **No Redis**, so file locking goes through the database, which is behind the two stale-lock incidents (follow-up 32).

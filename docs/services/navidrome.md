@@ -8,7 +8,7 @@ URL:        https://music.example.com
 Config:     ~/docker/navidrome/ (docker-compose.yml; data/ → /data: database, cache, navidrome.toml)
 Depends on: the music library on the 4 TB HDD (/mnt/hdd-4tb/media/music, read-only)
 Per-User:   no; one instance, an account per User
-Verified:   2026-12-05 (cover art, Last.fm); 2026-11-18 (lyrics); 2026-11-14 (version and album grouping); the rest 2026-10-28
+Verified:   2026-12-08 (version 0.65.0); 2026-12-05 (cover art, Last.fm); 2026-11-18 (lyrics); 2026-11-14 (version and album grouping); the rest 2026-10-28
 ```
 
 ## What it's for
@@ -23,16 +23,17 @@ Synced lyrics (`.lrc` files next to the tracks) were researched on 2026-10-30, a
 
 ## How it's set up
 
-- Image `deluan/navidrome:latest` (0.64.2 on 2026-11-14), port `4533`, networks `navidrome_default` and `music`. `music` is a leftover from Maloja; nothing else is on it.
+- Image `deluan/navidrome:latest` (0.65.0 since 2026-12-08; 0.64.2 on 2026-11-14), port `4533`, networks `navidrome_default` and `music`. `music` is a leftover from Maloja; nothing else is on it.
 - Mounts: `~/docker/navidrome/data → /data`, and `/mnt/hdd-4tb/media/music → /music` (read-only).
 - Settings (env, 2026-10-28):
   - `ND_SCANSCHEDULE=1h`: new albums appear within the hour.
-  - `ND_AGENTS=lastfm`: scrobbling goes to **Last.fm**, configured per account in the UI.
+  - `ND_AGENTS=lastfm`: scrobbling goes to **Last.fm**, configured per account in the UI. Set explicitly, so 0.65.0's new default (`deezer,listenbrainz`) doesn't apply here.
   - `ND_SESSIONTIMEOUT=24h`, `ND_LOGLEVEL=info`, `ND_LYRICSPRIORITY=.lrc,.txt,embedded`.
 - **Albums are grouped by `MUSICBRAINZ_ALBUMID` first**, and by album artist + album + version + release date only when a track has no release ID. That's Navidrome's default since 0.55 (`PID.Album`); there's no `ND_PID_*` override (2026-11-14). So two editions of one album split into two albums, and a track with no disc tag shows under "Disc 0": see the [runbook](../runbooks/navidrome-album-split-or-disc-0.md). A compilation still needs `albumartist="Various Artists"`. Folders don't affect grouping.
 - **Cover art** comes from the album folder first, then from art embedded in a track, then from Last.fm. That's the default `ND_COVERARTPRIORITY`: `cover.*, folder.*, front.*, embedded, external`. So a small `cover.jpg` hides bigger embedded art. By hand: `curl -L https://coverartarchive.org/release/<MUSICBRAINZ_ALBUMID>/front-1200 -o cover.jpg`, then a Quick scan.
 - beets was used for manual tag fixes; its files are now in `/mnt/hdd-4tb/media/beets`. Since 2026-11-14, single fixes are done with `metaflac` on the host.
 - Uptime Kuma checks `http://localhost:4533/ping`.
+- **Since 0.65.0, Recently Added sorts by scan time** (`RecentlyAddedBy=scan`), no longer by the files' oldest birth time. An existing library keeps its album grouping (`PID.Album`) as a per-library override, so album IDs didn't change. Movement numbers need a full scan. The update also fixed several security issues ([0.65.0 notes](https://github.com/navidrome/navidrome/releases/tag/v0.65.0)).
 
 ## Known issues
 

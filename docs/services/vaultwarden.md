@@ -32,7 +32,7 @@ It was on the original wish list for the server. On 2026-06-27 it was compared w
 - **2FA (follow-up 22, done 2026-11-05):** both accounts use an authenticator app (TOTP) and have a recovery code. Verified 2026-11-05 with read-only `sqlite3` queries: one enabled `twofactor` row per user, and `totp_recover` set on both. Vaultwarden can't enforce 2FA server-wide, so a new account has to turn it on itself, under Settings → Security → Two-step login. WebAuthn (passkey or security key) is bound to `DOMAIN`, so it became possible once `DOMAIN` was corrected (follow-up 16, done 2026-11-24). Neither account uses it yet.
   - **The recovery codes are in Proton Drive**, not in Vaultwarden or Nextcloud. The Nextcloud backup codes are in Vaultwarden, so keeping these recovery codes in Nextcloud would lock both services if the phone were lost. Keep them somewhere that needs neither service.
 - Uptime Kuma checks `http://localhost:9734/alive`, with ntfy alerts.
-- **Updates** come through a plain `stacks.sh update`: it's in `DEFAULT_STACKS` since 2026-10-30 (follow-up 12, done). That day's update found nothing newer: the container runs 1.37.4 (image built 2026-10-05), the current `latest`. Verified 2026-10-30.
+- **Updates** come through a plain `stacks.sh update`: it's in `DEFAULT_STACKS` since 2026-10-30 (follow-up 12, done). That day's update found nothing newer: the container ran 1.37.4 (image built 2026-10-05), the current `latest`. Verified 2026-10-30. Run it as `sudo ./stacks.sh update` ([2026-12-08](../incidents/2026-12-08-stacks-sh-docker-permission-denied.md)). On 2026-12-08 it went to 1.37.5 (follow-up 101), and `vault.example.com` answered 200.
 
 ### Clients
 
