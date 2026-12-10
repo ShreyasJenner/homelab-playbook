@@ -20,26 +20,80 @@ cd ~/docker/gitea && sudo docker compose restart gitea
 ```
 Check: a push from the laptop works. Then 2FA under Settings → Security (HTTPS git would then need a token; SSH isn't affected).
 
-**55. `guest`'s grant on `C:\Users\alice`** (the Omen's Windows, PowerShell as `alice`). Read-only first. It shows whether `guest` has the grant anywhere else, and whether any of `guest`'s shortcuts or config point into `alice`'s profile:
+**111. `alice`'s grant on `C:\Users\guest`** (the Omen's Windows). The mirror of follow-up 55, which removed `guest`'s grant on `C:\Users\alice` on 2026-12-10. These blocks are 55's, the ones that worked, turned around. 55 found that removing the grant on the root leaves any entry a file or folder has of its own (OMEN Gaming Hub's WebView2 files had 55), so the change block removes those too. Parse each block before handing it over (incident `docs/incidents/2026-12-10-paste-block-parse-error-ran-nothing.md`).
+
+Pre-check, as `alice`, unelevated (read-only). It shows the grant, any of `alice`'s own entries below the root, and anything in `alice` that uses `guest`'s files. It prints only names:
 ```powershell
 & {
-  icacls C:\Users\alice | Select-String guest
-  Get-ChildItem C:\Users\alice -Recurse -Force -Directory -Depth 3 -ErrorAction SilentlyContinue | ForEach-Object { icacls $_.FullName 2>$null | Select-String 'guest:\(' | Where-Object { $_ -notmatch '\(I\)' } | ForEach-Object { "explicit: $_" } }
-} 2>&1 | Tee-Object "$HOME\fu55-check.txt"
+  "== whoami: $(whoami)"
+  "== C:\Users\guest"; icacls C:\Users\guest
+  $n = 0
+  Get-ChildItem C:\Users\guest -Recurse -Force -Directory -Depth 4 -ErrorAction SilentlyContinue | ForEach-Object {
+    $n++
+    try { $a = Get-Acl -LiteralPath $_.FullName -ErrorAction Stop } catch { return }
+    $e = $a.Access | Where-Object { -not $_.IsInherited -and "$($_.IdentityReference)" -match '\\alice$' }
+    if ($e) { "explicit alice: $($_.FullName) -> $($e.FileSystemRights -join ', ')" }
+    if ($a.AreAccessRulesProtected) { "inheritance cut: $($_.FullName)" }
+  }
+  "folders scanned: $n"
+  "== shortcuts that point into guest's profile"
+  $sh = New-Object -ComObject WScript.Shell
+  Get-ChildItem $HOME, 'C:\Users\Public\Desktop' -Recurse -Force -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {
+    $l = $sh.CreateShortcut($_.FullName)
+    if ("$($l.TargetPath) $($l.Arguments) $($l.WorkingDirectory)" -match 'Users\\guest') { "lnk: $($_.FullName)" }
+  }
+  "== config files that mention Users\guest (names only)"
+  Get-ChildItem $HOME -Recurse -Force -File -Include *.json,*.ini,*.xml,*.config,*.yaml,*.yml,*.toml,.gitconfig,*.ps1,*.cmd,*.bat,*.code-workspace -ErrorAction SilentlyContinue |
+    Where-Object { $_.Length -lt 5MB -and $_.FullName -notmatch '\\node_modules\\' } |
+    Select-String -Pattern 'Users[\\/]+guest' -List | Select-Object -ExpandProperty Path
+  "== user PATH, HKCU Run, scheduled tasks, safe.directory"
+  ([Environment]::GetEnvironmentVariable('Path','User') -split ';') | Where-Object { $_ -match 'Users\\guest' }
+  $r = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -ErrorAction SilentlyContinue
+  if ($r) { $r.PSObject.Properties | Where-Object { "$($_.Value)" -match 'Users\\guest' } | ForEach-Object { "run: $($_.Name)" } }
+  Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { ($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments) $($_.WorkingDirectory)" }) -match 'Users\\guest' } | ForEach-Object { "task: $($_.TaskPath)$($_.TaskName)" }
+  git config --global --get-all safe.directory | Where-Object { $_ -match 'guest' }
+} 2>&1 | Tee-Object "$HOME\fu111-1-precheck.txt"
 ```
-As `guest`, look for anything that uses `alice`'s files (prints only the matching file names):
-```powershell
-& { Get-ChildItem $HOME -Recurse -Force -File -Include *.lnk,*.json,*.ini,*.xml,*.config -ErrorAction SilentlyContinue | Select-String -SimpleMatch 'Users\alice' -List | Select-Object -ExpandProperty Path } 2>&1 | Tee-Object "$HOME\fu55-uses.txt"
-```
-The change (as `alice`). It rewrites the permissions on every file in the profile, so it takes a while:
+The change, as `alice`, elevated. It takes a few minutes. Expect `after: … 0 with alice's SID`. About 18 "Access is denied" lines from the legacy junctions are normal, and `2>$null` hides them:
 ```powershell
 & {
-  icacls C:\Users\alice /save C:\Users\alice\profile-acl.bak-YYYYMMDD.txt /t /c /q
-  icacls C:\Users\alice /remove:g guest
-  icacls C:\Users\alice; icacls C:\Users\alice\Desktop | Select-String guest
-} 2>&1 | Tee-Object "$HOME\fu55-change.txt"
+  $sid = (New-Object Security.Principal.NTAccount 'alice').Translate([Security.Principal.SecurityIdentifier]).Value
+  $pat = $sid + ')'
+  $bak = 'C:\Users\guest\profile-acl.bak-YYYYMMDD.txt'
+  icacls C:\Users\guest /save $bak /t /c /q 2>$null
+  $b = Get-Content $bak -Encoding Unicode
+  $nb = @($b | Select-String -SimpleMatch $pat).Count
+  "backup: $($b.Count / 2) paths, $nb with alice's SID"
+  icacls C:\Users\guest /remove:g alice
+  icacls C:\Users\guest
+  $files = for ($i = 0; $i -lt $b.Count - 1; $i += 2) {
+    if ($b[$i] -eq 'guest') { continue }
+    $own = [regex]::Matches($b[$i+1], '\(A;([^;]*);[^;]*;;;' + [regex]::Escape($sid) + '\)') | Where-Object { $_.Groups[1].Value -notmatch 'ID' }
+    if ($own) { 'C:\Users\' + $b[$i] }
+  }
+  "own alice entries below the root: $(@($files).Count)"
+  foreach ($f in $files) { icacls $f /remove:g alice /q | Out-Null; if ($LASTEXITCODE -ne 0) { "failed: $f" } }
+  $after = "$env:TEMP\fu111-acl-after.txt"
+  icacls C:\Users\guest /save $after /t /c /q 2>$null
+  $a = Get-Content $after -Encoding Unicode
+  $na = @($a | Select-String -SimpleMatch $pat).Count
+  "after: $($a.Count / 2) paths, $na with alice's SID"
+  Remove-Item $after
+} 2>&1 | Tee-Object "$HOME\fu111-2-change.txt"
 ```
-Check: no `guest` line on either. As `guest`, `Get-ChildItem C:\Users\alice` gives "Access is denied", and `ssh homelab` still works from both accounts. Undo: `icacls C:\Users /restore C:\Users\alice\profile-acl.bak-YYYYMMDD.txt /c`. `/save` on a folder stores paths relative to its parent, so the restore runs from `C:\Users`.
+Check, as `alice`, unelevated. The three reads give "Access is denied". `ssh homelab` works from both accounts, `guest`'s through `\AcctBridge\as-guest`:
+```powershell
+& {
+  Set-Location C:\Users\alice\Desktop\gitea\homeserver-repo
+  "== as $(whoami)"
+  foreach ($p in 'C:\Users\guest', 'C:\Users\guest\Desktop', 'C:\Users\guest\.ssh') {
+    try { $null = Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop; "$p : readable" } catch { "$p : $($_.Exception.Message)" }
+  }
+  ssh -o BatchMode=yes homelab 'whoami; hostname'
+  & .\tools\acctbridge-run.ps1 -Target guest -Command "whoami; ssh -o BatchMode=yes homelab 'whoami; hostname'" -TimeoutSec 900
+} 2>&1 | Tee-Object "$HOME\fu111-3-check.txt"
+```
+Undo (elevated): `icacls C:\Users\guest /grant "alice:(OI)(CI)F"`, or for everything, `icacls C:\Users /restore C:\Users\guest\profile-acl.bak-YYYYMMDD.txt /c`. `/save` on a folder stores paths relative to its parent, so the restore runs from `C:\Users`. Once the grant is gone, Claude in `alice` can't read `guest`'s clone of this repo; steps there go through the bridge.
 
 ## 2. Backups
 

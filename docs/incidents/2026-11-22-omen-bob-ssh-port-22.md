@@ -30,4 +30,4 @@ The earlier fix ([2026-11-22](2026-11-22-omen-windows-no-ssh-key.md)) set up onl
 
 ## Found on the way
 
-- **The `guest` grant on `C:\Users\alice` was a mistake** (user). Every folder in bob's profile inherits it, so the dev account can read and change all of it, `AppData` and this repo included. Left for follow-up 55, because something in `guest` might depend on it.
+- **The `guest` grant on `C:\Users\alice` was a mistake** (user). Every folder in bob's profile inherits it, so the dev account can read and change all of it, `AppData` and this repo included. Left for follow-up 55, because something in `guest` might depend on it. **Removed on 2026-12-10** (follow-up 55, done): nothing in `guest` depended on it, and `guest` unelevated now gets "Access is denied" on `C:\Users\alice`. `.ssh` keeps the permissions set here. Verified 2026-12-10.
