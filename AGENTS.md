@@ -48,6 +48,7 @@ Links:
 You can't reach the hosts; the user runs every command and pastes the output back.
 
 - One block per step, wrapped in `{ … } 2>&1 | tee ~/<task>-<step>.txt`. On a laptop's Windows, blocks are PowerShell 5.1: `& { … } 2>&1 | Tee-Object "$HOME\<task>-<step>.txt"`, with "elevated" stated when a block needs it. Keep checks read-only. A change goes in its own block.
+- Parse every PowerShell block before handing it over. Pass its text, in a single-quoted here-string, to `[System.Management.Automation.Language.Parser]::ParseInput` in Windows PowerShell 5.1 (`powershell.exe`, the blocks' parser). It runs nothing. Hand the block over once it reports no errors. A block that fails to parse runs nothing at all ([incident](docs/incidents/2026-12-10-paste-block-parse-error-ran-nothing.md)).
 - Put `sudo` before every `docker` command.
 - Print only the line or variable you need: `grep` for the key, or `grep -o` for the match. `.env` files, `app.ini`, a container's environment, `ntfy token list` and Uptime Kuma's `notification.config` all hold secrets, so they are only ever filtered, never shown whole.
 - A change starts with a dated backup (`cp -p <file> <file>.bak-YYYYMMDD`) and ends with an undo line.

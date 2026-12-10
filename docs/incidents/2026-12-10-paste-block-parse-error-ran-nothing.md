@@ -23,4 +23,4 @@ PowerShell 5.1's parser read the `)` inside `"$sid)"` as the end of the subexpre
 
 The counts went into variables first (`$pat = $sid + ')'`, `$nb = @($b | Select-String -SimpleMatch $pat).Count`), and the string only expanded `$nb`. Before the block was handed over again, its text was checked with `[System.Management.Automation.Language.Parser]::ParseInput(…)`, which only parses: `no parse errors`. The rerun did what it was meant to.
 
-From then on, each block in that session was parse-checked the same way before it was handed over. To check a block, put its text in a single-quoted here-string and pass it to `ParseInput`. It prints errors with line and column, and runs nothing.
+From then on, each block in that session was parse-checked the same way before it was handed over. Since 2026-12-10 it's a rule for every PowerShell block, in `AGENTS.md` § Paste blocks.

@@ -267,6 +267,7 @@ Follow-up 103. Caller `guest`, target `alice`, on Windows 11 Home Single Languag
   - **Task:** S4U as `guest`, Ready. Its DACL is the same as `as-alice`'s with the two accounts swapped: `FRFX` for `alice`'s SID, `FR` for `guest`'s.
   - **Steps:** two ran from `alice` unelevated, with `-TimeoutSec 900` (`fu55-5-uses-via-bridge.txt`, `fu55-8-check.txt`). Each step ran as `desktop-pc\guest`, Administrators deny-only, Medium, and ended `status=ok … utility=C:\Windows\System32\WindowsPowerShell\v1.0 temp=…\as-guest\tmp`. `ssh homelab` and Ludusavi worked from them.
   - Undo (elevated): `Unregister-ScheduledTask -TaskPath '\AcctBridge\' -TaskName 'as-guest' -Confirm:$false; Remove-Item -LiteralPath 'C:\ProgramData\AcctBridge\as-guest' -Recurse -Force`.
+  - The `fu55-*.txt` outputs named here were deleted on 2026-12-10, once recorded.
 
 **Results:**
 
