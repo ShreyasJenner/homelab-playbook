@@ -16,3 +16,5 @@ Not confirmed. The console output wasn't captured. The block had parsed clean as
 ## Fix
 
 The same block, saved by Claude as a file it had parsed, was run with `& '<path>\fu111-5.ps1'` from an unelevated PowerShell as `alice`. It ran, and the output file appeared. The rest of the session's blocks were run the same way.
+
+The `fu111-*.txt` outputs named here were deleted on 2026-12-10, once recorded.

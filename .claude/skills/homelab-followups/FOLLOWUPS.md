@@ -227,7 +227,7 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
       - The parse check ran the pre-check (incident above).
       - A pasted block with a here-string ran nothing. It was run from a saved file instead (incident `docs/incidents/2026-12-10-pasted-block-with-here-string-ran-nothing.md`, new runbook `docs/runbooks/paste-block-ran-nothing.md`).
     - **Found:** grants to groups and owners weren't checked in the other profiles (follow-up 112).
-    - Pages: `docs/research/second-windows-account-commands.md`, `docs/services/syncthing.md`.
+    - Pages: `docs/research/second-windows-account-commands.md`, `docs/services/syncthing.md`. The `fu111-*.txt` outputs named above (in `C:\Users\alice`) were deleted on 2026-12-10, once recorded. The ACL backups in guest's profile are kept.
 112. **Grants to groups and owners in the other laptop profiles** (found in follow-up 111, 2026-12-10). 111 found that an SID count misses entries of a folder's own for `BUILTIN\Users`, Authenticated Users, Everyone or INTERACTIVE, and objects owned by the other account, whose owner can rewrite their ACLs. Follow-up 55 counted only `guest`'s SID in `alice`'s profile on the Omen. The Surface's two profiles were never scanned. Scan `alice`'s profile on the Omen, and `alice`'s and `ShreyasJenner`'s on the Surface, then close what's found the way 111 did. Drafted in `HOWTO.md`. Pages: `docs/research/second-windows-account-commands.md`, `docs/incidents/2026-12-10-guest-desktop-open-to-alice.md`.
 
 Retracted: the "Caddy token trap". The token is in `~/docker/caddy/.env` as `DNS_TOK`, mapped to `DNS_API_TOKEN`.

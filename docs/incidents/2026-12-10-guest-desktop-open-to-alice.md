@@ -38,3 +38,5 @@ As `alice` elevated (`C:\Users\alice\fu111-6-fix.txt`):
   - Owners: `Get-Content C:\Users\guest\acl-bak-20261210-fu111\alice-owned.txt | ForEach-Object { icacls $_ /setowner alice /q }`.
 
 Follow-up 55 counted only `guest`'s SID in `alice`'s profile, so grants to groups and owners there weren't checked. That's follow-up 112, with the Surface's two profiles.
+
+The `fu111-*.txt` outputs named here were deleted on 2026-12-10, once recorded.

@@ -16,3 +16,5 @@ Claude saved the block to a file, then ran `powershell.exe -Command '<parse scri
 ## Fix
 
 The later blocks were parsed only as text, in Claude's PowerShell tool (Windows PowerShell 5.1): either in a single-quoted here-string, or read with `[IO.File]::ReadAllText('<path>')` inside the same process and handed to `[System.Management.Automation.Language.Parser]::ParseInput`. Blocks that hand a step to AcctBridge had their inner here-string parsed too. No path or block text goes after `powershell.exe -Command` as an argument.
+
+The `fu111-*.txt` outputs named here were deleted on 2026-12-10, once recorded.
