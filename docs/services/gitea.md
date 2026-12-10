@@ -10,9 +10,11 @@ URL:        https://gitea.example.com
 Config:     ~/docker/gitea/ (docker-compose.yml; .env: LOCAL_WEBSERVER_PORT=8310, LOCAL_SSH_PORT=8312, UID, GID;
             gitea/ → /data; app.ini at ~/docker/gitea/gitea/gitea/conf/app.ini — never cat it, it holds secrets)
 Depends on: Caddy (web); Tailscale Serve (SSH); SQLite (built in)
-Per-User:   yes; two accounts, ShreyasJenner (admin, 2FA off) and bob, which can push to
-            ShreyasJenner/homeserver-repo (Source: ssh -T and push --dry-run, 2026-11-28)
-Verified:   2026-11-28 (accounts, SSH from the Surface's Windows); the rest 2026-10-28
+Per-User:   yes; two accounts, ShreyasJenner (admin) and bob, which can push to
+            ShreyasJenner/homeserver-repo (Source: ssh -T and push --dry-run, 2026-11-28). Both use TOTP 2FA
+            (since 2026-12-10); each scratch token is in Vaultwarden
+Verified:   2026-12-10 (app.ini [server], 2FA, SSH, clone URLs); 2026-11-28 (accounts, SSH from the
+            Surface's Windows); the rest 2026-10-28
 ```
 
 ## What it's for
@@ -22,9 +24,12 @@ Hosting personal Git repos, including this Playbook.
 ## How it's set up
 
 - Image **`docker.gitea.com/gitea:28.2.0`, pinned**, so `stacks.sh update` won't change it until the tag is edited. `restart: always`, network `gitea_gitea`.
+- The compose service is **`server`** and the container is **`gitea`**: use `sudo docker compose exec server …` from `~/docker/gitea`, or `sudo docker exec gitea …` ([2026-12-10](../incidents/2026-12-10-gitea-precheck-wrong-compose-service.md)). Nothing in the compose file, `.env` or the container's environment sets a `GITEA__…` variable (2026-12-10), so `app.ini` is the only source of settings.
 - `USER_UID`/`USER_GID` 1000. Mounts: `~/docker/gitea/gitea → /data`, plus `/etc/timezone` and `/etc/localtime` read-only.
 - Ports: `8310 → 3000` (web) and `8312 → 22` (the image's own SSH server).
-- **`app.ini` `[server]`** (2026-10-28): `DOMAIN = gitea`, `ROOT_URL = https://gitea`, `HTTP_PORT = 3000`, `SSH_LISTEN_PORT = 22`, `DISABLE_SSH = false`. `SSH_DOMAIN` and `SSH_PORT` aren't set, so they default to `gitea` and `22`.
+- **`app.ini` `[server]`** (2026-12-10, follow-up 18): `DOMAIN = gitea.example.com`, `SSH_DOMAIN = gitea`, `ROOT_URL = https://gitea.example.com/`, `HTTP_PORT = 3000`, `SSH_LISTEN_PORT = 22`, `DISABLE_SSH = false`. `SSH_PORT` isn't set, so it defaults to `22`. `SSH_DOMAIN` defaults to `DOMAIN`, so it's pinned to `gitea`: the SSH clone URL has to stay `git@gitea:…` to work with the alias below. The startup log shows `AppURL(ROOT_URL): https://gitea.example.com/`, and the OIDC issuer (`/.well-known/openid-configuration`) follows it. The backup from before the change is `app.ini.bak-20261210`.
+- Before that change, `ROOT_URL` was `http://homelab.tail0000.ts.net:8310` with `DOMAIN = gitea`, not the `https://gitea` recorded on 2026-10-28. `app.ini` was last written on 2026-10-30 at 15:24, and nothing in the Playbook says why.
+- This Gitea version builds a page's links from the request's host, so a page fetched from `localhost:8310` shows `http://localhost` links whatever `ROOT_URL` says. `ROOT_URL` still sets the clone URLs and the OIDC issuer.
 - `[service]`: `DISABLE_REGISTRATION = true`, `REQUIRE_SIGNIN_VIEW = true`. `DB_TYPE = sqlite3`.
 - **Gitea writes env settings into `app.ini`.** Removing an env var from compose doesn't undo it; edit `app.ini` and restart ([2026-10-24](../incidents/2026-10-24-gitea-down-after-app-ini-edits.md)).
 - Health: `https://gitea.example.com/api/healthz` returns `"status": "pass"`. Uptime Kuma doesn't monitor Gitea.
@@ -45,7 +50,7 @@ Host gitea
 
 Add `IdentitiesOnly yes` if the agent offers the wrong key first. Gitea's SSH host key is ED25519 `SHA256:hETaxYMDaj+6pies2qmI9XuT8KSlVAfAuFveAUTyj8I` (checked from `/data/ssh` in the container, 2026-11-28). Check it before trusting a new client's first connection.
 
-Clients using the alias:
+The repo page shows `git@gitea:ShreyasJenner/homeserver-repo.git` as its SSH clone URL (checked 2026-12-10). Clients using the alias:
 
 | Client | Key in Gitea | Gitea account |
 |---|---|---|
@@ -53,14 +58,14 @@ Clients using the alias:
 | The Surface's Windows, account `alice` | `alice@laptop-3` (`~/.ssh/id_gitea`, since 2026-11-28) | bob |
 | The Surface's Windows, account `ShreyasJenner` | `ShreyasJenner@laptop-3` (`~/.ssh/id_gitea`, since 2026-11-28) | ShreyasJenner |
 
-**Use SSH rather than HTTPS on clients with Git Credential Manager.** Over HTTPS, GCM signs in with Gitea OAuth on its own, and the first push more than an hour after the last one fails ([2026-11-28](../incidents/2026-11-28-gitea-first-https-push-fails.md)).
+**Use SSH rather than HTTPS on clients with Git Credential Manager.** Over HTTPS, GCM signs in with Gitea OAuth on its own, and the first push more than an hour after the last one fails ([2026-11-28](../incidents/2026-11-28-gitea-first-https-push-fails.md)). The Omen's `alice` clone of `homeserver-repo` is still on HTTPS (follow-up 88). Its `~/.gitconfig` sets `credential.https://gitea.example.com.provider generic`, and Windows Credential Manager holds OAuth entries for it (user `OAUTH_USER`, plus a refresh token), not a password (2026-12-10).
+
+**2FA and git:** SSH isn't affected. GCM's OAuth sign-in goes through the browser, which asks for the code. Git or API access with an account's plain password no longer works, and needs an access token instead.
 
 **Push identity:** the SSH key decides which Gitea account a push is credited to. Commit authorship comes from `user.name`/`user.email`. A per-remote identity is set with `[includeIf "hasconfig:remote.*.url:git@gitea:*/**"]` → `~/.gitconfig-gitea` (git 2.36 or newer; the block goes after the default `[user]`). Check with `git config --show-origin user.email`.
 
 ## Known issues
 
-- **`ROOT_URL = https://gitea`** is wrong behind Caddy. The HTTPS clone URL and any absolute links Gitea generates point at `https://gitea/`. It should be `https://gitea.example.com/`, with `DOMAIN = gitea.example.com` (follow-up 18).
-- **2FA is off** on the only account.
 - Registration is off, so accounts are made by the admin.
 - **HTTPS clones that use Git Credential Manager** fail on the first push after an hour: "Failed to authenticate user", and the retry works. GCM's OAuth access token from Gitea expires after 1 h, and GCM doesn't check its age. Use SSH ([runbook](../runbooks/gitea-https-push-fails-authentication.md)).
 
@@ -77,3 +82,4 @@ Clients using the alias:
 - [2026-10-22: SSH clone closed the connection](../incidents/2026-10-22-gitea-ssh-clone-connection-closed.md)
 - [2026-10-24: Gitea down after `app.ini` edits](../incidents/2026-10-24-gitea-down-after-app-ini-edits.md)
 - [2026-11-28: The first HTTPS push fails, and the retry works](../incidents/2026-11-28-gitea-first-https-push-fails.md)
+- [2026-12-10: A pre-check used the wrong compose service name](../incidents/2026-12-10-gitea-precheck-wrong-compose-service.md)

@@ -18,4 +18,4 @@ Trying to change the clone URL from `git@localhost` to `git@gitea` took the web 
 
 ## Fix
 
-Edited `app.ini` and restarted. On 2026-10-28 it has `HTTP_PORT = 3000`, `DOMAIN = gitea` and `ROOT_URL = https://gitea`. The last one is still wrong behind Caddy (follow-up 18).
+Edited `app.ini` and restarted. On 2026-10-28 it has `HTTP_PORT = 3000`, `DOMAIN = gitea` and `ROOT_URL = https://gitea`. The last one was still wrong behind Caddy. By 2026-12-10 it was `http://homelab.tail0000.ts.net:8310` (`app.ini` was last written on 2026-10-30), and follow-up 18 set it that day to `https://gitea.example.com/`, with `DOMAIN = gitea.example.com` and `SSH_DOMAIN = gitea`.

@@ -10,16 +10,6 @@ sudo grep -rno '198\.51\.100\.10:[0-9]*' ~/docker --include='*.yml' --include='*
 ```
 Check each stack: its Caddy URL loads and its Kuma monitor stays green. When everything is done, the LAN-exposure incident can be resolved.
 
-**18. Gitea URLs and 2FA.** `SSH_DOMAIN` defaults to `DOMAIN`, so pin it to `gitea` to keep the `git@gitea:` alias URLs working.
-```bash
-F=~/docker/gitea/gitea/gitea/conf/app.ini
-sudo cp -p $F $F.bak-20261028
-sudo nano $F     # [server]: ROOT_URL = https://gitea.example.com/ , DOMAIN = gitea.example.com , SSH_DOMAIN = gitea
-sudo grep -n -E '^(ROOT_URL|DOMAIN|SSH_DOMAIN|SSH_PORT) ' $F    # app.ini holds secrets: grep only these
-cd ~/docker/gitea && sudo docker compose restart gitea
-```
-Check: a push from the laptop works. Then 2FA under Settings → Security (HTTPS git would then need a token; SSH isn't affected).
-
 **112. Grants to groups and owners in the other laptop profiles.** Follow-up 111 found two kinds of opening in guest's profile on the Omen that an SID count misses: an entry of its own for `BUILTIN\Users` (Desktop had Modify), and objects owned by the other account, whose owner can rewrite their ACLs (incident `docs/incidents/2026-12-10-guest-desktop-open-to-alice.md`). Follow-up 55 checked only `guest`'s SID in `alice`'s profile. Scan three profiles: `alice`'s on the Omen (other account `guest`), and on the Surface both `alice`'s (other `ShreyasJenner`) and `ShreyasJenner`'s (other `alice`). Run the scan in each account on its own profile, unelevated, with `$other` set. It's read-only and prints only paths and entries. Save it as a `.ps1` file and run it with `& '<path>'`: pasting can break a long block (runbook `docs/runbooks/paste-block-ran-nothing.md`).
 ```powershell
 & {
