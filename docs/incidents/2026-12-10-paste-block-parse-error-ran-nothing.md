@@ -3,7 +3,7 @@
 - **Date:** 2026-12-10
 - **Status:** resolved
 - **Service:** none (a PowerShell 5.1 paste block on the Omen's Windows, `desktop-pc`, run as `alice` elevated)
-- **Runbook:** none (first occurrence)
+- **Runbook:** [A paste block was run but left no output](../runbooks/paste-block-ran-nothing.md)
 
 ## Symptom
 

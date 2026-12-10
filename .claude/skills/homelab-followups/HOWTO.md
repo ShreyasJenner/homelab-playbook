@@ -20,80 +20,41 @@ cd ~/docker/gitea && sudo docker compose restart gitea
 ```
 Check: a push from the laptop works. Then 2FA under Settings → Security (HTTPS git would then need a token; SSH isn't affected).
 
-**111. `alice`'s grant on `C:\Users\guest`** (the Omen's Windows). The mirror of follow-up 55, which removed `guest`'s grant on `C:\Users\alice` on 2026-12-10. These blocks are 55's, the ones that worked, turned around. 55 found that removing the grant on the root leaves any entry a file or folder has of its own (OMEN Gaming Hub's WebView2 files had 55), so the change block removes those too. Parse each block before handing it over (incident `docs/incidents/2026-12-10-paste-block-parse-error-ran-nothing.md`).
-
-Pre-check, as `alice`, unelevated (read-only). It shows the grant, any of `alice`'s own entries below the root, and anything in `alice` that uses `guest`'s files. It prints only names:
+**112. Grants to groups and owners in the other laptop profiles.** Follow-up 111 found two kinds of opening in guest's profile on the Omen that an SID count misses: an entry of its own for `BUILTIN\Users` (Desktop had Modify), and objects owned by the other account, whose owner can rewrite their ACLs (incident `docs/incidents/2026-12-10-guest-desktop-open-to-alice.md`). Follow-up 55 checked only `guest`'s SID in `alice`'s profile. Scan three profiles: `alice`'s on the Omen (other account `guest`), and on the Surface both `alice`'s (other `ShreyasJenner`) and `ShreyasJenner`'s (other `alice`). Run the scan in each account on its own profile, unelevated, with `$other` set. It's read-only and prints only paths and entries. Save it as a `.ps1` file and run it with `& '<path>'`: pasting can break a long block (runbook `docs/runbooks/paste-block-ran-nothing.md`).
 ```powershell
 & {
-  "== whoami: $(whoami)"
-  "== C:\Users\guest"; icacls C:\Users\guest
-  $n = 0
-  Get-ChildItem C:\Users\guest -Recurse -Force -Directory -Depth 4 -ErrorAction SilentlyContinue | ForEach-Object {
-    $n++
-    try { $a = Get-Acl -LiteralPath $_.FullName -ErrorAction Stop } catch { return }
-    $e = $a.Access | Where-Object { -not $_.IsInherited -and "$($_.IdentityReference)" -match '\\alice$' }
-    if ($e) { "explicit alice: $($_.FullName) -> $($e.FileSystemRights -join ', ')" }
-    if ($a.AreAccessRulesProtected) { "inheritance cut: $($_.FullName)" }
+  $other = '<other account>'
+  "== $(whoami) on $env:COMPUTERNAME, profile $env:USERPROFILE, other account $other"
+  $os = (New-Object Security.Principal.NTAccount $other).Translate([Security.Principal.SecurityIdentifier]).Value
+  $pat = $os + ')'
+  $tmp = "$env:USERPROFILE\fu112-acl.txt"
+  icacls $env:USERPROFILE /save $tmp /t /c /q 2>$null | Out-Null
+  $b = Get-Content $tmp -Encoding Unicode
+  Remove-Item $tmp
+  $no = @($b | Select-String -SimpleMatch $pat).Count
+  "paths saved: $($b.Count / 2), with $other's SID: $no"
+  "== allow entries of their own for Users, Authenticated Users, Everyone, INTERACTIVE or $other"
+  $hits = @{}
+  for ($k = 0; $k -lt $b.Count - 1; $k += 2) {
+    foreach ($m in [regex]::Matches($b[$k+1], '\(A;([^;]*);([^;]*);[^;]*;[^;]*;([^)]*)\)')) {
+      if ($m.Groups[1].Value -match 'ID') { continue }
+      if ($m.Groups[3].Value -notin @('BU', 'AU', 'WD', 'IU', $os)) { continue }
+      $key = "$($m.Groups[3].Value) $($m.Groups[2].Value)"
+      if (-not $hits[$key]) { $hits[$key] = New-Object System.Collections.ArrayList }
+      [void]$hits[$key].Add($b[$k])
+    }
   }
-  "folders scanned: $n"
-  "== shortcuts that point into guest's profile"
-  $sh = New-Object -ComObject WScript.Shell
-  Get-ChildItem $HOME, 'C:\Users\Public\Desktop' -Recurse -Force -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {
-    $l = $sh.CreateShortcut($_.FullName)
-    if ("$($l.TargetPath) $($l.Arguments) $($l.WorkingDirectory)" -match 'Users\\guest') { "lnk: $($_.FullName)" }
+  foreach ($key in $hits.Keys) { "$key : $($hits[$key].Count) paths, e.g."; $hits[$key] | Select-Object -First 8 | ForEach-Object { "    $_" } }
+  "== owned by $other"
+  $cur = ''; $n = 0
+  cmd /c "dir /s /q /a `"$env:USERPROFILE`"" 2>$null | ForEach-Object {
+    if ($_ -match '^ Directory of (.*)$') { $cur = $Matches[1] }
+    elseif ($_ -match ('\\' + [regex]::Escape($other) + '\s+(.+)$') -and $Matches[1] -ne '..') { $n++; if ($n -le 25) { "$cur | $($Matches[1])" } }
   }
-  "== config files that mention Users\guest (names only)"
-  Get-ChildItem $HOME -Recurse -Force -File -Include *.json,*.ini,*.xml,*.config,*.yaml,*.yml,*.toml,.gitconfig,*.ps1,*.cmd,*.bat,*.code-workspace -ErrorAction SilentlyContinue |
-    Where-Object { $_.Length -lt 5MB -and $_.FullName -notmatch '\\node_modules\\' } |
-    Select-String -Pattern 'Users[\\/]+guest' -List | Select-Object -ExpandProperty Path
-  "== user PATH, HKCU Run, scheduled tasks, safe.directory"
-  ([Environment]::GetEnvironmentVariable('Path','User') -split ';') | Where-Object { $_ -match 'Users\\guest' }
-  $r = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -ErrorAction SilentlyContinue
-  if ($r) { $r.PSObject.Properties | Where-Object { "$($_.Value)" -match 'Users\\guest' } | ForEach-Object { "run: $($_.Name)" } }
-  Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { ($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments) $($_.WorkingDirectory)" }) -match 'Users\\guest' } | ForEach-Object { "task: $($_.TaskPath)$($_.TaskName)" }
-  git config --global --get-all safe.directory | Where-Object { $_ -match 'guest' }
-} 2>&1 | Tee-Object "$HOME\fu111-1-precheck.txt"
+  "owned by ${other}: $n"
+} 2>&1 | Tee-Object "$HOME\fu112-1-scan.txt"
 ```
-The change, as `alice`, elevated. It takes a few minutes. Expect `after: … 0 with alice's SID`. About 18 "Access is denied" lines from the legacy junctions are normal, and `2>$null` hides them:
-```powershell
-& {
-  $sid = (New-Object Security.Principal.NTAccount 'alice').Translate([Security.Principal.SecurityIdentifier]).Value
-  $pat = $sid + ')'
-  $bak = 'C:\Users\guest\profile-acl.bak-YYYYMMDD.txt'
-  icacls C:\Users\guest /save $bak /t /c /q 2>$null
-  $b = Get-Content $bak -Encoding Unicode
-  $nb = @($b | Select-String -SimpleMatch $pat).Count
-  "backup: $($b.Count / 2) paths, $nb with alice's SID"
-  icacls C:\Users\guest /remove:g alice
-  icacls C:\Users\guest
-  $files = for ($i = 0; $i -lt $b.Count - 1; $i += 2) {
-    if ($b[$i] -eq 'guest') { continue }
-    $own = [regex]::Matches($b[$i+1], '\(A;([^;]*);[^;]*;;;' + [regex]::Escape($sid) + '\)') | Where-Object { $_.Groups[1].Value -notmatch 'ID' }
-    if ($own) { 'C:\Users\' + $b[$i] }
-  }
-  "own alice entries below the root: $(@($files).Count)"
-  foreach ($f in $files) { icacls $f /remove:g alice /q | Out-Null; if ($LASTEXITCODE -ne 0) { "failed: $f" } }
-  $after = "$env:TEMP\fu111-acl-after.txt"
-  icacls C:\Users\guest /save $after /t /c /q 2>$null
-  $a = Get-Content $after -Encoding Unicode
-  $na = @($a | Select-String -SimpleMatch $pat).Count
-  "after: $($a.Count / 2) paths, $na with alice's SID"
-  Remove-Item $after
-} 2>&1 | Tee-Object "$HOME\fu111-2-change.txt"
-```
-Check, as `alice`, unelevated. The three reads give "Access is denied". `ssh homelab` works from both accounts, `guest`'s through `\AcctBridge\as-guest`:
-```powershell
-& {
-  Set-Location C:\Users\alice\Desktop\gitea\homeserver-repo
-  "== as $(whoami)"
-  foreach ($p in 'C:\Users\guest', 'C:\Users\guest\Desktop', 'C:\Users\guest\.ssh') {
-    try { $null = Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop; "$p : readable" } catch { "$p : $($_.Exception.Message)" }
-  }
-  ssh -o BatchMode=yes homelab 'whoami; hostname'
-  & .\tools\acctbridge-run.ps1 -Target guest -Command "whoami; ssh -o BatchMode=yes homelab 'whoami; hostname'" -TimeoutSec 900
-} 2>&1 | Tee-Object "$HOME\fu111-3-check.txt"
-```
-Undo (elevated): `icacls C:\Users\guest /grant "alice:(OI)(CI)F"`, or for everything, `icacls C:\Users /restore C:\Users\guest\profile-acl.bak-YYYYMMDD.txt /c`. `/save` on a folder stores paths relative to its parent, so the restore runs from `C:\Users`. Once the grant is gone, Claude in `alice` can't read `guest`'s clone of this repo; steps there go through the bridge.
+Expected noise, left alone in 111: `AU`/`WD` on `AppData\Local\Packages\*\AC\…` (app containers), `BU` read on `AppData\Local\Microsoft\Windows\SFAP` and on a per-user VS Code install, and `WD` read on `.ssh\*.pub`. Anything else with write rights (`M`, `F`, `FA`, `GA`, `0x1301bf`), any entry for `$other`, and any object `$other` owns is an opening. The change is follow-up 111's block 6: elevated, `icacls <path> /save` backups of each folder plus a list of the owned paths, then `icacls <path> /remove:g *S-1-5-32-545` (Users), `*S-1-5-11` (Authenticated Users), `*S-1-1-0` (Everyone) or `*S-1-5-4` (INTERACTIVE), and `icacls <path> /setowner <account> /q` for each owned path. Ask before changing an app's own folder (Riot, Cheat Engine and the like). Check: as `$other`, unelevated, through AcctBridge or signed in, each path is "Access is denied", and the owner of the profile still reads it. Undo: `icacls <parent> /restore <backup> /c` from the folder's parent, and `/setowner <other account>` from the list.
 
 ## 2. Backups
 
