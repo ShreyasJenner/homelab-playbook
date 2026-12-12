@@ -9,7 +9,7 @@ Follow-ups to work on: $ARGUMENTS
 
 Follow-ups are homelab changes, not Playbook writing. Their status lives in [`FOLLOWUPS.md`](FOLLOWUPS.md). The drafted commands for each open one are in [`HOWTO.md`](HOWTO.md), in priority order. Paste blocks, secrets, page templates and commits follow `AGENTS.md`.
 
-**Listing.** [`list.sh`](list.sh) prints the follow-ups from those two files: `open` (the default) in HOWTO.md's order and grouped by its sections, `done` with the date each was done, or `all`. Run it from the repo root with `bash .claude/skills/homelab-followups/list.sh [open|done|all]`. If the arguments above start with `list`, run it with the word after `list`, show its output verbatim, and stop.
+**Listing.** [`list.sh`](list.sh) prints the follow-ups from those two files: `open` (the default) grouped by HOWTO.md's sections, in number order within each (HOWTO.md itself keeps the priority order), `done` with the date each was done, or `all`. Run it from the repo root with `bash .claude/skills/homelab-followups/list.sh [open|done|all]`. If the arguments above start with `list`, run it with the word after `list`, show its output verbatim, and stop.
 
 ## Steps
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# List follow-ups from FOLLOWUPS.md: the open ones in HOWTO.md's priority order (default), the done ones, or both.
+# List follow-ups from FOLLOWUPS.md: the open ones by HOWTO.md section (default), the done ones, or both.
 # Usage: bash .claude/skills/homelab-followups/list.sh [open|done|all]
-# Open: grouped by HOWTO.md section; open ones with no HOWTO.md section come last.
+# Open: grouped by HOWTO.md section, sections in HOWTO.md's order, numbers ascending within each;
+# open ones with no HOWTO.md section come last, also ascending.
 # Done: in number order, with the date it was done. "Not an issue" and "retired" items count as done.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -20,6 +21,15 @@ function shorten(s) {
   if (length(s) <= width) return s
   s = substr(s, 1, width - 1); sub(/[^ -~]+$/, "", s)
   return s "…"
+}
+
+# Insertion sort of a[1..m] as numbers (+0, since array keys from "for (n in …)" are strings).
+function sortnums(a, m,   i, j, v) {
+  for (i = 2; i <= m; i++) {
+    v = a[i] + 0
+    for (j = i - 1; j >= 1 && a[j] + 0 > v; j--) a[j + 1] = a[j]
+    a[j + 1] = v
+  }
 }
 
 { sub(/\r$/, "") }
@@ -79,22 +89,23 @@ END {
   for (i = 1; i <= nid; i++) if (status[ids[i]] == "open") nopen++; else ndone++
 
   if (mode == "open" || mode == "all") {
-    printf "Open follow-ups (%d), in HOWTO.md priority order:\n", nopen
-    for (n in rank) byrank[rank[n]] = n
-    last = -1
-    for (r = 1; r <= nrank; r++) {
-      n = byrank[r]
-      if (!(n in status) || status[n] != "open") continue
-      if (sec[n] != last) { printf "\n%s\n", sec[n] ? secname[sec[n]] : "(before any section)"; last = sec[n] }
-      printf "  %3d  %s%s\n", n, shorten(title[n]), tagof[n]
+    printf "Open follow-ups (%d), by HOWTO.md section, in number order:\n", nopen
+    for (n in rank) if ((n in status) && status[n] == "open") { k = sec[n]; cnt[k]++; item[k, cnt[k]] = n }
+    for (s = 0; s <= nsec; s++) {
+      if (!cnt[s]) continue
+      for (i = 1; i <= cnt[s]; i++) buf[i] = item[s, i]
+      sortnums(buf, cnt[s])
+      printf "\n%s\n", s ? secname[s] : "(before any section)"
+      for (i = 1; i <= cnt[s]; i++) printf "  %3d  %s%s\n", buf[i], shorten(title[buf[i]]), tagof[buf[i]]
     }
-    head = 0
+    m = 0
     for (i = 1; i <= nid; i++) {
       n = ids[i]
-      if (status[n] != "open" || (n in rank)) continue
-      if (!head++) printf "\nNot in HOWTO.md (no drafted commands)\n"
-      printf "  %3d  %s%s\n", n, shorten(title[n]), tagof[n]
+      if (status[n] == "open" && !(n in rank)) buf[++m] = n
     }
+    sortnums(buf, m)
+    if (m) printf "\nNot in HOWTO.md (no drafted commands)\n"
+    for (i = 1; i <= m; i++) printf "  %3d  %s%s\n", buf[i], shorten(title[buf[i]]), tagof[buf[i]]
   }
 
   if (mode == "all") print ""
