@@ -443,17 +443,6 @@ exit 0
 ```
 Run it from `navidrome-tag-audit.service` (`Type=oneshot`) and `navidrome-tag-audit.timer` (`OnCalendar=weekly`, `Persistent=true`), then `sudo systemctl daemon-reload && sudo systemctl enable --now navidrome-tag-audit.timer`. For the token, do what 43 did (`docs/services/lrcget.md`, Failure alert): a token of its own, written into a root-only `EnvironmentFile=` with `ntfy token add … 2>&1 | grep -o 'tk_…' | sudo tee -a` so it's never printed, with the topic copied from `/etc/wifi-rate-check.env`, sent to `http://localhost:10230/`. Then the script needn't hold the token or be `chmod 700`. An edition kept separate on purpose would alert every week, so add a `and album not in (...)` exclusion if one turns up. Check: `sudo systemctl start navidrome-tag-audit.service` sends a push while follow-up 44 is still open, and nothing after. Undo: `sudo systemctl disable --now navidrome-tag-audit.timer` and delete the three files.
 
-**110. Syncthing 2.2.x on homelab** (after follow-up 93's `playtime` folder works). Read the 2.2.x release notes. Then:
-```bash
-{
-cd ~/docker && sudo ./stacks.sh update syncthing
-sudo docker exec syncthing syncthing --version
-curl -s http://127.0.0.1:8384/rest/noauth/health
-sudo docker exec syncthing syncthing cli show connections | grep -E '"connected"|"clientVersion"'
-} 2>&1 | tee ~/fu110-1.txt
-```
-Check: health `OK`, both laptops connect, no folder errors in the GUI. Roll back: pin `syncthing/syncthing:2.1.7` in the compose file and `sudo docker compose up -d`.
-
 **51. Web-player lyrics from `.lrc`.** Nothing to run until upstream ships it. After a Navidrome update, check the version, then read that release's notes on [GitHub releases](https://github.com/navidrome/navidrome/releases) for "lyrics" (and whether PR #5733 is merged):
 ```bash
 { sudo docker exec navidrome /app/navidrome --version; } 2>&1 | tee ~/nd-lyrics-51.txt

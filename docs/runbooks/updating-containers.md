@@ -81,7 +81,7 @@ Pin the previous image tag or digest in the stack's compose file (`image: <name>
 
 ## Last run: 2026-12-08 (follow-up 101)
 
-Every default stack except `syncthing` (v2.2.0 had come out that day; follow-up 110), then Caddy. Digests from before: `~/fu101-digests-before.txt`. Before → after:
+Every default stack except `syncthing` (v2.2.0 had come out that day; updated on its own on 2026-12-12, follow-up 110), then Caddy. Digests from before: `~/fu101-digests-before.txt`. Before → after:
 
 | Container | Before | After |
 |---|---|---|
