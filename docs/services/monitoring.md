@@ -11,7 +11,7 @@ Config:     ~/docker/monitoring/ (one Compose project: docker-compose.yml, .env,
 Secrets:    Grafana admin password in ~/docker/monitoring/.env as GRAFANA_ADMIN_PASSWD (<GRAFANA_ADMIN_PASSWD>)
 Depends on: read-only host mounts (docker.sock, /var/lib/docker, /sys, /proc, /var/log/journal); Caddy; Tailscale
 Per-User:   no
-Verified:   2026-10-28 (ports: 2026-11-03; Alloy positions and log caps: 2026-11-15)
+Verified:   2026-10-28 (ports: 2026-11-03; Alloy positions and log caps: 2026-11-15; cAdvisor: 2026-12-12)
 ```
 
 One page for six containers: they're one Compose project, they start, stop, update and back up together, and only Grafana has a URL. **Alerts don't come from here.** [Uptime Kuma](uptime-kuma.md) and [ntfy](ntfy.md) do that; this stack is for looking things up after the fact, and it's rarely used.
@@ -53,18 +53,22 @@ CPU tip: in `docker stats`, 100% means one full core, and the host has 10 cores,
 
 ## How it's set up
 
-All six are on the Docker network `monitoring_default` and reach each other by container name. Every image follows `latest`. **Every published port binds `127.0.0.1`** (`"127.0.0.1:${X_HOST_PORT}:…"` in `docker-compose.yml`, since 2026-11-03, follow-up 10). So the host ports in the table answer only on the host itself: Caddy, the Homepage tile and `loki-storage-check.sh` use `localhost`, and the home LAN gets "connection refused". Verified 2026-11-03: `ss` shows only `127.0.0.1` listeners, `198.51.100.10:<port>` is refused from the host and from a phone with Tailscale off, `grafana.example.com` shows data, and every health endpoint answers on `localhost` (Loki's `/ready` takes about a minute after a restart). The uids in the Data column are what each container runs as (verified 2026-10-28; Prometheus runs as `nobody` = 65534), so a fresh data folder needs `chown` to it.
+All six are on the Docker network `monitoring_default` and reach each other by container name. Every image follows `latest`, except cAdvisor's. **Every published port binds `127.0.0.1`** (`"127.0.0.1:${X_HOST_PORT}:…"` in `docker-compose.yml`, since 2026-11-03, follow-up 10). So the host ports in the table answer only on the host itself: Caddy, the Homepage tile and `loki-storage-check.sh` use `localhost`, and the home LAN gets "connection refused". Verified 2026-11-03: `ss` shows only `127.0.0.1` listeners, `198.51.100.10:<port>` is refused from the host and from a phone with Tailscale off, `grafana.example.com` shows data, and every health endpoint answers on `localhost` (Loki's `/ready` takes about a minute after a restart). The uids in the Data column are what each container runs as (verified 2026-10-28; Prometheus runs as `nobody` = 65534), so a fresh data folder needs `chown` to it.
 
 | Container | Image | Host port → container | Role | Data |
 |---|---|---|---|---|
 | `grafana` | `grafana/grafana` | `4710 → 3000` | dashboards; data sources `http://prometheus:9090` and `http://loki:3100` | `grafana/data` (uid 472) |
 | `prometheus` | `prom/prometheus` | `9090 → 9090` | scrapes every 15 s; retention 30 days, no size cap (2.3 GB) | `prometheus/data` (uid 65534), `.nobackup` |
 | `node-exporter` | `prom/node-exporter` | not published | host metrics, `node-exporter:9100` | none |
-| `cadvisor` | `gcr.io/cadvisor/cadvisor` (build of 2025-12-25: this tag doesn't follow releases, follow-up 109) | `8186 → 8080` | per-container metrics, `cadvisor:8080`; `privileged` | none |
+| `cadvisor` | `ghcr.io/google/cadvisor:v0.61.1` (pinned since 2026-12-12, below) | `8186 → 8080` | per-container metrics, `cadvisor:8080`; `privileged` | none |
 | `loki` | `grafana/loki` (3.7.11 since 2026-12-08) | `3517 → 3100` | log store, `auth_enabled: false` | `loki/data` (uid 10001), `.nobackup` |
 | `alloy` | `grafana/alloy` | `12761 → 12345` | ships logs to Loki | `alloy/data` (read positions, since 2026-11-15) |
 
 **Prometheus:** `prometheus.yml` is plain (no templating). Jobs `prometheus`, `node-exporter` and `cadvisor`, all up. The targets use container ports (`cadvisor:8080`), not host ports ([2026-08-29 incident](../incidents/2026-08-29-cadvisor-dashboards-empty.md)). `/targets` in a browser is a JavaScript page; from a shell use `sudo docker exec prometheus wget -qO- http://localhost:9090/api/v1/targets`.
+
+**cAdvisor** is pinned to `ghcr.io/google/cadvisor:v0.61.1` (2026-12-12, follow-up 109). It ran `gcr.io/cadvisor/cadvisor:latest` before, which is still v0.55.1 from 2025-12-25: releases are now published on `ghcr.io/google/cadvisor`, with and without the `v` in the tag. `stacks.sh update` doesn't move a pinned tag, so raise it by hand after reading the [releases](https://github.com/google/cadvisor/releases). Verified 2026-12-12: healthy, the Prometheus target is `up`, every running container is reported, and the dashboard shows stats. Two things to know when reading a panel:
+- Since v0.57.0, `container_start_time_seconds` is the container's real start time, and the old value is `container_creation_time_seconds`. An uptime panel can read differently from before.
+- `container_fs_usage_bytes` has no series for named containers. That was already so on v0.55.1.
 
 **Loki** (since the [2026-10-28 fix](../incidents/2026-10-28-loki-debug-logging-filled-disk.md)): `log_level: info`, `limits_config.retention_period: 168h`, compactor with `retention_enabled: true` and `delete_request_store: filesystem`, all paths under `/loki`, pattern ingester and metric aggregation off. `/ready` answers `ready`. The image has no shell, so `docker exec loki sh` fails. Check its storage with [`loki-storage-check.sh`](../runbooks/loki-storage-check.sh) (read-only; prints `VERDICT=GREEN` or `RED`).
 
@@ -87,7 +91,7 @@ It mounts `docker.sock` (ro), `/var/lib/docker/containers`, `/var/log/journal` a
 
 - **Prometheus, Loki, cAdvisor and the Alloy UI have no authentication.** Since 2026-11-03 (follow-up 10) they bind `127.0.0.1` only, so only someone already on the host can reach them. Before that, they and Grafana were open on the home LAN ([LAN-exposure incident](../incidents/2026-10-28-services-reachable-from-home-lan.md)).
 - **Alloy (`docker.sock`) and cAdvisor (`privileged`) are effectively root on the host.** Read-only on the socket doesn't change that.
-- **Everything follows `latest`**, so `stacks.sh update` can pull a Loki or Alloy release with breaking config changes. A Loki 3.x config change has already broken it once ([2026-08-29](../incidents/2026-08-29-loki-crash-loop-compactor-config.md)). Loki 4.0 is in release candidates (2026-12-08), so read its notes before the `latest` tag reaches it. Alloy's 1.20 to 1.22 breaking changes were all in `otelcol.*` and `loki.enrich` components, which this config doesn't use. On 2026-12-08 every image here moved except cAdvisor's (follow-up 101; versions in the [runbook](../runbooks/updating-containers.md#last-run-2026-12-08-follow-up-101)).
+- **Everything except cAdvisor follows `latest`**, so `stacks.sh update` can pull a Loki or Alloy release with breaking config changes. A Loki 3.x config change has already broken it once ([2026-08-29](../incidents/2026-08-29-loki-crash-loop-compactor-config.md)). Loki 4.0 is in release candidates (2026-12-08), so read its notes before the `latest` tag reaches it. Alloy's 1.20 to 1.22 breaking changes were all in `otelcol.*` and `loki.enrich` components, which this config doesn't use. On 2026-12-08 every image here moved except cAdvisor's, which was updated on 2026-12-12 (follow-ups 101 and 109; versions in the [runbook](../runbooks/updating-containers.md#last-run-2026-12-08-follow-up-101)).
 
 ## Runbooks
 

@@ -443,17 +443,6 @@ exit 0
 ```
 Run it from `navidrome-tag-audit.service` (`Type=oneshot`) and `navidrome-tag-audit.timer` (`OnCalendar=weekly`, `Persistent=true`), then `sudo systemctl daemon-reload && sudo systemctl enable --now navidrome-tag-audit.timer`. For the token, do what 43 did (`docs/services/lrcget.md`, Failure alert): a token of its own, written into a root-only `EnvironmentFile=` with `ntfy token add … 2>&1 | grep -o 'tk_…' | sudo tee -a` so it's never printed, with the topic copied from `/etc/wifi-rate-check.env`, sent to `http://localhost:10230/`. Then the script needn't hold the token or be `chmod 700`. An edition kept separate on purpose would alert every week, so add a `and album not in (...)` exclusion if one turns up. Check: `sudo systemctl start navidrome-tag-audit.service` sends a push while follow-up 44 is still open, and nothing after. Undo: `sudo systemctl disable --now navidrome-tag-audit.timer` and delete the three files.
 
-**109. cAdvisor's image** (homelab). Read-only first: the running version, and what the registries offer:
-```bash
-{
-sudo docker exec cadvisor /usr/bin/cadvisor --version 2>&1 | head -1
-sudo docker image inspect -f '{{.Created}} {{join .RepoDigests " "}}' gcr.io/cadvisor/cadvisor:latest
-for t in latest v0.61.1; do printf '%-8s gcr.io ' "$t"; sudo docker manifest inspect gcr.io/cadvisor/cadvisor:$t >/dev/null 2>&1 && echo yes || echo no; done
-for t in latest v0.61.1; do printf '%-8s ghcr.io ' "$t"; sudo docker manifest inspect ghcr.io/google/cadvisor:$t >/dev/null 2>&1 && echo yes || echo no; done
-} 2>&1 | tee ~/fu109-1.txt
-```
-Then pin the newest tag that exists (`cp -p docker-compose.yml docker-compose.yml.bak-YYYYMMDD`, `image: <registry>/cadvisor:v0.61.1`), `sudo docker compose up -d cadvisor`, and check that Prometheus still scrapes it (`cadvisor` target up) and the cAdvisor dashboards fill. Undo: copy the backup back and `up -d cadvisor`.
-
 **110. Syncthing 2.2.x on homelab** (after follow-up 93's `playtime` folder works). Read the 2.2.x release notes. Then:
 ```bash
 {

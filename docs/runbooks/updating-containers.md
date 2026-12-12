@@ -15,7 +15,7 @@ A procedure rather than a fix. Containers are updated with `~/docker/stacks.sh`,
   - Jellyfin is pinned to its major version, `jellyfin/jellyfin:12` (since 2026-11-27), so `update` brings 12.x releases only. Before moving to 13, check that the Ani-Sync plugin has a 13.x build ([Jellyfin](../services/jellyfin.md)).
   - Nextcloud is pinned to its major version, `nextcloud:35` (since 2026-12-08), because it can't skip a major. Raise it one major at a time ([Nextcloud](../services/nextcloud.md#updating)).
   - **Caddy is built from a Dockerfile** (`build: .`, verified 2026-12-08), so `update` doesn't change it. Rebuild it on its own (below).
-  - cAdvisor's `gcr.io/cadvisor/cadvisor:latest` doesn't follow releases (still the 2025-12-25 build on 2026-12-08; follow-up 109).
+  - cAdvisor is pinned to `ghcr.io/google/cadvisor:v0.61.1` (since 2026-12-12), so `update` doesn't change it; edit the tag to upgrade. Its old `gcr.io/cadvisor/cadvisor:latest` stopped at v0.55.1 ([Monitoring stack](../services/monitoring.md)).
   - Everything else follows `latest` (Uptime Kuma `:2`, Memos `:stable`, Syncthing `:2`), so an update can bring breaking changes, as happened with a Loki config change.
 
 Versions and digests, read-only:
