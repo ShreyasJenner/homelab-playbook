@@ -4,7 +4,7 @@
 Status:     retired (→ Euro-Office 2026-08-24)
 Host:       homelab
 Config:     ~/docker/onlyoffice/ (left in place)
-Nextcloud:  `onlyoffice` connector app still installed
+Nextcloud:  `onlyoffice` connector app (10.1.2) still installed, disabled (verified 2026-12-12)
 Port:       9917→80, Funnel :8443 (both now used by Euro-Office)
 ```
 
@@ -18,7 +18,7 @@ Editing documents in the ONLYOFFICE mobile app is behind a paywall (2026-08-15).
 
 ## Leftovers
 
-Kept on purpose, with no clean-up planned: the `~/docker/onlyoffice/` folder and the `onlyoffice` Nextcloud app. To remove the app later: `sudo docker exec -u www-data nextcloud_app php occ app:disable onlyoffice`.
+Kept on purpose, with no clean-up planned: the `~/docker/onlyoffice/` folder and the `onlyoffice` Nextcloud app, installed and disabled. To remove the app later: `sudo docker exec -u www-data nextcloud_app php occ app:remove onlyoffice`.
 
 ## Lessons (they all apply to Euro-Office)
 

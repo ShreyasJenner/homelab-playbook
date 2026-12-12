@@ -7,13 +7,15 @@ Exposure:   public (Funnel :10000); also on the tailnet through Caddy
 URL:        https://homelab.tail0000.ts.net:10000 (public, used for share links)
             https://drive.example.com (tailnet)
 Config:     ~/docker/nextcloud/ (docker-compose.yml; data/ → /var/www/html, the whole webroot including user files)
-Depends on: nextcloud_db (MariaDB); Tailscale Funnel; the 4 TB HDD (external storage);
-            Euro-Office for document editing, over the `office` Docker network
+Depends on: nextcloud_db (MariaDB); nextcloud_redis (file locking); Tailscale Funnel; the 4 TB HDD
+            (external storage); Euro-Office for document editing, over the `office` Docker network;
+            nextcloud-cron.timer on the host (background jobs)
 Per-User:   no; one instance, one account per User (plus admin)
 Verified:   2026-10-28 (config, apps, mounts); 2026-11-05 (2FA, version 35.0.1); 2026-12-08 (version 35.0.3, image `nextcloud:35`); 2026-11-18 (trusted_domains,
-            office network); 2026-11-22 (Surface desktop client, classic sync; external mounts); other compose
-            details unverified; 2026-12-06 (permissions of the external folders, `Games` mount); 2026-12-07
-            (`www-data` can read all five external mounts)
+            office network); 2026-11-22 (Surface desktop client, classic sync; external mounts); 2026-12-06
+            (permissions of the external folders, `Games` mount); 2026-12-07 (`www-data` can read all five
+            external mounts); 2026-12-12 (images and services of the stack, Redis locking, background jobs,
+            log level, connector apps)
 ```
 
 ## What it's for
@@ -31,17 +33,16 @@ The homelab's Google Drive: file storage and sync through the web UI, the deskto
   - **CryptPad + Syncthing** was rejected. Syncthing has no official iOS app, no web file browser and no user accounts. CryptPad keeps its files encrypted in its own drive, which Syncthing can't sync, and can't open or save Office files in iOS Safari.
   - **Seafile** was rejected: its iOS app previews Office files but can't edit them.
   - **OpenCloud + Euro-Office** was the front-runner. It's open source (Apache-2.0 server, GPL apps), needs no database and has an official iOS app. It was set aside because editing from that iOS app is backed by a single user report, with no maintainer confirmation.
-  - Server-side clean-up is follow-up 32. Source: research notes in `.scratch/research/2026-10-29-nextcloud-replacement*.md`, not committed.
+  - The server-side clean-up that followed was follow-up 32, done 2026-12-12: Redis for file locking, background jobs running again, the log level back to 2, and `richdocumentscode` disabled. The MariaDB upgrade was split off as follow-up 114. Neither part touches the UI feeling heavy, which was the main complaint. Source: research notes in `.scratch/research/2026-10-29-nextcloud-replacement*.md`, not committed.
 
 ## How it's set up
 
 ### Containers
 
-Two containers from one stack:
-- `nextcloud_app`: `8080→80`. Data is a bind, `~/docker/nextcloud/data → /var/www/html`. Since 2026-11-18 it's also on the external `office` network with the alias `nextcloud-app`, which is how Euro-Office reaches it ([Euro-Office](euro-office.md#the-address-rule), follow-up 37).
-- `nextcloud_db`: MariaDB.
-
-From the setup notes (unverified): images `nextcloud:latest` and `mariadb:10.6`, with the database in `./db`. No Redis, so Nextcloud uses database file locking.
+Three containers from one stack (verified 2026-12-12):
+- `nextcloud_app` (service `app`, image `nextcloud:35`): `8080→80`. Data is a bind, `~/docker/nextcloud/data → /var/www/html`. Since 2026-11-18 it's also on the external `office` network with the alias `nextcloud-app`, which is how Euro-Office reaches it ([Euro-Office](euro-office.md#the-address-rule), follow-up 37).
+- `nextcloud_db` (service `db`, image `mariadb:10.6`, running 10.6.28): MariaDB. 10.6 isn't on Nextcloud 35's supported list (10.11 and later), and its series ended in 2026-07. The upgrade to 10.11 is follow-up 114. That the database is in `./db` is from the setup notes, unverified.
+- `nextcloud_redis` (service `redis`, image `redis:8-alpine`, since 2026-12-12, follow-up 32): file locking only. It runs with `--save "" --appendonly no`, so it keeps nothing on disk, and a restart clears every lock. It has no port and is on the stack's default network, where Nextcloud reaches it as `redis:6379`.
 
 User files are at `~/docker/nextcloud/data/data/<user>/files/` on the host. The double `data/data` is because `./data` is the whole webroot. The app log is `data/data/nextcloud.log`.
 
@@ -54,14 +55,27 @@ User files are at `~/docker/nextcloud/data/data/<user>/files/` on the host. The 
 | `overwriteprotocol` | `https` (`overwritehost` is empty, so both hostnames work) |
 | `trusted_proxies` | `127.0.0.1`, `172.22.0.1` (the `nextcloud_default` gateway, i.e. Caddy reaching the container from the host) |
 
+Also verified 2026-12-12 (follow-up 32):
+
+| Setting | Value |
+|---|---|
+| `memcache.locking` | `\OC\Memcache\Redis`, with `redis` → `host` `redis`, `port` `6379` (no password). Before 2026-12-12 it was unset, so locks lived in the database table `oc_file_locks`. |
+| `memcache.local` | `\OC\Memcache\APCu` (unchanged). `memcache.distributed` is unset. |
+| `loglevel` | `2` (warnings and errors). It was `0`, debug, and nobody knows since when. |
+| background jobs | `cron` mode, run by `nextcloud-cron.timer` (see [Background jobs](#background-jobs)) |
+
+The backups from before these changes are `~/docker/nextcloud/docker-compose.yml.bak-20261212` and `data/config/config.php.bak-20261212`. Undo for Redis: `occ config:system:delete memcache.locking`, then `occ config:system:delete redis`, then put the compose backup back and run `sudo docker compose up -d --remove-orphans`.
+
 `nextcloud-app` is there because Euro-Office calls back to Nextcloud by that name on the `office` network. It replaced the LAN address `198.51.100.10` (index 4) on 2026-11-18 (follow-up 37), so a change of LAN address no longer breaks document editing ([runbook](../runbooks/document-editing-broke-after-lan-ip-change.md)).
 
 **Enabled apps of note:**
-- `eurooffice` 11.0.6: the document connector.
-- `richdocumentscode`: the built-in Collabora server, a leftover kept on purpose.
+- `eurooffice` 11.0.7 (verified 2026-12-12): the document connector.
 - `twofactor_totp` 17.1.0 and `twofactor_backupcodes` 2.0.0-dev.0: **2FA is enforced for all users** (`occ twofactorauth:enforce --on`, follow-up 2). All three accounts have TOTP and backup codes. `bob` enrolled on 2026-11-04. Verified 2026-11-05 with `occ twofactorauth:state` and a login through the public URL. The backup codes are kept in Vaultwarden, which has had 2FA on both accounts since 2026-11-05 (follow-up 22, done). Its recovery codes are in Proton Drive, so neither service depends on the other for recovery. A new account has to set up TOTP at its first login. A client that logs in with the account password (WebDAV, CalDAV or CardDAV) needs an app password instead. The desktop and iOS apps already use app passwords through Login Flow. Undo: `occ twofactorauth:enforce --off`.
 
-Retired connectors `richdocuments` and `onlyoffice` are also still installed. These leftovers are recorded, not cleaned up; see the [Collabora](collabora.md) and [ONLYOFFICE](onlyoffice.md) pages.
+**Disabled but installed** (verified 2026-12-12):
+- the retired connectors `richdocuments` 11.1.0 and `onlyoffice` 10.1.2 (see the [Collabora](collabora.md) and [ONLYOFFICE](onlyoffice.md) pages);
+- `richdocumentscode` 26.4.603, the built-in Collabora server. It was disabled on 2026-12-12 (follow-up 32, with the user's agreement), because it does nothing while `richdocuments` is off. Documents still opened in Euro-Office from the web and the iOS app afterwards. Undo: `occ app:enable richdocumentscode`.
+- `nextcloud_announcements` 7.0.0, which shows Nextcloud's own news to admins. It was disabled on 2026-12-12 because its `Crawler` background job loops forever and blocks every other background job ([incident](../incidents/2026-12-12-nextcloud-cron-stuck-in-announcements-crawler.md), follow-up 115). Undo: `occ app:enable nextcloud_announcements`, but read follow-up 115 first.
 
 **Accounts** (confirmed by the user, 2026-10-28): `alice`, `Shreyas` (ShreyasJenner) and `bob` (bob). Server-side encryption is off.
 
@@ -120,6 +134,25 @@ sudo docker exec -u www-data nextcloud_app tail -n 50 /var/www/html/data/nextclo
 
 Skipping the `chown` caused the [2026-10-06 incident](../incidents/2026-10-06-nextcloud-files-imported-with-wrong-owner.md).
 
+### Background jobs
+
+Nextcloud's background jobs run in `cron` mode. Every 5 minutes, `nextcloud-cron.timer` starts `nextcloud-cron.service`, a oneshot that runs `docker exec -u www-data nextcloud_app php -f /var/www/html/cron.php` (set up 2026-12-12, follow-up 32). An `ExecCondition` skips the run when `nextcloud_app` isn't running, as during the nightly backup, so the unit doesn't fail every night. The units are `/etc/systemd/system/nextcloud-cron.{service,timer}`.
+
+Until 2026-12-12 **nothing ran `cron.php` at all**. The mode was `cron`, but there was no crontab and no timer. The last run had been on 2026-08-23, so 3035 of 3046 jobs were overdue. That included log rotation, which left a 23 GB debug log ([incident](../incidents/2026-12-12-nextcloud-background-jobs-not-running.md)). The first run took 3 minutes once the Announcements Crawler was disabled, and later runs take about a second.
+
+```bash
+# health: lastcron should be within ~5 minutes of now
+O="sudo docker exec -u www-data nextcloud_app php occ"
+echo "lastcron=$($O config:app:get core lastcron) now=$(date +%s)"
+systemctl list-timers nextcloud-cron.timer --no-pager
+sudo journalctl -u nextcloud-cron.service -n 10 --no-pager
+
+# which job a run is stuck in (a reserved job is one that is running, or was killed mid-run)
+sudo docker exec nextcloud_db sh -c 'mariadb -u root -p"${MARIADB_ROOT_PASSWORD:-$MYSQL_ROOT_PASSWORD}" nextcloud -e "SELECT id, class, FROM_UNIXTIME(reserved_at) FROM oc_jobs WHERE reserved_at > 0;"'
+```
+
+The service is a oneshot, so while one run is stuck the timer starts no other. **A single job that hangs stops every background job.** Nothing alerts on that today (follow-up 116). Undo: `sudo systemctl disable --now nextcloud-cron.timer`, then remove both units and run `sudo systemctl daemon-reload`.
+
 ### Gotchas
 
 - **Never point another service at a folder inside Nextcloud's data directory.** Paperless-ngx's consume folder did that, and it deleted every file it consumed ([2026-10-02](../incidents/2026-10-02-nextcloud-files-consumed-by-paperless.md)).
@@ -134,13 +167,14 @@ Skipping the `chown` caused the [2026-10-06 incident](../incidents/2026-10-06-ne
 
 Through `sudo ./stacks.sh update` (`nextcloud` is in the default list). **The image is pinned to its major, `nextcloud:35`** (since 2026-12-08, follow-up 101; it was `:latest`; backup `~/docker/nextcloud/docker-compose.yml.bak-20261208`). Nextcloud doesn't support skipping major versions, so `update` brings 35.x only. To move to 36, read its upgrade notes and check the apps in use (the eurooffice connector, `twofactor_totp`) support it, then change the tag to `nextcloud:36`, one major at a time. The container upgrades itself on start. If an update fails, check `occ status` and the log before anything else.
 
+`nextcloud_redis` follows `redis:8-alpine` through the same update. It holds nothing, so an update only drops the current locks.
+
 On 2026-12-08, 35.0.1 → 35.0.3: `occ status` showed `versionstring: 35.0.3`, `maintenance: false`, `needsDbUpgrade: false`, and `drive.example.com` answered with its login redirect.
 
 ## Gaps
 
-- **The background jobs mode** (AJAX, Webcron or cron) has never been checked: `occ config:app:get core backgroundjobs_mode`.
-- The `nextcloud_db` mounts and the image tags. If the tag is `mariadb:10.6`, it isn't on the current supported list, which starts at 10.11 (follow-up 32).
-- **No Redis**, so file locking goes through the database, which is behind the two stale-lock incidents (follow-up 32).
+- The `nextcloud_db` mounts (`./db` is from the setup notes). The upgrade from MariaDB 10.6 is follow-up 114.
+- Why `cron.php` stopped running after 2026-08-23, and why the log level was `0`. Nothing in the Playbook or on the host says.
 
 ## Runbooks
 
@@ -167,3 +201,5 @@ On 2026-12-08, 35.0.1 → 35.0.3: `occ status` showed `versionstring: 35.0.3`, `
 - [2026-11-18: Euro-Office check RED because the iOS app was tested off the tailnet](../incidents/2026-11-18-euro-office-check-red-from-ios-app-off-tailnet.md)
 - [2026-11-22: the Surface's desktop client couldn't sync folder names containing "?"](../incidents/2026-11-22-nextcloud-desktop-question-mark-folder-names.md)
 - [2026-12-06: Games/setups wouldn't open, and nothing could be moved into Games](../incidents/2026-12-06-nextcloud-games-setups-unreadable.md)
+- [2026-12-12: background jobs hadn't run since 2026-08-23](../incidents/2026-12-12-nextcloud-background-jobs-not-running.md)
+- [2026-12-12: the first cron run hung in the Announcements Crawler](../incidents/2026-12-12-nextcloud-cron-stuck-in-announcements-crawler.md)

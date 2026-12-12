@@ -117,7 +117,7 @@ Every stack is a Compose project in `~/docker/<stack>/`, with its config and dat
 | `mindwtr` | `mindwtr-app`, `mindwtr-cloud` | [Mindwtr](../services/mindwtr.md) |
 | `monitoring` | `grafana`, `prometheus`, `loki`, `alloy`, `node-exporter`, `cadvisor` | [Monitoring stack](../services/monitoring.md) |
 | `navidrome` | `navidrome` | [Navidrome](../services/navidrome.md) |
-| `nextcloud` | `nextcloud_app`, `nextcloud_db` | [Nextcloud](../services/nextcloud.md) |
+| `nextcloud` | `nextcloud_app`, `nextcloud_db`, `nextcloud_redis` | [Nextcloud](../services/nextcloud.md) (plus `nextcloud-cron.timer` on the host) |
 | `ntfy` | `ntfy` | [ntfy](../services/ntfy.md) |
 | `syncthing` | `syncthing` | [Syncthing](../services/syncthing.md) (game saves; host network) |
 | `uptime-kuma` | `uptime-kuma` | [Uptime Kuma](../services/uptime-kuma.md) |
@@ -145,7 +145,7 @@ Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every
 Nothing runs it on a schedule, and the nightly backup only stops and starts containers, so images change only when it's run by hand (verified 2026-12-04, [incident](../incidents/2026-12-04-containers-never-updated-by-backup.md)). On that day, the last broad update had been about 2026-10-30. The next was on 2026-12-08 (follow-up 101): every default stack except `syncthing`, plus a Caddy rebuild ([versions](../runbooks/updating-containers.md#last-run-2026-12-08-follow-up-101)).
 
 Known gaps in the script:
-- Almost every image follows `latest` (Gitea, Jellyfin `:12` and Nextcloud `:35` are pinned), so an update can pull a release with breaking config changes.
+- Almost every image follows `latest` (Gitea, Jellyfin `:12`, Nextcloud `:35`, its MariaDB `:10.6` and its Redis `:8-alpine` are pinned), so an update can pull a release with breaking config changes.
 - Caddy is `build: .`, so `update` doesn't rebuild it ([runbook](../runbooks/updating-containers.md#run)).
 - The prune only takes dangling images. Images of stacks that were stopped for good stay until `sudo docker image prune -a`.
 

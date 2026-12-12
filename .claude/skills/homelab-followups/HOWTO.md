@@ -362,24 +362,51 @@ sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml |
 - `https://dasha.example.com`
 - `http://localhost:9917/healthcheck` (Euro-Office)
 
-**32. Slim Nextcloud's server side.** Read-only pre-check first; it decides the rest:
+**116. Alert when Nextcloud's background jobs stop.** Use the same pattern as the restic unit's healthchecks.io drop-in (`docs/services/restic.md`). In healthchecks.io, add a check "nextcloud cron" with period 5 min and grace 30 min; the grace covers the nightly backup, when runs are skipped. Put its ping URL in a root-only env file. Never echo it; it's a credential:
+```bash
+sudo install -m 600 /dev/null /etc/nextcloud-cron.env
+sudo sh -c 'read -r -p "ping URL: " u; echo "HC_URL=$u" > /etc/nextcloud-cron.env'
+sudo mkdir -p /etc/systemd/system/nextcloud-cron.service.d
+sudo tee /etc/systemd/system/nextcloud-cron.service.d/healthchecks.conf >/dev/null <<'EOF'
+[Service]
+EnvironmentFile=-/etc/nextcloud-cron.env
+ExecStartPost=/bin/sh -c '[ -n "$HC_URL" ] && /usr/bin/curl -fsS -m 10 --retry 3 -o /dev/null "$HC_URL" || true'
+EOF
+sudo systemctl daemon-reload
+```
+`ExecStartPost` on a oneshot runs only after `cron.php` exits 0, so a hung or failing run sends no ping, and the check goes down. A run skipped by `ExecCondition` doesn't ping either. Check: the check turns green within 5 minutes, and `sudo journalctl -u nextcloud-cron.service -n 5` shows no curl errors. Undo: remove the drop-in and the env file, then `daemon-reload`. Alternative without healthchecks.io: an Uptime Kuma push monitor, with the same drop-in pointing at Kuma's push URL. It goes through Kuma, which the backup also stops.
+
+**115. The Announcements Crawler.** Read-only first: is there a newer `nextcloud_announcements` than 7.0.0, and is the hang reported upstream (github.com/nextcloud/nextcloud_announcements issues: search "Crawler", "cron", "CPU")?
+```bash
+O="sudo docker exec -u www-data nextcloud_app php occ"
+$O app:list | grep -i announcement
+$O app:update --showonly 2>&1 | grep -i announcement
+```
+If there's an update, update and enable the app, then run the control. Find the job id first:
+```bash
+$O app:update nextcloud_announcements; $O app:enable nextcloud_announcements
+J=$($O background-job:list --class='OCA\NextcloudAnnouncements\Cron\Crawler' | grep -o -E '^\| *[0-9]+' | grep -o -E '[0-9]+' | head -n1); echo "job=$J"
+time sudo docker exec -u www-data nextcloud_app timeout 180 php occ background-job:execute $J --force-execute; echo "rc=$? (124 = hangs)"
+```
+On `rc=124`, run `$O app:disable nextcloud_announcements` again. Also check `pgrep -af '^php -f /var/www/html/cron.php'`: if a timer run picked up the Crawler meanwhile, `sudo kill` it. Check: `rc=0` within seconds, and `lastcron` keeps moving for the next 15 minutes. Then resolve the incident. Undo: `app:disable`. If nothing is reported upstream, report it with the evidence from the incident (version 7.0.0 on Nextcloud 35.0.3; pure user-space loop; no outside connections; reproducible with `--force-execute`).
+
+**114. MariaDB 10.6 → 10.11 for Nextcloud.** On its own day, not near 02:30. Read-only pre-check:
 ```bash
 cd ~/docker/nextcloud
-grep -n -E 'image:|REDIS' docker-compose.yml
-O="sudo docker exec -u www-data nextcloud_app php occ"
-$O status | grep -E 'versionstring|maintenance'
-$O config:system:get memcache.locking; $O config:system:get memcache.local; $O config:system:get redis
-$O config:app:get core backgroundjobs_mode
-$O app:list --enabled | grep -E 'richdocuments|onlyoffice|eurooffice'
+grep -n -E 'image:|MARIADB_AUTO_UPGRADE|command:' docker-compose.yml
 sudo docker exec nextcloud_db mariadb --version
+sudo restic snapshots --latest 1 --tag docker 2>/dev/null | tail -n 3    # last night's backup exists (see the Restic page for the env it needs)
+df -h ~/docker | tail -n 1
 ```
-Then one change per block, in this order:
-- **Pin the image** to the running major (`nextcloud:<major>`; pinning to the running version doesn't change it), and pin MariaDB to its running tag.
-- **Redis:** add a `redis` service (`redis:7-alpine`, pinned) to the stack. Point Nextcloud at it with `$O config:system:set redis host --value=redis`, `... redis port --value=6379 --type=integer` and `$O config:system:set memcache.locking --value='\OC\Memcache\Redis'`. Check: `$O config:system:get memcache.locking`, then a `files:scan` of one user. Undo: `$O config:system:delete memcache.locking`, then remove the service.
-- **Connectors:** `$O app:disable richdocumentscode` (and `richdocuments`, `onlyoffice`), only if the user agrees; the page says they're "kept on purpose". Undo: `app:enable`.
-- **MariaDB 10.6 → 10.11** (only if the pre-check shows 10.6): do it after a fresh backup and a `mariadb-dump`. Add `MARIADB_AUTO_UPGRADE=1` to `nextcloud_db`, or run `mariadb-upgrade` after the tag change. Riskiest step: last, on its own day.
+Then, in one change block:
+1. Turn on maintenance mode: `occ maintenance:mode --on`.
+2. Dump inside the container, so the password stays in its environment: `sudo docker exec nextcloud_db sh -c 'mariadb-dump -u root -p"${MARIADB_ROOT_PASSWORD:-$MYSQL_ROOT_PASSWORD}" --single-transaction --routines nextcloud' > ~/nextcloud-db-YYYYMMDD.sql`, then `ls -la` it and check its last line is `-- Dump completed`.
+3. Back up the compose file: `cp -p docker-compose.yml docker-compose.yml.bak-YYYYMMDD`.
+4. Set `image: mariadb:10.11`, and add `MARIADB_AUTO_UPGRADE: "1"` to `db`'s environment (or run `mariadb-upgrade` by hand after the start).
+5. `sudo docker compose up -d db`, then `sudo docker logs nextcloud_db --tail 30`, which should show the upgrade finishing.
+6. Turn maintenance mode off.
 
-Check: Uptime Kuma green, a document opens in Euro-Office from the web and the iOS app, `occ status` clean. Background jobs should be `cron`; if not, decide separately.
+Check: `mariadb --version` shows 10.11, `occ status` is clean, `curl -s localhost:8080/status.php` works, a document opens in Euro-Office, and `lastcron` keeps moving. Undo: stop `db`, put the compose backup back, move `./db` aside, start 10.6 on an empty `./db`, and load the dump. Find out where `./db` is before starting (a page gap).
 
 **1. Reserve the LAN address:** blocked, no admin access to the router (2026-10-30), and no longer needed since 37 (2026-11-18).
 

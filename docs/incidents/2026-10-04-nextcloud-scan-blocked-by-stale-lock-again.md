@@ -16,4 +16,4 @@ A stale database lock, the same as on [2026-09-28](2026-09-28-nextcloud-scan-blo
 
 ## Fix
 
-Cleared `oc_file_locks`, restarted the container, and scanned again. Redis for file locking was suggested as prevention, and hasn't been added.
+Cleared `oc_file_locks`, restarted the container, and scanned again. Redis for file locking was suggested as prevention. It was added on 2026-12-12 (follow-up 32), along with background jobs that run, the lock cleanup among them ([incident](2026-12-12-nextcloud-background-jobs-not-running.md)).

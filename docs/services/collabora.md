@@ -4,7 +4,7 @@
 Status:     retired (→ ONLYOFFICE 2026-08-14, then Euro-Office 2026-08-24)
 Host:       homelab
 Config:     ~/docker/collabora/ (left in place)
-Nextcloud:  `richdocuments` connector and `richdocumentscode` (built-in CODE server) still installed
+Nextcloud:  `richdocuments` connector and `richdocumentscode` (built-in CODE server) still installed, both disabled (verified 2026-12-12)
 ```
 
 ## Why retired
@@ -21,15 +21,10 @@ The built-in CODE server (`richdocumentscode`) was tried too and dropped on 2026
 
 Kept on purpose, with no clean-up planned:
 - the `~/docker/collabora/` folder
-- the `richdocuments` and `richdocumentscode` apps in Nextcloud. `richdocumentscode` is enabled. Neither was involved in any later incident.
+- the `richdocuments` (11.1.0) and `richdocumentscode` (26.4.603) apps in Nextcloud, both installed and disabled. `richdocumentscode` was enabled until 2026-12-12, when it was disabled with the user's agreement (follow-up 32). Neither was involved in any later incident.
 - `richdocuments`' `wopi_url` and `wopi_callback_url`, which still hold the old LAN address `203.0.113.10`
 
-To clean up later:
-
-```bash
-sudo docker exec -u www-data nextcloud_app php occ app:disable richdocumentscode
-sudo docker exec -u www-data nextcloud_app php occ app:disable richdocuments
-```
+To remove the apps later: `sudo docker exec -u www-data nextcloud_app php occ app:remove richdocumentscode`, then the same for `richdocuments`.
 
 ## If it's ever tried again
 
