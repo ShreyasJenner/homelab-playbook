@@ -20,7 +20,7 @@ In this note, **Inference** marks a conclusion drawn from code or docs that nobo
 1. **First to trial: FileBrowser Quantum + Syncthing + Euro-Office.** One new container that runs as uid 1000 and shows existing folders in place. It is the only replacement examined that has separate public and internal addresses for both sides of the office link, which is the [address rule](../services/euro-office.md#the-address-rule) the homelab already depends on. Users report it working with Euro-Office. Its weak points are real: a browser save overwrites a newer file on disk without checking, and there's no trash and no versioning.
 2. **Runner-up: Sync-in + Syncthing + Euro-Office.** A new find. Same idea (existing folders in place), and it supports Euro-Office by name. It adds file locks and a trash for spaces. It costs a MariaDB container, and each side of the office link has a single address, so containers would have to reach Caddy on the host. Swapping it in later changes only the web half.
 3. **OpenCloud + Euro-Office, only if the HDD folders can stay out of it.** It has versions, trash and a real sync client with conflict copies. It is a poor fit for existing terabytes of hardlinked media. The user confirmed on 2026-12-13 that they should stay browsable in place, so it stays third.
-4. **Staying on Nextcloud is the fallback, and a fair one.** It's the only option with everything already working: versions, trash, External storage, a sync client and Euro-Office. It also changed yesterday: until 2026-12-12 it ran with debug logging, database locks and no background jobs. The user says it's still slow (2026-12-13): about 5 seconds for the first page load, the same before and after those fixes, and slow in general use. Where those seconds go isn't known yet ([measurements](#where-the-5-seconds-go-open)).
+4. **Staying on Nextcloud is the fallback, and a fair one.** It's the only option with everything already working: versions, trash, External storage, a sync client and Euro-Office. It also changed yesterday: until 2026-12-12 it ran with debug logging, database locks and no background jobs. The user says it's still slow (2026-12-13): about 5 seconds for the first page load, the same before and after those fixes, and slow in general use. Where those seconds go wasn't found, and the user stopped looking on 2026-12-13 ([measurements](#where-the-5-seconds-go-not-found)).
 
 **One problem follows Euro-Office into every option.** An issue opened 2026-12-12 reports that `docker stop` doesn't save open documents, so edits are lost when the container is then recreated ([#669](https://github.com/Euro-Office/DocumentServer/issues/669)). Others report edits lost after a laptop sleeps mid-session ([#361](https://github.com/Euro-Office/DocumentServer/issues/361)) or after a dropped connection while someone else edits ([#583](https://github.com/Euro-Office/DocumentServer/issues/583)). Replacing Nextcloud fixes none of that. The nightly backup stops the containers without recreating them ([Restic](../services/restic.md)), and updates do recreate them. Close documents before either.
 
@@ -117,7 +117,7 @@ The 2.2 beta adds Collabora, and that path does refuse a save when the file chan
 - **What stays:** the uid 33 permissions on the HDD folders, one-major-at-a-time upgrades and the MariaDB upgrade (follow-up 114).
 - Its Euro-Office connector also stores a random key per file and deletes it on Nextcloud's own file events ([`FileUtility.php`](https://github.com/Euro-Office/eurooffice-nextcloud/blob/main/lib/FileUtility.php)), so outside changes may be a weak spot there too (Inference).
 
-## Where the 5 seconds go (open)
+## Where the 5 seconds go (not found)
 
 Measured by the user on 2026-12-13, with Firefox 162 on a Windows laptop at `https://drive.example.com`:
 
@@ -127,9 +127,13 @@ Measured by the user on 2026-12-13, with Firefox 162 on a Windows laptop at `htt
 - **HTTP/3 is ruled out.** In the later runs, four loads with it off averaged 2.3 s, and four with it on averaged 1.7 s.
 - Firefox keeps its cache when it closes, so the everyday first load should be lighter than these.
 
-**Main suspect, unproven:** the 4 TB USB disk waking from sleep, because the Files page lists the External storage folders. If so, FileBrowser Quantum could pause on the same folders.
+**The 4 TB USB disk waking from sleep was the main suspect**, because the Files page lists the External storage folders. **Test B (2026-12-13) found no sign of it.** After more than an hour without Nextcloud, the user opened it normally at 12:20:10, then hard-reloaded it at 12:21:10, while homelab checked the disk every second from 12:19:48 to 12:21:20:
+- The disk was awake at every check, and no check took longer than 129 ms (59 ms around the first load).
+- Something was already reading it about 9 times a second, and neither load changed that. What reads it wasn't checked. While that goes on, the disk is unlikely to fall asleep.
 
-**Next test (Test B), planned for 2026-12-14:** after at least an hour without Nextcloud, open it with the cache on, while homelab prints the disk's power state every second (`smartctl -n standby -i -d sat`, which doesn't wake it). Note the load time and the 5 slowest requests. What feels slow in general use hasn't been described yet.
+The load times and the slowest requests weren't noted, so the test doesn't show where the time goes, or whether that first load was slow. Output: `~/nextcloud-testb-1.txt` on homelab.
+
+**Stopped by the user on 2026-12-13**, who will live with the slow loads for now. To pick it up again: after an hour without Nextcloud, open it once with the cache on and Firefox's Network tab open, and note the load time and the 5 slowest requests with their Blocked and Waiting times. The disk check isn't needed again. What feels slow in general use hasn't been described either.
 
 ## Ruled out
 
@@ -156,7 +160,7 @@ Measured by the user on 2026-12-13, with Firefox 162 on a Windows laptop at `htt
 
 ## Trial plan
 
-**Gate 0, no install:** answered on 2026-12-13: Nextcloud still feels slow after the 2026-12-12 fixes, so the trial goes ahead. Before installing, measure where the 5-second first load goes (server, network or browser). If it's the network, a new app would be slow too.
+**Gate 0, no install:** answered on 2026-12-13: Nextcloud still feels slow after the 2026-12-12 fixes, so the trial goes ahead. Where the 5-second first load goes (server, network or browser) wasn't found, and the user stopped looking that day ([measurements](#where-the-5-seconds-go-not-found)). If it's the network or the browser, a new app could be slow too.
 
 1. **Web half.** Start FileBrowser Quantum, pinned to a stable version tag, as uid 1000, with a Caddy route and the `office` network. Give it one new test folder read-write, and the media folders **read-only** and unindexed. Nextcloud is untouched.
 2. **Office.** Connect Euro-Office and use copies of real documents.
