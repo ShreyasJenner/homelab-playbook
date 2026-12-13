@@ -50,7 +50,7 @@ d=/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /mnt/backup-hdd)"); sudo smartct
 
 **The 4 TB disk's root reserve is 1%** (9,767,457 blocks, about 37 GiB), down from ext4's default 5% (48,837,286 blocks, 186 GiB) on 2026-11-24 with `tune2fs -m 1` (follow-up 70). The reserve is only usable by root, and every container writes as UID 1000, so on a media disk it was wasted space. Free space went from 1.1 to 1.3 TiB (68% → 66% used). Verified 2026-11-24. The same day's clean-up left it at **2.1 of 3.6 TiB (59%), 1.5 TiB free**. It deleted Twin Peaks, unneeded extras and six game installers (follow-up 70). Undo: `sudo tune2fs -m 5 "$(findmnt -no SOURCE /mnt/hdd-4tb)"`.
 
-The NVMe logged read errors on 2026-10-21 at 01:34 (`I/O Error (sct 0x3 / sc 0x71)`, which the kernel logs for commands it aborted itself, usually during a controller reset). SMART shows no trace of them: 0 media errors and an empty error log on 2026-12-13. Whether it happened again isn't known (follow-up 48).
+**The NVMe has stalled for about a minute four times** (2026-09-16, 10-11, 10-21 and 11-16), freezing every service until the kernel reset it. No data loss was seen, and SMART doesn't record the stalls. It's a known problem with this model, most likely in its power saving ([incident](../incidents/2026-09-16-nvme-stalls-for-a-minute.md), open; [runbook](../runbooks/server-freezes-for-a-minute.md)). Since 2026-12-13, `/etc/tmpfiles.d/nvme-power.conf` turns off the drive's sleep states (APST) and the PCIe link's L1 state at every boot. This is a trial, to be judged in mid-March 2027 (follow-up 48). Verified 2026-12-13.
 
 **Docker won't start without the 4 TB disk.** `docker.service` has `RequiresMountsFor=/mnt/hdd-4tb`. Before that was added, the disk sometimes enumerated too late at boot and the containers started against the empty mountpoint on the NVMe. Now, if the disk doesn't mount, *every* service is down, not just the media ones. The backup disk isn't required.
 
@@ -191,9 +191,11 @@ Outside Docker, since 2026-11-13 (details on the [Kavita page](../services/kavit
 - [The nightly backup took long](../runbooks/backup-took-long.md)
 - [Restoring from the backup](../runbooks/restoring-from-backup.md)
 - [Can't SSH into homelab](../runbooks/ssh-to-homelab-fails.md)
+- [homelab freezes for about a minute](../runbooks/server-freezes-for-a-minute.md)
 
 ## Incidents
 
+- [2026-09-16: the NVMe stalled for about a minute, four times](../incidents/2026-09-16-nvme-stalls-for-a-minute.md) (open)
 - [2026-11-22: bob's Windows account on the Omen couldn't SSH in: it had no SSH config](../incidents/2026-11-22-omen-bob-ssh-port-22.md) (resolved)
 - [2026-11-22: the Omen's Windows couldn't SSH in: it had no key on the server](../incidents/2026-11-22-omen-windows-no-ssh-key.md) (resolved)
 - [Tailnet-only services are reachable from the home LAN](../incidents/2026-10-28-services-reachable-from-home-lan.md) (open)

@@ -132,7 +132,7 @@ A bare `latest` is the newest snapshot of any kind, which is usually the `media`
 ## What isn't backed up
 
 - **Docker named volumes** (in `/var/lib/docker/volumes`): Euro-Office's config and logs, plus leftovers from retired services, among them Invidious's database (accounts and subscriptions, kept since its retirement on 2026-12-07).
-- **Host configuration:** fstab, the Docker drop-in and `daemon.json`, the restic script and units (with the healthchecks.io drop-in and `healthchecks.env`), ufw rules, Tailscale state, `rclone.conf`, and the restic password itself.
+- **Host configuration:** fstab, `/etc/tmpfiles.d/nvme-power.conf`, the Docker drop-in and `daemon.json`, the restic script and units (with the healthchecks.io drop-in and `healthchecks.env`), ufw rules, Tailscale state, `rclone.conf`, and the restic password itself.
 - **Media:** TV, anime, movies and `media/games/setups` on the 4 TB disk (on purpose; see "Why this one").
 
 ## Known gaps

@@ -40,4 +40,4 @@ Probably. The short boot on 2026-10-11 (12:26–12:34) logged `usb 1-2: device d
 
 - ~~A failed backup alerts nobody~~: **done (2026-11-16, follow-up 28).** A failed run now emails through healthchecks.io's check "restic nightly". This incident's first failed night (2026-11-10) would have been noticed that morning.
 - **The loose connector:** follow-up 47 (a new cable or strain relief, and a check that runs at boot).
-- **NVMe I/O errors on 2026-10-21**, found in the kernel log on the way: follow-up 48.
+- **NVMe I/O errors on 2026-10-21**, found in the kernel log on the way: one of four stalls, now [their own incident](2026-09-16-nvme-stalls-for-a-minute.md) (open, follow-up 48).

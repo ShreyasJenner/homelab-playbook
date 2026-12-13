@@ -64,13 +64,10 @@ rm -r /root/restore-test; exit
 ```
 Expect `ok`, and a count close to the number of vault items. For Nextcloud, follow `docs/runbooks/restoring-from-backup.md`.
 
-**48. NVMe errors on 2026-10-21** (`smartmontools` is installed since 29). Read-only:
-```bash
-for b in $(sudo journalctl --list-boots --no-pager | awk '{print $1}'); do echo "boot $b: $(sudo journalctl -k -b $b --no-pager 2>/dev/null | grep -c -E 'nvme0n1.*I/O Error|nvme nvme0: .*(timeout|reset|controller is down)')"; done
-sudo journalctl -k -b -1 --no-pager | grep -E 'nvme nvme0' | head -10     # the reset or timeout around 2026-10-21 01:34
-sudo smartctl -a /dev/nvme0n1 | grep -E -i 'overall-health|Critical Warning|Media and Data Integrity|Error Information Log Entries|Percentage Used|Unsafe Shutdowns'
-```
-SMART on 2026-12-13, to compare with: `PASSED`, critical warning 0x00, 0 media errors, 0 error log entries, 1% used, 18 unsafe shutdowns. If only that one boot has errors, and SMART still shows `PASSED` with 0 media errors, record it as a one-off. Rising media errors, or resets in the current boot, mean the system disk needs a replacement plan: everything in `~/docker` lives on it, and only the nightly backup protects it.
+**48. The NVMe's stalls: judge the trial** (homelab, in mid-March 2027, or after any freeze). Read-only: run the Check block in `docs/runbooks/server-freezes-for-a-minute.md`. Before the trial it lists four stalls, the last on 2026-11-16.
+- **No line after 2026-12-13, and the fix is active (`0`, `0`, `ASPM Disabled`):** resolve the incident, and keep `/etc/tmpfiles.d/nvme-power.conf`.
+- **A stall after 2026-12-13 with the fix active:** power saving isn't the cause. Undo the change (in the incident), then look for a Lenovo firmware update for the NVMe, see whether the bug report has a fix, or plan a replacement drive.
+- **The fix isn't active:** it didn't survive a reboot. Fix that first, and restart the three months.
 
 **120. Send `smartd`'s disk alerts to ntfy** (homelab). Read-only first: how Debian's runner calls its scripts, and whether a mail program exists.
 ```bash
