@@ -15,4 +15,5 @@ It was set up on 2026-09-24 as a self-hosted scrobble server for Navidrome. The 
 Kept on purpose:
 - the `~/docker/maloja/` folder
 - the `music` Docker network, which only Navidrome is on now
-- Navidrome's `ND_LISTENBRAINZ_*` settings, still pointing at `http://maloja:42010/…` (see the [Navidrome page](navidrome.md#known-leftovers))
+
+Navidrome's ListenBrainz setting pointed at `http://maloja:42010/…` until 2026-12-13, when it was turned off (see the [Navidrome page](navidrome.md#how-its-set-up)). No account was still linked to it.
