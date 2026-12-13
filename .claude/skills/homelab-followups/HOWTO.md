@@ -312,39 +312,6 @@ Then:
 - Recopy the script to `C:\Tools\ludusavi\` and compare SHA-256 hashes, on the Omen and on the Surface.
 - On `docs/services/syncthing.md`, update "Setting up games with the script" and the 9-nine bullet's "Why by hand".
 
-**91. Wrap Tsukihime in Ludusavi.** On the Surface as `alice`, in a normal PowerShell. The setup is on `docs/services/syncthing.md`, in the Tsukihime bullet. Read-only first, with Firefox closed:
-```powershell
-& {
-  $l = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:USERPROFILE\Desktop\Tsukihime.lnk")
-  "shortcut: $($l.TargetPath) $($l.Arguments) | start in: $($l.WorkingDirectory) | window: $($l.WindowStyle)"
-  "firefox running: " + [bool](Get-Process firefox -ErrorAction SilentlyContinue)
-  "== preview"; & C:\Tools\ludusavi\ludusavi.exe backup --preview "tsukiweb-public"
-  "== backups"; Get-ChildItem 'C:\GameSaves\ludusavi\tsukiweb-public' -Directory | Sort-Object CreationTime | ForEach-Object { "  $($_.Name)" }
-} 2>&1 | Tee-Object "$HOME\fu91-1-check.txt"
-```
-Decide these first. The commands below are untested drafts:
-- **The end of a session.** `wrap` backs up when its command exits, which is when the server window closes. Firefox may still have the site's storage open then, and Firefox's storage is SQLite. So either:
-  - **a rule:** close Firefox first, then the server window; or
-  - **a change to `start-tsukiweb.cmd`:** run the server in the background, open Firefox, wait for Firefox to exit, then stop the server. `start /wait` on Firefox returns at once if Firefox is already running, and whether it waits on the Store app's alias at all is Unverified.
-- **The restore before a session** writes into the Firefox profile. It must not run while Firefox is open. The script's "server already running" branch opens Firefox and exits at once, so a wrapped run there would restore with Firefox open.
-- **The manifest path** names this Surface's profile folder. `…/Profiles/*.default-release/storage/default/http+++localhost+5173` (Ludusavi paths take globs) would also match on the Omen. Back up `vn-manifest.yaml` first, then check with `ludusavi find "tsukiweb-public"` and a `--preview`.
-
-The shortcut change itself. Back up the `.lnk` first:
-```powershell
-& {
-  $p = "$env:USERPROFILE\Desktop\Tsukihime.lnk"; $bak = "$HOME\ludusavi-retired-shortcuts-$(Get-Date -Format yyyyMMdd)"
-  New-Item -ItemType Directory -Force $bak | Out-Null; Copy-Item $p "$bak\Tsukihime.lnk"; "backup: $bak\Tsukihime.lnk"
-  $l = (New-Object -ComObject WScript.Shell).CreateShortcut($p)
-  $l.TargetPath = 'C:\Tools\ludusavi\ludusavi.exe'
-  $l.Arguments = 'wrap --name "tsukiweb-public" --force --ask-downgrade --gui -- "C:\Windows\System32\cmd.exe" /c "C:\Tools\tsukiweb\start-tsukiweb.cmd"'
-  $l.WorkingDirectory = 'C:\Games\tsukiweb-public'; $l.IconLocation = 'C:\Tools\tsukiweb\icon.ico,0'; $l.Save()
-  $l = (New-Object -ComObject WScript.Shell).CreateShortcut($p); "now: $($l.TargetPath) $($l.Arguments)"
-} 2>&1 | Tee-Object "$HOME\fu91-2-shortcut.txt"
-```
-Undo: `Copy-Item "$HOME\ludusavi-retired-shortcuts-<date>\Tsukihime.lnk" "$env:USERPROFILE\Desktop\Tsukihime.lnk" -Force`.
-
-Check: play a session and end it the agreed way. A new `backup-…` should then appear in `C:\GameSaves\ludusavi\tsukiweb-public`, and the next `--preview` should report the saves as unchanged. `sunshine-sync-apps.ps1` (dry run) should then list Tsukihime as `new`. The quoted `cmd.exe` path after `--` is what its pattern needs.
-
 **80. The leftover MyAnimeList entry in Ani-Sync.** In Dashboard → Plugins → Ani-Sync, set the provider dropdown to MyAnimeList, clear Client ID and Client Secret, and press Save. Check, printing only names and the lengths of values:
 ```bash
 sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml | sed 's/></>\n</g' | grep -o -E '<(Name|ClientSecret)>[^<]*<' | awk -F'[<>]' '$2=="ClientSecret"{print "ClientSecret: " length($3) " chars"; next} {print $2 ": " $3}'
