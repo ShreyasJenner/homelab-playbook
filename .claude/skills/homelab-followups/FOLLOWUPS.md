@@ -146,9 +146,9 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     - **Sunshine:** no app (user's choice).
 
     Output: `~\fu91-*.txt` (deleted 2026-12-12). Page: `docs/services/syncthing.md` (the Tsukihime bullet).
-92. **Deploy and test `removegame`** (user's request, 2026-11-29). New `tools/removegame.cmd` and `tools/ludusavi-remove-game.ps1`, plus `sunshine-sync-apps.ps1 -Remove`. Progress on the Surface (2026-11-30):
+92. ~~Deploy and test `removegame`~~: **done (2026-12-13)**, on both laptops. (User's request, 2026-11-29.) New `tools/removegame.cmd` and `tools/ludusavi-remove-game.ps1`, plus `sunshine-sync-apps.ps1 -Remove`. Progress on the Surface (2026-11-30):
     - The files are installed with `Desktop\Remove game.lnk`, and a dry run on Hentai Prison by folder name was right (52 files `Same`, nothing uncovered).
-    - The user then removed Hentai Prison for real, giving its shortcut. The saves were kept, but two bugs showed: the Sunshine app stayed, and Syncthing was misread as disconnected. Both are fixed. The fixed scripts are installed, and the leftover app was removed with `-Remove`. The Syncthing fix hasn't run yet (incident `docs/incidents/2026-11-30-removegame-left-sunshine-app-and-misread-syncthing.md`, resolved).
+    - The user then removed Hentai Prison for real, giving its shortcut. The saves were kept, but two bugs showed: the Sunshine app stayed, and Syncthing was misread as disconnected. Both are fixed. The fixed scripts are installed, and the leftover app was removed with `-Remove` (incident `docs/incidents/2026-11-30-removegame-left-sunshine-app-and-misread-syncthing.md`, resolved).
 
     - **Surface tests finished on 2026-12-04** (as `ShreyasJenner`; `docs/services/syncthing.md`, "Tests on 2026-12-04"):
       - The folder path worked in a dry run on RimWorld.
@@ -158,8 +158,11 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
 
     - **Omen, 2026-12-12:** the three files are in `C:\Tools\ludusavi\` with the repo's hashes (CRs stripped; it had no `sunshine-sync-apps.ps1` before), and alice has `Desktop\Remove game.lnk`.
 
-    Left: **the Omen.** Add `Desktop\Remove game.lnk` for `guest` (`ShreyasJenner` on the Surface got one on 2026-12-07, through AcctBridge). Then do a dry run by folder name on one game.
-    5. Check the Syncthing wait on the Omen, where SyncTrayzor may start Syncthing with its own API key.
+    - **Omen tests finished on 2026-12-13** (as `alice`, `~\fu92-omen-*.txt`):
+      - `guest` has `Desktop\Remove game.lnk`, made through AcctBridge.
+      - A dry run by folder name was right on 9-nine (15 files `Same`), and stopped on LeyLine, whose newest backup is probably the Surface's.
+      - The Syncthing wait reported homelab at `100%`. `no` was piped to the delete prompt, so nothing was removed.
+      - Found on the way: the user had removed Hentai Prison from the Omen (by its files, with `removegame` on 2026-12-12), and Monkeys is on the Omen.
 
     Pages: `docs/services/syncthing.md` (Removing a game with the script), `docs/services/sunshine.md`.
 93. **Back up ActivityWatch's history** (user's request, 2026-11-30). On the Surface, ActivityWatch's history exists only in alice's `%LOCALAPPDATA%\activitywatch\activitywatch\aw-server`, and nothing backs it up. The user wants its per-VN totals for VNDB play-time votes, possibly months or years after playing. **Researched 2026-12-02** in `docs/research/activitywatch-play-time-backup.md`. That replaced the weekly full export with this plan, all decided by the user on 2026-12-02:
