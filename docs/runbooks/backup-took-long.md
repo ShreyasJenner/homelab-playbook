@@ -30,14 +30,14 @@ Each night has two `restic backup` runs, `(docker)` and then `(media)`. Only the
 |---|---|
 | `Added` is large (tens of GiB), close to the snapshot's growth | A lot of new data. Restic has to read and upload it all. In `~/docker` (Nextcloud uploads, say) it costs downtime; in the media (manga, LNs, music) it only makes the run finish later. |
 | `processed` grew far more than `Added`; the diff has many `+` or `T` lines for files that aren't new | Files restic already has turned up at **paths it has no parent for**: a folder renamed or moved, symlinks converted to hardlinks, a `chown`/`chmod` over a whole tree. It reads and hashes them again, then dedups. |
-| Kernel lines with USB resets or I/O errors during the run | The disk or its USB link is struggling. Check SMART (follow-up 29). |
+| Kernel lines with USB resets or I/O errors during the run | The disk or its USB link is struggling. Read SMART and compare it with the [2026-12-13 numbers](../hosts/homelab.md#disks). |
 | `uptime-kuma Starting` comes after `Running restic backup (media)`, `retention` or the check | The script order changed. In the current script the stacks start straight after the `(docker)` backup. |
 | `using parent` is missing from a run, or both runs are slow on the same night | That path set has no earlier snapshot: the script's paths changed. Seed it once with `--parent <last snapshot>` (see the Restic page, State). |
 
 ## Fix
 
 - **New data, or new paths:** nothing to do. Once a snapshot has the files, the next run compares against it and is fast again.
-- **Disk errors:** see follow-up 29 before trusting the repo; run `$R check`.
+- **Disk errors:** before trusting the repo, read the disk's SMART data (command on the [host page](../hosts/homelab.md#disks)) and run `$R check`. Treat the disk as failing if SMART doesn't say `PASSED`, or if `Reallocated_Sector_Ct`, `Current_Pending_Sector` or `Offline_Uncorrectable` is above 0 (all were 0 on 2026-12-13). If they're all still 0, suspect the cable or the loose plug (follow-up 47).
 - **Media keeping the stacks down:** fixed for good on 2026-11-02 (follow-up 40). `~/docker` is backed up with the stacks stopped, they start, and the media is backed up with everything running.
 
 ## Related incidents

@@ -32,9 +32,25 @@ The original requirements were to run Vaultwarden, Jellyfin (or Plex), Nextcloud
 
 fstab mounts everything by UUID, so it doesn't matter which disk comes up as `sda` or `sdb`. There's no `x-systemd.automount`, so a USB disk that's plugged back in stays unmounted until `sudo mount <mountpoint>`.
 
+**Disk health: all three disks are healthy** (SMART read for the first time on 2026-12-13, follow-up 29). Each one says `PASSED` and has an empty error log. No self-test has been run.
+
+| Disk | Bad sectors or media errors | Power-on hours | Power cycles | Other |
+|---|---|---|---|---|
+| NVMe | 0 media errors | 1,424 | 48 | 1% used, 100% spare, 4.18 TB written, 18 unsafe shutdowns, 41 °C |
+| 4 TB USB HDD | 0 reallocated, pending or uncorrectable | 2,142 | 8 | 2 power-off retracts, 42 °C |
+| 1 TB backup disk | 0 reallocated, pending or uncorrectable | 2,372 | 521 | 291 power-off retracts (power cut while running), 29 °C |
+
+To read it again, find the disk by its mountpoint, since `sda` and `sdb` can swap. The USB disks need `-d sat`; for the NVMe, leave it out and use `/dev/nvme0n1`:
+
+```bash
+d=/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /mnt/backup-hdd)"); sudo smartctl -H -A -l error -d sat "$d"
+```
+
+`smartd` (`smartmontools.service`, Debian's default config) has watched all three disks since 2026-12-13, and doesn't wake a sleeping one. **Its alerts don't reach anyone yet**: it mails `root`, and no mail was set up with it, so a warning only shows in `sudo journalctl -u smartmontools` (follow-up 120). It looks for disks only when it starts, so after replugging a USB disk, run `sudo systemctl restart smartmontools`.
+
 **The 4 TB disk's root reserve is 1%** (9,767,457 blocks, about 37 GiB), down from ext4's default 5% (48,837,286 blocks, 186 GiB) on 2026-11-24 with `tune2fs -m 1` (follow-up 70). The reserve is only usable by root, and every container writes as UID 1000, so on a media disk it was wasted space. Free space went from 1.1 to 1.3 TiB (68% → 66% used). Verified 2026-11-24. The same day's clean-up left it at **2.1 of 3.6 TiB (59%), 1.5 TiB free**. It deleted Twin Peaks, unneeded extras and six game installers (follow-up 70). Undo: `sudo tune2fs -m 5 "$(findmnt -no SOURCE /mnt/hdd-4tb)"`.
 
-The NVMe logged read errors on 2026-10-21 at 01:34 (`I/O Error (sct 0x3 / sc 0x71)`, which the kernel logs for commands it aborted itself, usually during a controller reset). Whether it happened again isn't known (follow-up 48).
+The NVMe logged read errors on 2026-10-21 at 01:34 (`I/O Error (sct 0x3 / sc 0x71)`, which the kernel logs for commands it aborted itself, usually during a controller reset). SMART shows no trace of them: 0 media errors and an empty error log on 2026-12-13. Whether it happened again isn't known (follow-up 48).
 
 **Docker won't start without the 4 TB disk.** `docker.service` has `RequiresMountsFor=/mnt/hdd-4tb`. Before that was added, the disk sometimes enumerated too late at boot and the containers started against the empty mountpoint on the NVMe. Now, if the disk doesn't mount, *every* service is down, not just the media ones. The backup disk isn't required.
 

@@ -142,7 +142,7 @@ A bare `latest` is the newest snapshot of any kind, which is usually the `media`
 - **The backup disk is 68% full** (2026-11-24, 279 GB free). The run emails once it reaches 85%, and a bigger disk is follow-up 71.
 - **The backup disk's USB plug is loose.** A bump unseats it, and nothing mounts the disk again after it's reseated (follow-up 47).
 - **Only one restore has been tested** (Navidrome, 2026-10-15). Not Vaultwarden, not Nextcloud, nothing from B2 (follow-up 30).
-- Disk health (SMART) has never been checked; `smartmontools` isn't installed (follow-up 29).
+- **A failing backup disk wouldn't alert anyone** until a run failed. The disk was healthy on 2026-12-13, when SMART was first read (`PASSED`, no bad sectors; follow-up 29, done, [numbers](../hosts/homelab.md#disks)). `smartd` now watches it, but its alerts go nowhere yet (follow-up 120).
 
 ## Runbooks
 

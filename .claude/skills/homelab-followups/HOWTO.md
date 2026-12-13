@@ -64,22 +64,20 @@ rm -r /root/restore-test; exit
 ```
 Expect `ok`, and a count close to the number of vault items. For Nextcloud, follow `docs/runbooks/restoring-from-backup.md`.
 
-**29. Disk health.**
-```bash
-sudo apt install smartmontools
-lsblk -o NAME,SIZE,MODEL,MOUNTPOINT
-sudo smartctl -H -d sat /dev/sda; sudo smartctl -H -d sat /dev/sdb; sudo smartctl -H /dev/nvme0n1
-sudo smartctl -A -d sat /dev/sdb | grep -E 'Reallocated|Pending|Uncorrectable|Power_On_Hours'
-```
-The devices move between boots (the 4 TB disk is `sda` and the backup disk `sdb` since 2026-11-14), so match them by the `MODEL` column, not by the names above.
-
-**48. NVMe errors on 2026-10-21** (after `smartmontools` from 29). Read-only:
+**48. NVMe errors on 2026-10-21** (`smartmontools` is installed since 29). Read-only:
 ```bash
 for b in $(sudo journalctl --list-boots --no-pager | awk '{print $1}'); do echo "boot $b: $(sudo journalctl -k -b $b --no-pager 2>/dev/null | grep -c -E 'nvme0n1.*I/O Error|nvme nvme0: .*(timeout|reset|controller is down)')"; done
 sudo journalctl -k -b -1 --no-pager | grep -E 'nvme nvme0' | head -10     # the reset or timeout around 2026-10-21 01:34
 sudo smartctl -a /dev/nvme0n1 | grep -E -i 'overall-health|Critical Warning|Media and Data Integrity|Error Information Log Entries|Percentage Used|Unsafe Shutdowns'
 ```
-If only that one boot has errors, and SMART shows `PASSED` with 0 media errors, record it as a one-off. Rising media errors, or resets in the current boot, mean the system disk needs a replacement plan: everything in `~/docker` lives on it, and only the nightly backup protects it.
+SMART on 2026-12-13, to compare with: `PASSED`, critical warning 0x00, 0 media errors, 0 error log entries, 1% used, 18 unsafe shutdowns. If only that one boot has errors, and SMART still shows `PASSED` with 0 media errors, record it as a one-off. Rising media errors, or resets in the current boot, mean the system disk needs a replacement plan: everything in `~/docker` lives on it, and only the nightly backup protects it.
+
+**120. Send `smartd`'s disk alerts to ntfy** (homelab). Read-only first: how Debian's runner calls its scripts, and whether a mail program exists.
+```bash
+cat /usr/share/smartmontools/smartd-runner; ls -l /etc/smartmontools/run.d/; command -v mail sendmail || echo "no mail program"
+sudo grep -o -E '^[A-Z_]+=' /etc/wifi-rate-check.env     # names only, it holds a token
+```
+Then, if the runner runs every script in `/etc/smartmontools/run.d/`, add one there (executable, no dot in the name) that posts `$SMARTD_MESSAGE` to Kuma's ntfy topic through `http://localhost:10230`. Give it its own token and env file, like the Wi-Fi alert (`docs/hosts/homelab.md`). Test it by adding `-M test` to the `DEVICESCAN` line of `/etc/smartd.conf` (after a `cp -p` backup) and restarting `smartmontools`, which should send one test alert per disk. Then restore the file and restart again. Undo: remove the script, the env file and the token.
 
 **71. A bigger backup disk** (4 TB), once the script's 85% warning fires. Read-only first: `df -h /mnt/backup-hdd | tail -1`, then `lsblk -o NAME,SIZE,MODEL,LABEL,MOUNTPOINT` to find the new disk. Plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1` (check the device twice: `sdX` changes between boots), and mount it at a temporary path. With the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move -p RequiresMountsFor=/mnt/backup-hdd rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, run `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. Keep the old disk untouched until a nightly run on the new one has passed.
 

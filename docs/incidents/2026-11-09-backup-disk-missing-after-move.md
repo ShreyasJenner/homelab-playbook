@@ -22,7 +22,7 @@ On mounting, ext4 logged `recovery complete`: the filesystem hadn't been unmount
 
 - **The missing `.backup-drive` marker** (the [2026-10-11 cause](2026-10-11-backup-aborted-missing-drive-marker.md), same log line): the disk wasn't a block device at all, and the marker was there once it was mounted.
 - **The disk dropped off while running:** the current boot's kernel log has no `USB disconnect` or reset. The disk was never attached in this boot until the replug.
-- **A failing disk:** the replug attached it with no I/O errors, and the mount and `restic snapshots` worked. SMART hasn't been read yet (follow-up 29).
+- **A failing disk:** the replug attached it with no I/O errors, and the mount and `restic snapshots` worked. SMART, first read on 2026-12-13 (follow-up 29, done), says `PASSED` with no bad sectors.
 
 ## Fix
 
