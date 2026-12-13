@@ -405,26 +405,3 @@ Run it from `navidrome-tag-audit.service` (`Type=oneshot`) and `navidrome-tag-au
 { sudo docker exec navidrome /app/navidrome --version; } 2>&1 | tee ~/nd-lyrics-51.txt
 ```
 Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_file.lyrics` is `[]`) and open the lyrics. If they show, mark 51 done and set the incident to resolved. No change, so no undo.
-
-**119. Tsukihime leftovers on the Surface.** As `alice`, with the game closed. The block keeps a copy of each file in `~\tsukiweb-leftovers-<date>\` and deletes it only if the copy's hash matches. Deleting the conflict copy syncs to the Omen and homelab, and homelab's `.stversions` archives it. Parsed with no errors on 2026-12-12:
-```powershell
-& {
-  $g    = 'C:\GameSaves\ludusavi\tsukiweb-public'
-  $keep = "$HOME\tsukiweb-leftovers-$(Get-Date -Format yyyyMMdd)"
-  "== pre-check"
-  "game Firefox open: " + @(Get-CimInstance Win32_Process -Filter "Name = 'firefox.exe'" | Where-Object { $_.CommandLine -like '*tsukiweb-firefox*' }).Count
-  Get-ChildItem -LiteralPath $g -Filter '*.sync-conflict-*' | ForEach-Object { "  conflict copy: $($_.Name)  $($_.Length)" }
-  Get-ChildItem 'C:\Tools\tsukiweb' | ForEach-Object { "  C:\Tools\tsukiweb\$($_.Name)  $($_.Length)" }
-  "== keep copies, then delete"
-  New-Item -ItemType Directory -Force $keep | Out-Null
-  foreach ($f in @(Get-ChildItem -LiteralPath $g -Filter '*.sync-conflict-*') + @(Get-Item -LiteralPath 'C:\Tools\tsukiweb\start-tsukiweb.cmd' -ErrorAction SilentlyContinue)) {
-    Copy-Item -LiteralPath $f.FullName (Join-Path $keep $f.Name)
-    if ((Get-FileHash -LiteralPath $f.FullName).Hash -eq (Get-FileHash -LiteralPath (Join-Path $keep $f.Name)).Hash) { Remove-Item -LiteralPath $f.FullName; "  deleted $($f.FullName) (copy in $keep)" }
-    else { "  STOP for $($f.Name): the copy differs, not deleted" }
-  }
-  "== check"
-  "  conflict copies left under C:\GameSaves\ludusavi: " + @(Get-ChildItem 'C:\GameSaves\ludusavi' -Recurse -Filter '*.sync-conflict-*').Count
-  "  start-tsukiweb.cmd left: $(Test-Path 'C:\Tools\tsukiweb\start-tsukiweb.cmd')"
-} 2>&1 | Tee-Object "$HOME\fu119-cleanup.txt"
-```
-Undo: copy the files in `~\tsukiweb-leftovers-<date>\` back. The optional everyday-profile storage needs Firefox closed. Delete only that `http+++localhost+5173` folder, after a copy.

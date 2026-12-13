@@ -254,9 +254,11 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
 
     Output: `~\tsukipack-*.txt` on both laptops. Page: `docs/services/syncthing.md` (the Tsukihime bullet).
 118. **A double-clicked wrapped shortcut for every other game** (from the 2026-12-12 Tsukihime incident, `docs/incidents/2026-12-12-tsukihime-double-launch-diverged-backups.md`). Two `ludusavi wrap` runs of one game back up within a second of each other at the end. For Tsukihime, that left `mapping.yaml` unscanned by Syncthing, though the Omen showed Up to Date, and the other laptop then deleted the backup. Only `tsukiweb-session.ps1` has a lock (the mutex `Local\tsukiweb-session`). Plain wrapped shortcuts and RimWorld's `ludusavi-wait-game.ps1` have none. Still to find out, per game: does a second launch start a second game, or exit at once? Drafted in `HOWTO.md`. Pages: `docs/services/syncthing.md`, `docs/research/game-save-sync.md`.
-119. **Tsukihime leftovers on the Surface** (2026-12-12, from follow-up 117). Drafted in `HOWTO.md`. Page: `docs/services/syncthing.md` (the Tsukihime bullet).
-    - `C:\Tools\tsukiweb\start-tsukiweb.cmd`, which no longer works (it runs `npm start` in the package's folder).
-    - The stale `C:\GameSaves\ludusavi\tsukiweb-public\mapping.sync-conflict-20261212-181814-CCCCCCC.yaml`. It's the `mapping.yaml` of the Omen's lost test backup, which is in homelab's `.stversions`.
-    - Optional: the unused game storage in the everyday Firefox profile (`…\49vrzpq8.default-release\storage\default\http+++localhost+5173`), and `C:\Tools\tsukiweb\tsukiweb-session.ps1.bak-*`.
+119. ~~Tsukihime leftovers on the Surface~~: **done (2026-12-12).** (From follow-up 117.) As `alice`, each file was copied to `~\tsukiweb-leftovers-20261212\` and deleted only after the copy's hash matched. A read-only pre-check came first, so that only files named by hash were deleted.
+    - **Deleted:** `C:\Tools\tsukiweb\start-tsukiweb.cmd` (no shortcut pointed at it), the stale `mapping.sync-conflict-20261212-181814-CCCCCCC.yaml` (6,726 bytes; the deletion synced, and homelab's `.stversions` also holds the lost backup), and, with Firefox closed, the unused game storage in the everyday Firefox profile (3 files, 6,241 bytes).
+    - **Kept on purpose:** `C:\Tools\tsukiweb\tsukiweb-session.ps1.bak-20261212` and `.bak-20261212-181102`, the session script's undo (user).
+    - **Found on the way:** PowerShell 5.1's `Get-ChildItem -Recurse` errors on the two old Tsukihime backups, whose paths are over 260 characters. That's harmless, and it's noted on the page.
+
+    Output: `~\fu119-1-precheck.txt`, `~\fu119-2-cleanup.txt`, `~\fu119-3-firefox.txt` on the Surface. Pages: `docs/services/syncthing.md` (the Tsukihime bullet), `docs/hosts/surface.md` (Folders), `docs/incidents/2026-12-12-tsukihime-double-launch-diverged-backups.md`.
 
 Retracted: the "Caddy token trap". The token is in `~/docker/caddy/.env` as `DNS_TOK`, mapped to `DNS_API_TOKEN`.

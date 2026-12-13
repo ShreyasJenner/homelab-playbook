@@ -9,7 +9,7 @@ OS:         dual-boot: Windows 11 Pro 26H2, build 26300.9974 (laptop-3); Linux (
 Accounts:   Windows: alice (bob, VNs) and ShreyasJenner (dev, since 2026-11-26), both local
             Administrators; Linux: alice
 Tailnet:    laptop-3 192.0.2.12 (Tailscale unattended, owned by alice); laptop-1 (Linux)
-Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size, display scales); 2026-11-30 (panel modes); 2026-12-07 (AcctBridge)
+Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size, display scales); 2026-11-30 (panel modes); 2026-12-07 (AcctBridge); 2026-12-12 (`C:\Tools\tsukiweb`, follow-up 119)
 ```
 
 ## What it's for
@@ -81,15 +81,16 @@ One catch: an S4U task for an admin account runs with its full admin token, so o
 |---|---|
 | `C:\Games\<Title>` | every game, the same path as on the Omen. Authenticated Users have Modify. |
 | `C:\GameSaves\ludusavi` | Ludusavi's backups, synced by Syncthing. Authenticated Users have Modify. |
+| `C:\Tools\tsukiweb` | Tsukihime's session script, its two `.bak-20261212*` versions (kept as its undo) and `icon.ico`, used by `Desktop\Tsukihime.lnk` ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)). `start-tsukiweb.cmd` was deleted on 2026-12-12 (follow-up 119). |
 | `C:\Tools\ludusavi` | `ludusavi.exe`, `addgame.cmd`, `ludusavi-setup-games.ps1`, `ludusavi-second-account.ps1`, `sunshine-sync-apps.ps1` (since 2026-11-29) |
 | `C:\Users\Public\ludusavi-handoff` | files passed from `alice` to `ShreyasJenner` |
 | `C:\Program Files\Sunshine\config` | `sunshine.conf`, its backups, `sunshine.log` (rewritten at each start) |
 | `C:\VirtualDisplayDriver` | `vdd_settings.xml` and its backup |
 | `C:\Users\alice\Nextcloud` | Nextcloud's sync root |
 | `C:\Users\alice\tsukiweb-firefox` | Tsukihime's own Firefox profile, which holds its saves ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)). `tsukiweb-session.log` beside it is the session script's log. |
-
-**alice's home folder** (`C:\Users\alice`) was cleared on 2026-12-12 of what follow-ups and debugging had left there: block output, registry and firewall exports, manifest backups, retired shortcuts and copies of game saves. They went to the Recycle Bin. Ludusavi held backups of every save those copies had. The pages that named those files say they're deleted, and undo steps that used them were rewritten to work without them. Since then, `tsukiweb-firefox\` and `tsukiweb-session.log` are the only homelab files there.
 | `%LOCALAPPDATA%\activitywatch\activitywatch` (alice's) | ActivityWatch's config, data (`aw-server`) and logs; not backed up |
+
+**alice's home folder** (`C:\Users\alice`) was cleared on 2026-12-12 of what follow-ups and debugging had left there: block output, registry and firewall exports, manifest backups, retired shortcuts and copies of game saves. They went to the Recycle Bin. Ludusavi held backups of every save those copies had. The pages that named those files say they're deleted, and undo steps that used them were rewritten to work without them. Since then, `tsukiweb-firefox\` and `tsukiweb-session.log` are the only homelab files there, besides output that later follow-ups left. Follow-up 119 (2026-12-12) left `tsukiweb-leftovers-20261212\` (copies of what it deleted) and `fu119-*.txt`.
 
 ## Linux (`laptop-1`)
 

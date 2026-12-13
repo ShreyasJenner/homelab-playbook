@@ -28,7 +28,7 @@ A chain of three things:
 
 - **One session at a time:** `tools/tsukiweb-session.ps1` takes the mutex `Local\tsukiweb-session` at its start, and a second launch logs `another session is already running: this launch does nothing` and exits. It was deployed to both laptops' `C:\Tools\tsukiweb\` and the package (hash `01859D1A3FA4…`) at 18:11–18:15, before the deletion surfaced. Tested on the Surface by starting the script by hand while a session ran: exit 0 in 0.4 s, no tab, and one backup at the end (`tsukipack-12-mutex-test.txt`).
 - **The state afterwards:** the control session's `backup-20261213T022719Z-diff` and the same 8,036-byte `mapping.yaml` are on both laptops.
-- **The lost backup** is still in homelab's `.stversions/tsukiweb-public/backup-20261213T020234Z-diff/` (archived 02:18:11Z), and its `mapping.yaml` is the conflict copy. It was a test, so it wasn't restored.
+- **The lost backup** is still in homelab's `.stversions/tsukiweb-public/backup-20261213T020234Z-diff/` (archived 02:18:11Z), and its `mapping.yaml` was the conflict copy. It was a test, so it wasn't restored. The conflict copy was deleted on 2026-12-12 (follow-up 119), and a copy is in the Surface's `~\tsukiweb-leftovers-20261212\`.
 - **The Playbook** said a behind laptop's backup leaves the other laptop's backup files "in the folder". It doesn't: Ludusavi deletes them. The [research note](../research/game-save-sync.md#switching-from-laptop-a-to-laptop-b) is corrected.
 
 **Left open:** a plain wrapped shortcut (every other game) has no such lock, so a double click there could do the same. That's follow-up 118.
