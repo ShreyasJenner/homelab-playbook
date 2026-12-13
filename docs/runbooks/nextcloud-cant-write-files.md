@@ -55,6 +55,7 @@ getfacl -p <host path> 2>/dev/null | head
 3. **Files imported with `docker cp` are owned by root or 1000**, not `www-data`.
 4. **A Nextcloud setting**: the external storage is read-only, or the share has no edit permission.
 5. **uid 33 can't read the folder** (the folder won't open). The folder is mode `700` (`drwx------`), as `games/setups` was, probably from a copy or extraction that kept the original mode. Nextcloud sees the name in the parent, but `scandir` returns `Permission denied`. Check 0 tells it apart from a stale cache: if PHP can list the folder, permissions aren't the cause.
+6. **The file is already being deleted.** A big file on the 4 TB disk is copied to the trash first, and a second delete meanwhile gives a red error (`DELETE 423` in `sudo docker logs nextcloud_app`). The copy shows up, growing, in `~/docker/nextcloud/data/data/<user>/files_trashbin/files/`.
 
 ## Fix
 
@@ -79,6 +80,7 @@ getfacl -p <host path> 2>/dev/null | head
   # undo:
   while IFS=$'\t' read -r m p; do chmod "$m" "$p"; done < ~/<name>.bak-YYYYMMDD
   ```
+- **Cause 6:** wait for the first delete to finish. Don't clear the locks or restart the container.
 - Afterwards, `sudo docker exec -u www-data nextcloud_app php occ files:scan --path="/<user>/files"` (or `--all`).
 
 Rootless Docker won't fix this. It remaps uids and makes it worse.
@@ -94,3 +96,4 @@ The PHP `mkdir` test returns `bool(true)` (`is_writable` returns `true`), or the
 - [2026-09-30: couldn't move or delete files in external storage](../incidents/2026-09-30-nextcloud-cant-move-or-delete-files.md)
 - [2026-10-06: imported files had the wrong owner](../incidents/2026-10-06-nextcloud-files-imported-with-wrong-owner.md)
 - [2026-12-06: Games/setups wouldn't open, and nothing could be moved into Games](../incidents/2026-12-06-nextcloud-games-setups-unreadable.md)
+- [2026-12-13: a delete that looked stuck](../incidents/2026-12-13-nextcloud-browser-uploads-stop-after-10-seconds.md#found-on-the-way-a-delete-that-looked-stuck) (cause 6)

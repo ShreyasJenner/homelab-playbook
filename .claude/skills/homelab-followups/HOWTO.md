@@ -299,6 +299,19 @@ Then:
 - `https://dasha.example.com`
 - `http://localhost:9917/healthcheck` (Euro-Office)
 
+**122. Nextcloud 35.0.3 → 35.0.4.** Not near 02:30, with nothing uploading, and after a nightly backup that succeeded. It also comes with any full `stacks.sh update`. Follow `docs/runbooks/updating-containers.md`, with:
+```bash
+sudo ./stacks.sh update nextcloud
+```
+Then check:
+```bash
+{
+sudo docker exec -u www-data nextcloud_app php occ status | grep -E 'versionstring|maintenance|needsDbUpgrade'
+sudo docker exec nextcloud_app cat /etc/apache2/conf-enabled/zz-reqtimeout.conf
+} 2>&1 | tee ~/fu122-check.txt
+```
+Check: `versionstring: 35.0.4` or later, both flags `false`, and `body=0` in the Apache line. Then run check 2 of `docs/runbooks/nextcloud-browser-upload-stops.md` (`none within 25s`), and upload a small folder while opening another one: everything lands in the first. Undo: Nextcloud can't be downgraded, so going back means restoring the stack from the nightly backup.
+
 **116. Alert when Nextcloud's background jobs stop.** Use the same pattern as the restic unit's healthchecks.io drop-in (`docs/services/restic.md`). In healthchecks.io, add a check "nextcloud cron" with period 5 min and grace 30 min; the grace covers the nightly backup, when runs are skipped. Put its ping URL in a root-only env file. Never echo it; it's a credential:
 ```bash
 sudo install -m 600 /dev/null /etc/nextcloud-cron.env

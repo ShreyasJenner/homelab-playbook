@@ -15,7 +15,7 @@ Verified:   2026-10-28 (config, apps, mounts); 2026-11-05 (2FA, version 35.0.1);
             office network); 2026-11-22 (Surface desktop client, classic sync; external mounts); 2026-12-06
             (permissions of the external folders, `Games` mount); 2026-12-07 (`www-data` can read all five
             external mounts); 2026-12-12 (images and services of the stack, Redis locking, background jobs,
-            log level, connector apps)
+            log level, connector apps); 2026-12-13 (Apache's upload limit, big browser uploads)
 ```
 
 ## What it's for
@@ -64,7 +64,9 @@ Also verified 2026-12-12 (follow-up 32):
 | `loglevel` | `2` (warnings and errors). It was `0`, debug, and nobody knows since when. |
 | background jobs | `cron` mode, run by `nextcloud-cron.timer` (see [Background jobs](#background-jobs)) |
 
-The backups from before these changes are `~/docker/nextcloud/docker-compose.yml.bak-20261212` and `data/config/config.php.bak-20261212`. Undo for Redis: `occ config:system:delete memcache.locking`, then `occ config:system:delete redis`, then put the compose backup back and run `sudo docker compose up -d --remove-orphans`.
+Apache, since 2026-12-13: `~/docker/nextcloud/apache-reqtimeout.conf` is mounted as `/etc/apache2/conf-enabled/zz-reqtimeout.conf`. It sets `RequestReadTimeout … body=0`, because the image's 10-second default made big browser uploads stop by themselves ([incident](../incidents/2026-12-13-nextcloud-browser-uploads-stop-after-10-seconds.md)). Backup: `docker-compose.yml.bak-20261213`.
+
+The backups from before the 2026-12-12 changes are `~/docker/nextcloud/docker-compose.yml.bak-20261212` and `data/config/config.php.bak-20261212`. Undo for Redis: `occ config:system:delete memcache.locking`, then `occ config:system:delete redis`, then take the `redis` service out of the compose file and run `sudo docker compose up -d --remove-orphans`. Don't put that compose backup back as it is: it has no `apache-reqtimeout.conf` line.
 
 `nextcloud-app` is there because Euro-Office calls back to Nextcloud by that name on the `office` network. It replaced the LAN address `198.51.100.10` (index 4) on 2026-11-18 (follow-up 37), so a change of LAN address no longer breaks document editing ([runbook](../runbooks/document-editing-broke-after-lan-ip-change.md)).
 
@@ -157,6 +159,8 @@ The service is a oneshot, so while one run is stuck the timer starts no other. *
 
 - **Never point another service at a folder inside Nextcloud's data directory.** Paperless-ngx's consume folder did that, and it deleted every file it consumed ([2026-10-02](../incidents/2026-10-02-nextcloud-files-consumed-by-paperless.md)).
 - Don't edit files under `data/data` while Nextcloud runs without running `files:scan` afterwards: the database tracks the metadata. **During a recovery, don't scan at all**, because a scan purges the file cache entries you may need.
+- **Deleting a big file from an external folder is slow, and looks stuck.** It's copied from the 4 TB disk to the trash on the NVMe first, which can take minutes while the disk is busy. A second click on delete gives a red error (`423`, locked). Delete big files one at a time and wait. The file then still takes up space, on the NVMe and in the nightly backup, until it's also removed from **Deleted files**. ([2026-12-13](../incidents/2026-12-13-nextcloud-browser-uploads-stop-after-10-seconds.md#found-on-the-way-a-delete-that-looked-stuck))
+- **Cancelling a folder upload keeps the files that had finished.** A single big file leaves nothing. ([2026-12-13](../incidents/2026-12-13-nextcloud-browser-uploads-stop-after-10-seconds.md#did-it-leave-anything-on-the-disk))
 - Don't run scans around 02:30, when the nightly backup stops every stack.
 - `docker compose restart` doesn't pick up compose changes such as new volumes. Use `up -d`.
 - Installing an app and restarting straight away once left Nextcloud in maintenance mode. `occ upgrade`, then `occ maintenance:mode --off`.
@@ -181,6 +185,7 @@ On 2026-12-08, 35.0.1 → 35.0.3: `occ status` showed `versionstring: 35.0.3`, `
 - [A service URL returns 502 or closes the connection](../runbooks/service-url-returns-502.md)
 - [Nextcloud can't open, create, move or delete files](../runbooks/nextcloud-cant-write-files.md)
 - [`occ files:scan` says another process is already scanning](../runbooks/nextcloud-scan-already-running.md)
+- [A big browser upload stops by itself](../runbooks/nextcloud-browser-upload-stops.md)
 - [Document editing broke after the host's LAN address changed](../runbooks/document-editing-broke-after-lan-ip-change.md)
 
 ## Incidents
@@ -203,3 +208,4 @@ On 2026-12-08, 35.0.1 → 35.0.3: `occ status` showed `versionstring: 35.0.3`, `
 - [2026-12-06: Games/setups wouldn't open, and nothing could be moved into Games](../incidents/2026-12-06-nextcloud-games-setups-unreadable.md)
 - [2026-12-12: background jobs hadn't run since 2026-08-23](../incidents/2026-12-12-nextcloud-background-jobs-not-running.md)
 - [2026-12-12: the first cron run hung in the Announcements Crawler](../incidents/2026-12-12-nextcloud-cron-stuck-in-announcements-crawler.md)
+- [2026-12-13: big browser uploads stopped after 10 seconds](../incidents/2026-12-13-nextcloud-browser-uploads-stop-after-10-seconds.md)
