@@ -21,7 +21,7 @@ The elevated runs left RimWorld's 7 save files, and the 7 files of its first bac
 
 1. The script now starts Ludusavi with `__COMPAT_LAYER=RunAsInvoker`, so a flag like this can't block it again.
 2. The user unticked the setting for `ludusavi.exe`.
-3. The `RimWorldWin64.exe` value was removed with `Remove-ItemProperty`, after `reg export` of the key to `~\AppCompatFlags-Layers.bak-20261122.reg`. Undo: `reg import "$HOME\AppCompatFlags-Layers.bak-20261122.reg"`.
+3. The `RimWorldWin64.exe` value was removed with `Remove-ItemProperty`, after `reg export` of the key to `~\AppCompatFlags-Layers.bak-20261122.reg`. That export was deleted on 2026-12-12, so there's no undo file. The value was still gone then.
 
 Afterwards the key held only an unrelated OneDrive DPI setting.
 

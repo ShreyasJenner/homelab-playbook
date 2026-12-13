@@ -59,7 +59,7 @@ One catch: an S4U task for an admin account runs with its full admin token, so o
 ### Network
 
 - **Tailscale** is unattended and owned by `alice` (`"ForceDaemon": true`, 2026-11-22), so the tailnet is up as soon as Windows starts, whoever is signed in. Use its CLI from `alice` ([Tailscale](../services/tailscale.md)).
-- **Windows Firewall:** besides the defaults, the two inbound `Sunshine` rules, scoped to the tailnet (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`). The whole policy before Sunshine is exported in `C:\Users\alice\fu84-firewall-before-20261128.wfw`.
+- **Windows Firewall:** besides the defaults, the two inbound `Sunshine` rules, scoped to the tailnet (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`). The whole policy from before Sunshine was exported to `C:\Users\alice\fu84-firewall-before-20261128.wfw`, deleted on 2026-12-12.
 - **Listening for the homelab:** Sunshine on 47984, 47989, 47990 and 48010 (TCP) and its UDP ports, reachable from the tailnet only. The web UI on 47990 answers only to the Surface itself. Syncthing's GUI is on `127.0.0.1:8384`, and its sync port 22000 dials out to homelab. ActivityWatch is on `127.0.0.1:5600`, the Surface only (verified 2026-11-30).
 - **Wi-Fi only.** The LAN address isn't recorded.
 
@@ -86,6 +86,9 @@ One catch: an S4U task for an admin account runs with its full admin token, so o
 | `C:\Program Files\Sunshine\config` | `sunshine.conf`, its backups, `sunshine.log` (rewritten at each start) |
 | `C:\VirtualDisplayDriver` | `vdd_settings.xml` and its backup |
 | `C:\Users\alice\Nextcloud` | Nextcloud's sync root |
+| `C:\Users\alice\tsukiweb-firefox` | Tsukihime's own Firefox profile, which holds its saves ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)). `tsukiweb-session.log` beside it is the session script's log. |
+
+**alice's home folder** (`C:\Users\alice`) was cleared on 2026-12-12 of what follow-ups and debugging had left there: block output, registry and firewall exports, manifest backups, retired shortcuts and copies of game saves. They went to the Recycle Bin. Ludusavi held backups of every save those copies had. The pages that named those files say they're deleted, and undo steps that used them were rewritten to work without them. Since then, `tsukiweb-firefox\` and `tsukiweb-session.log` are the only homelab files there.
 | `%LOCALAPPDATA%\activitywatch\activitywatch` (alice's) | ActivityWatch's config, data (`aw-server`) and logs; not backed up |
 
 ## Linux (`laptop-1`)

@@ -32,7 +32,7 @@ The fallbacks (Vibepollo as the host, RustDesk as the client) weren't needed.
 - **Install:** v2026.914.233613, `Sunshine-Windows-AMD64-installer.msi`, 33,710,080 bytes.
   - **Hash:** SHA256 `1d7fed8b…847e0ccf`, the same as GitHub's asset digest.
   - **Signature:** Authenticode "David Lane", issued by Microsoft ID Verified CS AOC CA 03. That's the maintainer: `ReenigneArcher`'s GitHub profile reads "Dave Lane, LizardByte".
-  - **How:** installed with `msiexec /i … /l*v ~\fu84-3-msi.log`. Its features include the firewall, audio and DXGI components and no gamepad driver.
+  - **How:** installed with `msiexec /i … /l*v ~\fu84-3-msi.log` (the log was deleted on 2026-12-12). Its features include the firewall, audio and DXGI components and no gamepad driver.
 - **Service:** `SunshineService`, Automatic. It runs as SYSTEM and starts `sunshine.exe` in the active console session, so a stream shows whichever account holds the console ([Accounts and sign-in](#accounts-and-sign-in)). On 2026-11-28, `ShreyasJenner`'s disconnected session was ignored.
 - **Startup:** about 30 s before the web UI answers, about 10 s of it spent test-encoding. "Unable to connect" right after a restart is expected.
 - **Web UI login:** created on 2026-11-28 by the user. Its password is `<SUNSHINE_WEB_UI_PASSWORD>`, kept in the user's password manager.
@@ -68,8 +68,7 @@ gamepad_driver = vigembus
   - `.bak-20261129-gamepaddriver` (before `gamepad_driver = vigembus`)
   - `.bak-20261129-debuglog` (before `min_log_level = debug`, so the current config)
   - `apps.json.bak-<date>-<time>`, one per write by `sunshine-sync-apps.ps1`. The first, `apps.json.bak-20261129-192926`, is the list as installed (Desktop and Steam Big Picture).
-- **Firewall policy exports:** `~\fu84-firewall-before-20261128.wfw` (before the install) and `~\fu84-firewall-before-step4-20261128.wfw` (before scoping).
-- **Block output:** `~\fu84-*.txt`.
+- **Firewall policy exports and block output:** `~\fu84-firewall-before-20261128.wfw` (before the install), `~\fu84-firewall-before-step4-20261128.wfw` (before scoping) and `~\fu84-*.txt`, all deleted on 2026-12-12.
 
 **Log noise:**
 - `Warning: Unable to find MAC address for 192.0.2.12` every 2 s while a client is paired. Sunshine looks for a MAC to use for Wake-on-LAN, and the Tailscale adapter has none.
@@ -113,7 +112,7 @@ Undo: copy `sunshine.conf.bak-20261129-gamepad` back over `sunshine.conf` and `R
   - **The panel kept its 175%** (168 DPI, `DpiValue = 1`) before the stream, after quitting, and after a sign-out and sign-in.
   - **Don't use Custom scaling.** It applies to every display, and from the next sign-in it once put the panel at 100% too ([incident](../incidents/2026-11-28-surface-panel-at-100-percent-after-custom-scaling.md)). If the VDD's scale ever has to change, use the Scale dropdown, which saves for one display alone under `HKCU\Control Panel\Desktop\PerMonitorSettings`.
   - **The dropdown from the phone:** it's the box at the right edge of the Scale row. A tap anywhere else on the row opens Custom scaling instead, and that's where Single Point taps landed on 2026-11-29.
-  - **Output:** `~\fu85-i-*.txt` on the Surface. The during-stream reading came from a block that waits until a display other than `\\.\DISPLAY1` is active, then lists each display's size and DPI (`EnumDisplayMonitors`, `GetDpiForMonitor`).
+  - **Output:** `~\fu85-i-*.txt` on the Surface, deleted on 2026-12-12. The during-stream reading came from a block that waits until a display other than `\\.\DISPLAY1` is active, then lists each display's size and DPI (`EnumDisplayMonitors`, `GetDpiForMonitor`).
 - **GPU driver updates:** the VDD's README says to uninstall it before a major GPU driver update, or risk black screens.
 - **Undo:** VDD Control's uninstall button. If that fails, run `pnputil /delete-driver oem82.inf /uninstall /force` (elevated).
 
@@ -196,7 +195,7 @@ Measured 2026-11-29 (follow-up 85 (e)), 30 minutes of VN reading at 30 Mbps on h
 
 - **What it means:** a full battery (40,010 mWh) streams for about 4½ hours. The user noticed no fan, heat or stutter in either half.
 - **Why the load is light:** QuickSync encodes in fixed-function hardware, and the panel is off during a stream.
-- **Output:** `~\fu85-e-plugged.csv` and `~\fu85-e-battery.csv` on the Surface. The logger was a scratch script, not kept.
+- **Output:** `~\fu85-e-plugged.csv` and `~\fu85-e-battery.csv` on the Surface, deleted on 2026-12-12. The logger was a scratch script, not kept.
 
 ### Accounts and sign-in
 

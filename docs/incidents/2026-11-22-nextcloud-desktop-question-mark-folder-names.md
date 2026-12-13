@@ -28,7 +28,7 @@ Windows doesn't allow `\ : * ? " < > |` in file names. Two series in the Kavita 
 The user chose to keep the server names as they are. Renaming would change the names Kavita parses series from, and could split the series or lose reading progress. The Surface's client was moved from virtual files to classic sync with selective sync instead:
 
 1. In the client, the folder sync connection was removed (the account stays). No file had been downloaded under virtual files, so nothing local was lost.
-2. `C:\Users\alice\Nextcloud` was renamed to `C:\Users\alice\Nextcloud.old-vfs-20261122` (empty placeholders only), and an empty folder was created in its place.
+2. `C:\Users\alice\Nextcloud` was renamed to `C:\Users\alice\Nextcloud.old-vfs-20261122` (empty placeholders only), and an empty folder was created in its place. The old folder was deleted on 2026-12-12.
 3. The connection was added again at `/` with virtual files off, and `Games`, `LNs`, `Manga` and `VNs` unticked.
 
 Check: `nextcloud.cfg` has `virtualFilesMode=off`, the journal's selective-sync list is exactly `Games/`, `LNs/`, `Manga/` and `VNs/`, and Documents, Photos, Videos and VN Save Data are local (633 MB in total). The log has 0 `FileNameInvalid` entries and no network errors across 9,695 lines after the re-add. C: has 42.5 GB free.

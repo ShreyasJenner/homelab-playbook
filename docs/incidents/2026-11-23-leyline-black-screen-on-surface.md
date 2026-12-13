@@ -25,9 +25,9 @@ The Omen avoids the text problem because its system locale is Japanese (Source: 
 ## Fix
 
 1. Closed the hung game. Ludusavi's after-game backup found nothing new.
-2. The save folder was copied to `~\leyline-save-bak-20261123\` before any unwrapped test.
-3. **DPI:** `~ HIGHDPIAWARE` was set for `C:\Games\A Clockwork Ley-Line The Borderline of Dusk\LeyLine.exe` under `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`. The key was exported to `~\AppCompatFlags-Layers.bak-20261123.reg` first. Undo: `reg import "$HOME\AppCompatFlags-Layers.bak-20261123.reg"`.
-4. **Saves:** the test runs went around Ludusavi, and quitting the game changed `config.dat`, `save998.dat` and `system.dat`. Those three were moved to `~\leyline-save-testrun-20261123\`, and the pre-test copies were put back. Contents and times matched again, and Ludusavi's preview showed `Same`.
+2. The save folder was copied to `~\leyline-save-bak-20261123\` before any unwrapped test. The copy was deleted on 2026-12-12, when Ludusavi held 5 backups of the game.
+3. **DPI:** `~ HIGHDPIAWARE` was set for `C:\Games\A Clockwork Ley-Line The Borderline of Dusk\LeyLine.exe` under `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`. The key was exported to `~\AppCompatFlags-Layers.bak-20261123.reg` first, and the export was deleted on 2026-12-12. Undo without it: `Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' -Name 'C:\Games\A Clockwork Ley-Line The Borderline of Dusk\LeyLine.exe'`.
+4. **Saves:** the test runs went around Ludusavi, and quitting the game changed `config.dat`, `save998.dat` and `system.dat`. Those three were moved to `~\leyline-save-testrun-20261123\` (deleted on 2026-12-12), and the pre-test copies were put back. Contents and times matched again, and Ludusavi's preview showed `Same`.
 5. **Locale:** the system locale was set to Japanese with `Set-WinSystemLocale -SystemLocale ja-JP` from an elevated prompt (user's choice over Locale Remulator). The registry then showed `Nls\Language Default = 0411` and `ACP = 932`, effective after a restart. Undo: `Set-WinSystemLocale -SystemLocale en-US` from an admin PowerShell, then restart. Side effect: every non-Unicode program now uses code page 932, so some show `¥` for `\`.
 
 6. **Checked after the restart (2026-11-23):**

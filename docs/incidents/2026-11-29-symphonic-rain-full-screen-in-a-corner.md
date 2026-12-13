@@ -40,7 +40,7 @@ On 2026-11-29, Symphonic Rain (the Steam English release, `C:\Games\Symphonic Ra
 
 None by hand. PCA's `HIGHDPIAWARE` value is kept. It's in alice's `HKCU`, for this exe path, so a reinstall to another path or another account would need it again ([runbook](../runbooks/vn-display-wrong-on-surface.md#fix)).
 - **Undo:** `Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' -Name 'C:\Games\Symphonic Rain\SR_En.exe'`. That brings the corner back.
-- **Output:** `~\symrain-1.txt`, `~\symrain-2.txt` and `~\symrain-3.txt` on the Surface. The logger became [`vn-display-check.ps1`](../runbooks/vn-display-check.ps1).
+- **Output:** `~\symrain-1.txt`, `~\symrain-2.txt` and `~\symrain-3.txt` on the Surface, deleted on 2026-12-12. The logger became [`vn-display-check.ps1`](../runbooks/vn-display-check.ps1).
 
 The first probe's display section printed nothing. PowerShell passes `$null` to a .NET `string` parameter as `""`, so `EnumDisplayDevices("")` failed. The checker now makes that call from C#.
 

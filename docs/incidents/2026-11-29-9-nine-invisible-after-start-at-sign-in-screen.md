@@ -29,7 +29,7 @@ Sunshine's log:
 
 ## Fix
 
-- **A manual backup** of 9-nine (`ludusavi backup --force "9-nine-:Episode 1"`), so the backup matches the live saves again. It made `backup-20261130T034444Z` at 19:44:44, a full backup of 20.73 MiB (`~\fu85-c-9nine-backup.txt`).
+- **A manual backup** of 9-nine (`ludusavi backup --force "9-nine-:Episode 1"`), so the backup matches the live saves again. It made `backup-20261130T034444Z` at 19:44:44, a full backup of 20.73 MiB (`~\fu85-c-9nine-backup.txt`, deleted on 2026-12-12).
 - **An advisory on the Sunshine page:** sign in first (at the laptop, or through **Desktop**), then start a VN entry. Quit from inside the VN, never with Quit App while it runs.
 - **Not done:** a longer `exit-timeout` might let Ludusavi finish its backup after a Quit App, but it's untested.
 
