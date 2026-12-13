@@ -197,7 +197,7 @@ sudo docker exec jellyfin /usr/lib/jellyfin-ffmpeg/vainfo --display drm --device
 ```
 `vainfo` should fail now, since the device isn't in the container. Then the change, after `cp -p docker-compose.yml docker-compose.yml.bak-YYYYMMDD`: add `devices: ["/dev/dri/renderD128:/dev/dri/renderD128"]` and `group_add: ["<render GID>"]` to the service, then `sudo docker compose up -d`. Run `vainfo` again (it should list the iHD driver), then select Intel QuickSync (QSV) in Dashboard → Playback → Transcoding with the codecs `vainfo` lists. Test: play something with burned-in subtitles in the browser and check that the new `FFmpeg.Transcode-*` log has `-hwaccel qsv` (or `vaapi`). Undo: restore the compose backup, `up -d`, and set acceleration back to None.
 
-**77/78. Link or re-link a User's AniList account in Ani-Sync.** In the browser, as admin: Dashboard → Plugins → Ani-Sync. Pick the User, and set the provider dropdown to **AniList** (it starts on MyAnimeList). Press **Authorize** and open the link on a device with Tailscale connected. The link must start with `https://anilist.co/`. The person signs in with their own AniList account and approves the client. Ignore the "Success!" page, which shows even when linking fails, and press **Test Authentication**, which should show the AniList user name. Not around 02:30: the backup restart drops links not yet used. For a new User (78), first set Plan To Watch only on, rewatching on, and libraries `anime` and `anime_movies`. Afterwards, check that the User has an AniList token without printing it:
+**77. Re-link `bob-jellyfin`'s AniList account in Ani-Sync.** In the browser, as admin: Dashboard → Plugins → Ani-Sync. Pick the User, and set the provider dropdown to **AniList** (it starts on MyAnimeList). Press **Authorize** and open the link on a device with Tailscale connected. The link must start with `https://anilist.co/`. The person signs in with their own AniList account and approves the client. Ignore the "Success!" page, which shows even when linking fails, and press **Test Authentication**, which should show the AniList user name. Not around 02:30: the backup restart drops links not yet used. Afterwards, check that the User has an AniList token without printing it:
 ```bash
 {
 sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml | sed 's/></>\n</g' | grep -o -E '<(UserId|Name)>[^<]*<|<AccessToken>[^<]*<' | sed -E 's/<AccessToken>([^<]*)</AccessToken: \1/' | awk '/^AccessToken: /{print "AccessToken: <hidden, " length($0)-13 " chars>"; next} {print}'
@@ -206,15 +206,6 @@ sudo docker logs --since 1h jellyfin 2>&1 | grep -c 're-authenticate'
 ```
 Each `UserId` should be followed by an `AniList` name and a token of about 1,000 characters. The count of `re-authenticate` lines should be 0 after a sync. Then add the next re-link date, a year on less a month, as a new follow-up.
 
-**79. Alert on Ani-Sync's failures.** Read-only first: does Loki have Jellyfin's logs?
-```bash
-{
-curl -s -G http://localhost:3517/loki/api/v1/label/container/values | grep -o '"jellyfin"'
-curl -s -G http://localhost:3517/loki/api/v1/query_range --data-urlencode 'query=count_over_time({container="jellyfin"} |= "jellyfin_ani_sync" [24h])' | grep -o '"value":\[[^]]*\]' | tail -n 1
-} 2>&1 | tee ~/fu79-1-check.txt
-```
-The label name (`container`) is a guess: check it against `config.alloy`. If the lines are there, add a Grafana alert rule on `count_over_time({container="jellyfin"} |~ "re-authenticate|Series not found|Could not find" [1h]) > 0`, sending to the ntfy contact point that already exists, if one does (see the monitoring page).
-
 **83. Alert on failed subtitle extraction.** Manual check until the alert exists (read-only, last two days of logs):
 ```bash
 {
@@ -222,7 +213,7 @@ L=$(ls -t ~/docker/jellyfin/config/log/log_*.log | head -2)
 grep -h 'ffmpeg subtitle extraction failed' $L | grep -oE '/mnt/[^"\\]*\.(mkv|mp4|avi|m4v)' | sort -u | sed 's#^/mnt/hdd-4tb/media/##'
 } 2>&1 | tee ~/fu83-check.txt
 ```
-Each file listed: run the runbook's Check block (`docs/runbooks/subtitles-appear-late.md`) and look for cause 5. For the alert, do 79's Loki check first, then add a rule on `count_over_time({container="jellyfin"} |= "ffmpeg subtitle extraction failed" [24h]) > 0`. That can be a second query in 79's rule or a rule of its own.
+Each file listed: run the runbook's Check block (`docs/runbooks/subtitles-appear-late.md`) and look for cause 5. For the alert, follow 79's route (`docs/services/jellyfin.md`, Ani-Sync failure alert): first check that `sudo docker logs jellyfin 2>&1 | grep -c 'ffmpeg subtitle extraction failed'` finds the line in the container log, not only in `config/log/`. If it does, add a second check for it to `/usr/local/sbin/anisync-alert.sh` (it isn't a `jellyfin_ani_sync` line, so it needs its own `awk` rule before `!/jellyfin_ani_sync/`), or make a copy with its own state file. Update the repo copy, `docs/runbooks/anisync-alert.sh`, too.
 
 **86. Sunshine on the Omen.** Do follow-up 74 first if any away-from-home test is planned. Read-only hardware check, as `alice` on the Omen. Note that `ProductName` says "Windows 10" on Windows 11, so read `EditionID` and the build:
 ```powershell
@@ -316,12 +307,6 @@ Then:
 - Delete the test shortcut, the transcripts and the empty `vn-manifest.yaml.bak-*` in `~`.
 - Recopy the script to `C:\Tools\ludusavi\` and compare SHA-256 hashes, on the Omen and on the Surface.
 - On `docs/services/syncthing.md`, update "Setting up games with the script" and the 9-nine bullet's "Why by hand".
-
-**80. The leftover MyAnimeList entry in Ani-Sync.** In Dashboard → Plugins → Ani-Sync, set the provider dropdown to MyAnimeList, clear Client ID and Client Secret, and press Save. Check, printing only names and the lengths of values:
-```bash
-sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml | sed 's/></>\n</g' | grep -o -E '<(Name|ClientSecret)>[^<]*<' | awk -F'[<>]' '$2=="ClientSecret"{print "ClientSecret: " length($3) " chars"; next} {print $2 ": " $3}'
-```
-`Mal` should show `ClientSecret: 0 chars`, or not appear at all.
 
 **34. CGNAT check** (no change, a fact to record). On the server, `curl -s https://ifconfig.me; echo`; in the ISP's app, the WAN/Internet IP. Compare them by eye and don't paste either one. The same means a public IPv4 (no CGNAT); a `100.64.x.x`–`100.127.x.x` WAN address means CGNAT.
 
@@ -420,47 +405,6 @@ Run it from `navidrome-tag-audit.service` (`Type=oneshot`) and `navidrome-tag-au
 { sudo docker exec navidrome /app/navidrome --version; } 2>&1 | tee ~/nd-lyrics-51.txt
 ```
 Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_file.lyrics` is `[]`) and open the lyrics. If they show, mark 51 done and set the incident to resolved. No change, so no undo.
-
-**50. Blank first pages in other Kavita series.** First check in Kavita whether Ctrl Alt Resign or Angel Densetsu has a white volume cover. If one does, list the first images in each CBZ, read-only (set `S` to the folder):
-```bash
-{
-cd /mnt/hdd-4tb/media/manga && S="$PWD/$(ls -d 'Angel Densetsu'* | head -1)" && echo "S=$S"
-find "$S" -name '*.cbz' -exec stat -c '%h %s %n' {} + | head -3
-python3 -I - "$S" <<'PY'
-import sys, zipfile, re, pathlib
-IMG = re.compile(r'\.(jpe?g|png|webp)$', re.I)
-def nat(s): return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', s)]
-for p in sorted(pathlib.Path(sys.argv[1]).rglob('*.cbz'), key=lambda p: nat(p.name)):
-    with zipfile.ZipFile(p) as z:
-        i = sorted((i for i in z.infolist() if IMG.search(i.filename)), key=lambda i: nat(i.filename))
-        print(p.name, '|', ' , '.join(f'{x.filename.rsplit("/",1)[-1]} {x.file_size} B crc {x.CRC:08x}' for x in i[:2]))
-PY
-} 2>&1 | tee ~/kavita-blank-50.txt
-```
-A small first image with the same CRC in every volume is a blank page. The change below is the one used for Lucky★Star. Set `NAME` to the blank page's file name and `BLANK` to its CRCs. It writes a new copy of each CBZ without that page and renames it into place. This block makes a dated copy first:
-```bash
-{
-S='<folder, as printed above>'
-B=~/kavita-blank-50.bak-YYYYMMDD
-mkdir -p "$B" && find "$S" -name '*.cbz' -links 1 -exec cp -p -t "$B" {} +
-python3 -I - "$S" <<'PY'
-import sys, zipfile, os, copy, pathlib
-NAME, BLANK = '000.jpg', {0x00000000}
-for p in pathlib.Path(sys.argv[1]).rglob('*.cbz'):
-    m = str(p); tmp = os.path.join(p.parent, '.' + p.name + '.tmp')
-    with zipfile.ZipFile(m) as zin:
-        drop = [i for i in zin.infolist() if i.filename.rsplit('/', 1)[-1] == NAME and i.CRC in BLANK]
-        if len(drop) != 1: print('SKIP', p.name); continue
-        with zipfile.ZipFile(tmp, 'w') as zout:
-            for i in zin.infolist():
-                if i is not drop[0]: zout.writestr(copy.copy(i), zin.read(i), compress_type=i.compress_type)
-    with zipfile.ZipFile(tmp) as z:
-        if z.testzip(): print('BAD, discarded', p.name); os.remove(tmp); continue
-    os.chmod(tmp, os.stat(m).st_mode); os.replace(tmp, m); print('rewrote', p.name)
-PY
-} 2>&1 | tee ~/kavita-blank-50-fix.txt
-```
-Check: rerun the read-only block. Each first image should now be the real cover, and the link count should be 1. Undo: copy the files in `$B` back for a folder of its own files. If a phone or browser still shows white, clear its site data (Kavita page, Known issues).
 
 **119. Tsukihime leftovers on the Surface.** As `alice`, with the game closed. The block keeps a copy of each file in `~\tsukiweb-leftovers-<date>\` and deletes it only if the copy's hash matches. Deleting the conflict copy syncs to the Omen and homelab, and homelab's `.stversions` archives it. Parsed with no errors on 2026-12-12:
 ```powershell

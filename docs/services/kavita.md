@@ -8,7 +8,7 @@ URL:        https://manga.example.com
 Config:     ~/docker/kavita/ (docker-compose.yml, .env, config/)
 Depends on: media/manga, media/lns, media/books and media/wns on the 4 TB HDD
 Per-User:   no; one instance, an account per User
-Verified:   2026-11-27
+Verified:   2026-12-12 (Ctrl Alt Resign and Angel Densetsu covers and first pages); the rest 2026-11-27
 ```
 
 ## What it's for
@@ -53,7 +53,7 @@ Research: [Kavita with AniList scrobbling, or an alternative](../research/kavita
 ## Known issues
 
 - **An EPUB's last collection becomes its series.** Kavita takes the last `belongs-to-collection` as the series and the last `group-position` as the volume, and ignores `collection-type` (`Kavita.Services/BookService.cs` `ParseInfo`, `develop`, read 2026-11-23). Standard Ebooks lists reading lists (`set`) after the series, so its books land under a list's name. Books with the same list position collapse into one book: 8 Sherlock Holmes books showed as one ([2026-11-23](../incidents/2026-11-23-kavita-classics-filed-under-reading-lists.md)). `epub-drop-sets` fixes the files.
-- **A white cover means a blank first page.** Kavita uses the first image named `cover` or `folder`, else the first image in natural order. Some files put a blank page first (Lucky★Star had `000.jpg` before the real `0000.jpg`). Check the first images in the archive before blaming Kavita. Remove the page in a new copy rather than in place ([2026-11-15](../incidents/2026-11-15-kavita-white-volume-covers.md)). Other folders that may have this: follow-up 50.
+- **A white cover means a blank first page.** Kavita uses the first image named `cover` or `folder`, else the first image in natural order. Some files put a blank page first (Lucky★Star had `000.jpg` before the real `0000.jpg`). Check the first images in the archive before blaming Kavita. Remove the page in a new copy rather than in place ([2026-11-15](../incidents/2026-11-15-kavita-white-volume-covers.md)). The other suspect folders, Ctrl Alt Resign and Angel Densetsu, turned out fine (follow-up 50, done 2026-12-12): their small images are title pages or come after the real cover.
 - **A series ignores its reading profile.** The reader takes, in order: an Implicit profile for the series, the series' profile, the library's profile, then Default. A profile with a device list is skipped on any device not in it (`Kavita.Database/Repositories/AppUserReadingProfileRepository.cs` `GetProfileForSeries`, `develop`, read 2026-11-23). Runbook: [A Kavita series opens with the wrong reader settings](../runbooks/kavita-reading-profile-not-applied.md). The traps:
   - A profile bound series by series misses every series added later. To cover a library, bind the profile to the library ([2026-11-27](../incidents/2026-11-27-kavita-ln-profile-skipped-on-windows.md)).
   - Changing a setting inside the reader creates a hidden Implicit profile for that series and device, which then wins. Use the reader's "update parent profile", or ⋯ → Clear Reading Profile on the series and set the profile again. Clear removes the series' Implicit profiles on every device and unbinds it from every profile. Set Reading Profile removes only the Implicit profiles on that profile's own devices, so on a profile with no device list it removes none (`Kavita.Services/Reading/ReadingProfileService.cs`, `v0.9.1.4`, read 2026-11-23).

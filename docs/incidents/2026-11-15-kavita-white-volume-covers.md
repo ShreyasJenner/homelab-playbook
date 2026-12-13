@@ -35,4 +35,4 @@ Folder Watching rescanned the series. The cover files were regenerated at 14:09,
 
 ## Left over
 
-- A library-wide check found other folders whose first image is under 25 KB in 2 or more CBZs: Kubera (8 files), Ctrl Alt Resign (3) and Angel Densetsu (2). This is follow-up 50.
+- A library-wide check found other folders whose first image is under 25 KB in 2 or more CBZs: Kubera (8 files), Ctrl Alt Resign (3) and Angel Densetsu (2). Follow-up 50 (done 2026-12-12) found nothing to fix: no blank page repeats in Ctrl Alt Resign, Angel Densetsu's small images come after its real covers, and Kavita shows proper covers for both. Kubera's weren't looked at again.
