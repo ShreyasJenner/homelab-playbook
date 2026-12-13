@@ -59,7 +59,7 @@ Two `ludusavi wrap` runs that end together both back up, about a second apart. F
 | Game | The second launch | What to do |
 |---|---|---|
 | Symphonic Rain, LeyLine | The second copy closes by itself within about a second, and its Ludusavi ends while the game is still open. One backup run at the end. | Nothing |
-| 9-nine | The second copy stays open behind a small window with Japanese text (presumably "already running"; the text wasn't recorded). Left there until the quit, both Ludusavi runs backed up within about a second. `mapping.yaml` still reached homelab. | If that window appears, close it right away. The extra backup then runs while the game is open, which is harmless. |
+| 9-nine | The second copy stays open behind a small window with Japanese text. It doesn't appear on a single launch (user, 2026-12-13), so it presumably says "already running"; the text wasn't recorded. Left there until the quit, both Ludusavi runs backed up within about a second. `mapping.yaml` still reached homelab. | If that window appears, close it right away. The extra backup then runs while the game is open, which is harmless. |
 | RimWorld | The wait script holds a lock since 2026-12-13, so the second launch does nothing. | Nothing on the Surface. The Omen's copy of the script has no lock yet (follow-up 118). |
 | Tsukihime | Its session script holds a lock since 2026-12-12. | Nothing |
 
