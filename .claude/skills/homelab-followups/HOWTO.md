@@ -250,45 +250,6 @@ For each `https://gitea.example.com/…` remote:
 
 Save the output to `C:\Users\Public\Documents`, not the profile, so the other account can read it.
 
-**105. Does the Surface's Syncthing run with `alice`'s full admin token?** One read-only block, elevated (any account). The integrity-level reader was tested on the Omen (2026-12-06): it read its own process as Medium.
-```powershell
-& {
-  Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices;
-public static class TokIL {
-  [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr OpenProcess(uint a, bool i, int pid);
-  [DllImport("advapi32.dll", SetLastError=true)] static extern bool OpenProcessToken(IntPtr p, uint a, out IntPtr t);
-  [DllImport("advapi32.dll", SetLastError=true)] static extern bool GetTokenInformation(IntPtr t, int c, IntPtr b, int l, out int r);
-  [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthority(IntPtr sid, uint n);
-  [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
-  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
-  public static string Get(int pid) {
-    IntPtr p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return "OpenProcess failed " + Marshal.GetLastWin32Error();
-    IntPtr t; if (!OpenProcessToken(p, 8, out t)) { int e = Marshal.GetLastWin32Error(); CloseHandle(p); return "OpenProcessToken failed " + e; }
-    int len; GetTokenInformation(t, 25, IntPtr.Zero, 0, out len); IntPtr b = Marshal.AllocHGlobal(len);
-    try {
-      if (!GetTokenInformation(t, 25, b, len, out len)) return "GetTokenInformation failed " + Marshal.GetLastWin32Error();
-      IntPtr sid = Marshal.ReadIntPtr(b); int n = Marshal.ReadByte(GetSidSubAuthorityCount(sid));
-      int rid = Marshal.ReadInt32(GetSidSubAuthority(sid, (uint)(n - 1)));
-      switch (rid) { case 0x2000: return "Medium"; case 0x3000: return "High"; case 0x4000: return "System"; default: return "0x" + rid.ToString("X4"); }
-    } finally { Marshal.FreeHGlobal(b); CloseHandle(t); CloseHandle(p); }
-  }
-}
-'@
-  Get-CimInstance Win32_Process -Filter "Name='syncthing.exe'" | ForEach-Object {
-    $o = Invoke-CimMethod -InputObject $_ -MethodName GetOwner
-    "pid $($_.ProcessId) session $($_.SessionId) owner $($o.Domain)\$($o.User) integrity $([TokIL]::Get([int]$_.ProcessId))"
-  }
-} 2>&1 | Tee-Object "$HOME\fu105-1.txt"
-```
-High means the hole is real. The fix exists since follow-up 66 (2026-12-06, the Omen): `tools/syncthing-boot-task.ps1` now installs `tools/syncthing-launch.ps1` in `C:\ProgramData\SyncthingBoot` and points the task at it, and it replaces a task that runs `syncthing.exe` directly. On the Surface:
-- Pull the repo, then back up the task: `Export-ScheduledTask 'Syncthing (save sync)' | Out-File "$HOME\syncthing-task.bak-YYYYMMDD.xml" -Encoding unicode`.
-- Run the script **signed in as `alice`, elevated**, first without and then with `-Apply`. `-User` from another account is refused (follow-up 106).
-- Pass: both `syncthing.exe` at Integrity `Medium`, `launch.log` with `started pid … (reduced token)`, homelab connected, `ludusavi` idle. Then reboot with only `ShreyasJenner` signed in and check `launch.log` again.
-- Undo: `Register-ScheduledTask 'Syncthing (save sync)' -Xml (Get-Content "$HOME\syncthing-task.bak-YYYYMMDD.xml" -Raw) -Force`, elevated as `alice`, then delete `C:\ProgramData\SyncthingBoot`.
-
-Medium means the Omen's result doesn't carry over to a task with a trigger. Record that on `docs/services/syncthing.md` and in the incident note.
-
 **90. `addgame` and a known title with no save paths.** Repo work on the Omen as `alice`, then a recopy. No host change. A draft was written and tested on 2026-11-29, then set aside, and its diff is in `.scratch/followup90-setup-script.patch` (`git apply --check` it first). What it changes in `tools/ludusavi-setup-games.ps1`:
 - `Get-Manifest` caches `manifest show --api`. That output is the merged manifest, primary plus `vn-manifest.yaml`, checked on 9-nine. `Get-InstallDirIndex` is built from it, and both caches are cleared after the script writes `vn-manifest.yaml`.
 - `Test-WindowsSavePaths <title>` is true when the entry has a registry key, or a file path with no `when`, or a `when` with no `os` or with `os: windows`. A title the manifest doesn't have also counts as true, so it isn't asked about.
