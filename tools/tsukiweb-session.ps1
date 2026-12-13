@@ -5,8 +5,15 @@
   Run it under "ludusavi wrap --no-backup" from Desktop\Tsukihime.lnk.
 
 .DESCRIPTION
-  Tsukiweb is a web app (C:\Games\tsukiweb-public, served by "npm start" on port 5173). Its saves are in
-  Firefox's localStorage for http://localhost:5173, so they live in a Firefox profile.
+  Tsukiweb is a web app in C:\Games\tsukiweb-public, served on port 5173. Its saves are in Firefox's
+  localStorage for http://localhost:5173, so they live in a Firefox profile.
+
+  The server: when the game folder holds the offline package's serve.js and node\node.exe (follow-up
+  117), it runs "node\node.exe serve.js 5173", which serves the built game in dist\ with no internet and
+  no Node install. Otherwise (the source project) it runs "npm start -- --port 5173 --strictPort".
+
+  Firefox: the Store app's alias in %LOCALAPPDATA%\Microsoft\WindowsApps, else a normal install under
+  Program Files. -Firefox overrides both.
 
   Why a profile of its own (follow-up 91, 2026-12-12): Firefox is also used for everyday browsing. In
   the everyday profile, a wrapped launch would restore into storage that the open browser holds, and the
@@ -20,8 +27,11 @@
   work here.) The script waits until none has been seen for -GraceSeconds in a row, which also covers
   Firefox restarting itself.
 
-  If the game's Firefox is already open, it only opens the game URL in it and exits: the run that
-  started that Firefox does the backup. If the server already answers, it is used and left running.
+  One session at a time: the script holds the mutex Local\tsukiweb-session while it runs. A second launch
+  (the shortcut clicked twice, seen on the Omen on 2026-12-12) logs that and exits at once, with no
+  second tab, server or backup: two tabs of the game could overwrite each other's saves, and two
+  backups at once could collide. If the game's Firefox is open without a session holding the mutex,
+  it only opens the game URL in it and exits. If the server already answers, it is used and left running.
 
   Shortcut arguments (target C:\Tools\ludusavi\ludusavi.exe, Start in C:\Games\tsukiweb-public):
     wrap --name "tsukiweb-public" --force --ask-downgrade --no-backup --gui -- "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -37,7 +47,7 @@ param(
   [string]$GameDir    = 'C:\Games\tsukiweb-public',
   [string]$ProfileDir = (Join-Path $HOME 'tsukiweb-firefox'),
   [string]$Url        = 'http://localhost:5173',
-  [string]$Firefox    = (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\firefox.exe'),
+  [string]$Firefox,
   [int]$GraceSeconds  = 15,
   [string]$Ludusavi   = 'C:\Tools\ludusavi\ludusavi.exe'
 )
@@ -54,7 +64,24 @@ function Test-Server {
 }
 function Open-Game { Start-Process -FilePath $Firefox -ArgumentList @('-profile', "`"$ProfileDir`"", $Url) }
 
-Write-Log "start (profile $ProfileDir)"
+if (-not $Firefox) {
+  $Firefox = @(
+    (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\firefox.exe'),
+    (Join-Path $env:ProgramFiles 'Mozilla Firefox\firefox.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Mozilla Firefox\firefox.exe')
+  ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+}
+Write-Log "start (profile $ProfileDir, firefox $Firefox)"
+if (-not $Firefox) { Write-Log "Firefox not found: no session"; exit 1 }
+
+# Held until this process exits; Windows releases it then even if the script is killed.
+$mutex = New-Object System.Threading.Mutex($false, 'Local\tsukiweb-session')
+$owner = $false
+try { $owner = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $owner = $true }
+if (-not $owner) {
+  Write-Log "another session is already running: this launch does nothing (no tab, no server, no backup)"
+  exit 0
+}
 if (-not (Test-Path -LiteralPath $ProfileDir)) { New-Item -ItemType Directory -Path $ProfileDir | Out-Null; Write-Log "created $ProfileDir" }
 
 if ((Get-GameFirefoxCount) -gt 0) {
@@ -67,8 +94,16 @@ $server = $null
 if (Test-Server) {
   Write-Log "server already answering at ${Url}: using it, and leaving it running"
 } else {
-  $server = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -WorkingDirectory $GameDir -WindowStyle Minimized -PassThru `
-    -ArgumentList '/c title Tsukihime server - stops when the game window closes & npm start -- --port 5173 --strictPort'
+  $serveJs = Join-Path $GameDir 'serve.js'; $nodeExe = Join-Path $GameDir 'node\node.exe'
+  if ((Test-Path -LiteralPath $serveJs) -and (Test-Path -LiteralPath $nodeExe)) {
+    $server = Start-Process -FilePath $nodeExe -WorkingDirectory $GameDir -WindowStyle Minimized -PassThru `
+      -ArgumentList "`"$serveJs`"", '5173'
+    Write-Log "server: offline package (serve.js)"
+  } else {
+    $server = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -WorkingDirectory $GameDir -WindowStyle Minimized -PassThru `
+      -ArgumentList '/c title Tsukihime server - stops when the game window closes & npm start -- --port 5173 --strictPort'
+    Write-Log "server: npm start (source project)"
+  }
   $up = $false
   for ($i = 0; $i -lt 60 -and -not $up; $i++) { Start-Sleep -Seconds 1; $up = Test-Server }
   if (-not $up) {
@@ -76,7 +111,7 @@ if (Test-Server) {
     & "$env:SystemRoot\System32\taskkill.exe" /T /F /PID $server.Id 2>&1 | Out-Null
     exit 1
   }
-  Write-Log "server up (cmd pid $($server.Id))"
+  Write-Log "server up (pid $($server.Id))"
 }
 
 Open-Game

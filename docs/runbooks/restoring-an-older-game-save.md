@@ -29,6 +29,7 @@ Each line looks like this:
 
 - A run or session the user wants to undo.
 - A wrong save was synced over a good one, such as a conflict resolved the wrong way.
+- The two laptops diverged: a `mapping.sync-conflict-….yaml` in the game's backup folder. The other laptop's newest backup is then missing from the list, because Ludusavi on this laptop deleted the backup folder its own `mapping.yaml` didn't list. Get it back from `.stversions` (Fix step 4), with the conflict copy as its `mapping.yaml` ([2026-12-12](../incidents/2026-12-12-tsukihime-double-launch-diverged-backups.md)).
 
 ## Fix
 
@@ -50,3 +51,4 @@ Each line looks like this:
 ## Related incidents
 
 - [2026-11-27: a force-closed RimWorld session left no Ludusavi backup](../incidents/2026-11-27-rimworld-force-close-left-no-backup.md)
+- [2026-12-12: a double-clicked Tsukihime launch kept the Omen's mapping.yaml from syncing, and the Surface's Ludusavi deleted the Omen's backup](../incidents/2026-12-12-tsukihime-double-launch-diverged-backups.md)

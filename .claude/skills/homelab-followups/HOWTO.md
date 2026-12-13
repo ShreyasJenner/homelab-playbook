@@ -155,6 +155,11 @@ Then Quick scan in Navidrome. The folder name uses curly quotes and a non-ASCII 
 rm -r ~/navidrome-fix-20261205; rm ~/covers-before-20261205.txt ~/covers-after-20261205.txt ~/cover-sizes-20261205.txt ~/audio-touched-20261205.txt
 ```
 
+**118. Double-clicked wrapped shortcuts.** Decide per game, starting with the ones played on both laptops. Read-only first, on one laptop as `alice`, with no game running: double-click a game's wrapped shortcut twice, quickly. Then note whether one or two game windows open, and whether Ludusavi asks anything. Quit the game, and list the backups with `ludusavi backups "<Game>"`: one new backup, or two a second apart?
+- **One window, and the second wrap ends at once:** the second backup runs while the game is open, which is harmless for a single-instance game. Check that `mapping.yaml` reaches homelab (Syncthing's `db/file` for `<Game>/mapping.yaml`, local = global).
+- **Two windows:** the same risk as Tsukihime. The fix is a lock. Either a small `ludusavi-wrap-once.ps1` holding a mutex named after the title, put between the shortcut and the game as `ludusavi-wait-game.ps1` is, or a mutex added to `ludusavi-wait-game.ps1` and the shortcuts moved to it. Both change what follows `--`, so do follow-up 95 (the tools reading the exe after a wrapper) first, or together.
+- **Either way:** after a session's backup, a Syncthing rescan of the game's folder plus a wait for homelab at 100% (as `removegame`'s `Wait-SyncthingPush` does) would catch any other unscanned change before a switch.
+
 ## 3. Maintenance
 
 **74. The Omen's Tailscale in unattended mode.** As `guest`, which owns tailscaled now:
@@ -456,3 +461,26 @@ PY
 } 2>&1 | tee ~/kavita-blank-50-fix.txt
 ```
 Check: rerun the read-only block. Each first image should now be the real cover, and the link count should be 1. Undo: copy the files in `$B` back for a folder of its own files. If a phone or browser still shows white, clear its site data (Kavita page, Known issues).
+
+**119. Tsukihime leftovers on the Surface.** As `alice`, with the game closed. The block keeps a copy of each file in `~\tsukiweb-leftovers-<date>\` and deletes it only if the copy's hash matches. Deleting the conflict copy syncs to the Omen and homelab, and homelab's `.stversions` archives it. Parsed with no errors on 2026-12-12:
+```powershell
+& {
+  $g    = 'C:\GameSaves\ludusavi\tsukiweb-public'
+  $keep = "$HOME\tsukiweb-leftovers-$(Get-Date -Format yyyyMMdd)"
+  "== pre-check"
+  "game Firefox open: " + @(Get-CimInstance Win32_Process -Filter "Name = 'firefox.exe'" | Where-Object { $_.CommandLine -like '*tsukiweb-firefox*' }).Count
+  Get-ChildItem -LiteralPath $g -Filter '*.sync-conflict-*' | ForEach-Object { "  conflict copy: $($_.Name)  $($_.Length)" }
+  Get-ChildItem 'C:\Tools\tsukiweb' | ForEach-Object { "  C:\Tools\tsukiweb\$($_.Name)  $($_.Length)" }
+  "== keep copies, then delete"
+  New-Item -ItemType Directory -Force $keep | Out-Null
+  foreach ($f in @(Get-ChildItem -LiteralPath $g -Filter '*.sync-conflict-*') + @(Get-Item -LiteralPath 'C:\Tools\tsukiweb\start-tsukiweb.cmd' -ErrorAction SilentlyContinue)) {
+    Copy-Item -LiteralPath $f.FullName (Join-Path $keep $f.Name)
+    if ((Get-FileHash -LiteralPath $f.FullName).Hash -eq (Get-FileHash -LiteralPath (Join-Path $keep $f.Name)).Hash) { Remove-Item -LiteralPath $f.FullName; "  deleted $($f.FullName) (copy in $keep)" }
+    else { "  STOP for $($f.Name): the copy differs, not deleted" }
+  }
+  "== check"
+  "  conflict copies left under C:\GameSaves\ludusavi: " + @(Get-ChildItem 'C:\GameSaves\ludusavi' -Recurse -Filter '*.sync-conflict-*').Count
+  "  start-tsukiweb.cmd left: $(Test-Path 'C:\Tools\tsukiweb\start-tsukiweb.cmd')"
+} 2>&1 | Tee-Object "$HOME\fu119-cleanup.txt"
+```
+Undo: copy the files in `~\tsukiweb-leftovers-<date>\` back. The optional everyday-profile storage needs Firefox closed. Delete only that `http+++localhost+5173` folder, after a copy.
