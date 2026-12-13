@@ -9,7 +9,7 @@ URL:        https://sync.example.com
 Config:     ~/docker/syncthing/ (docker-compose.yml; data/ → /var/syncthing, with config.xml in data/config/)
 Depends on: the 4 TB HDD (/mnt/hdd-4tb/media/games/saves/ludusavi → /saves); Tailscale; Caddy (GUI route)
 Per-User:   no; one GUI login, used only by ShreyasJenner
-Verified:   2026-11-22; 2026-11-26 (the Surface's boot task after a reboot); 2026-12-02 (RimWorld's backups on the Surface); 2026-12-04 (removegame tests and RimWorld 1.6 on the Surface); 2026-12-06 (the Omen: boot task with a reduced token after a reboot, `guest` set up, RimWorld in it); 2026-12-07 (the Omen's boot task re-registered from `guest` with `-User alice`); 2026-12-10 (the Omen: `guest` can't read alice's profile, and its Ludusavi redirect still works); 2026-12-12 (homelab on v2.2.0, both laptops connected and syncing; Tsukihime wrapped in its own Firefox profile, then the offline package on both laptops; Tsukihime's leftovers deleted on the Surface, follow-up 119); 2026-12-13 (the Surface's boot task with a reduced token, after a reboot; `removegame` on the Omen)
+Verified:   2026-11-22; 2026-11-26 (the Surface's boot task after a reboot); 2026-12-02 (RimWorld's backups on the Surface); 2026-12-04 (removegame tests and RimWorld 1.6 on the Surface); 2026-12-06 (the Omen: boot task with a reduced token after a reboot, `guest` set up, RimWorld in it); 2026-12-07 (the Omen's boot task re-registered from `guest` with `-User alice`); 2026-12-10 (the Omen: `guest` can't read alice's profile, and its Ludusavi redirect still works); 2026-12-12 (homelab on v2.2.0, both laptops connected and syncing; Tsukihime wrapped in its own Firefox profile, then the offline package on both laptops; Tsukihime's leftovers deleted on the Surface, follow-up 119); 2026-12-13 (the Surface's boot task with a reduced token, after a reboot; `removegame` on the Omen; double launches of three VNs and the wait script's lock on the Surface, follow-up 118)
 ```
 
 ## What it's for
@@ -48,9 +48,22 @@ Double-clicking a game's wrapped shortcut does four things:
 
 **Two rules:**
 - **Always start a game from its wrapped shortcut.** A game started any other way is neither restored nor backed up ([2026-11-22](../incidents/2026-11-22-ludusavi-test-played-old-game-copy.md)).
-- **Before switching laptops, quit the game and wait until homelab shows as Up to Date**: in SyncTrayzor on the Omen, or in the Public Desktop's "Save sync status" shortcut (the local GUI) on the Surface. Only then shut the laptop down. Up to Date can't show a change Syncthing never scanned: a double-launched wrapped shortcut once left a `mapping.yaml` unsent while the Omen showed Up to Date ([2026-12-12](../incidents/2026-12-12-tsukihime-double-launch-diverged-backups.md)). Launch a game once.
+- **Before switching laptops, quit the game and wait until homelab shows as Up to Date**: in SyncTrayzor on the Omen, or in the Public Desktop's "Save sync status" shortcut (the local GUI) on the Surface. Only then shut the laptop down. Up to Date can't show a change Syncthing never scanned: a double-launched wrapped shortcut once left a `mapping.yaml` unsent while the Omen showed Up to Date ([2026-12-12](../incidents/2026-12-12-tsukihime-double-launch-diverged-backups.md)). Launch a game once ([what a second launch does](#a-game-launched-twice)).
 
 A game is synced only once it has been set up: it's in `C:\Games`, Ludusavi finds its saves (from its manifest or an entry in `vn-manifest.yaml`), and it has a wrapped shortcut. The steps are in the [research note](../research/game-save-sync.md#adding-a-new-vn). A forgotten step or two diverged laptops end up as conflict copies, explained in its [switching section](../research/game-save-sync.md#switching-from-laptop-a-to-laptop-b).
+
+### A game launched twice
+
+Two `ludusavi wrap` runs that end together both back up, about a second apart. For Tsukihime, that once left `mapping.yaml` unsent ([2026-12-12](../incidents/2026-12-12-tsukihime-double-launch-diverged-backups.md)). Whether it happens depends on what the game's second copy does. Tested on the Surface on 2026-12-13, with the shortcut started twice, 0.8 s apart (follow-up 118):
+
+| Game | The second launch | What to do |
+|---|---|---|
+| Symphonic Rain, LeyLine | The second copy closes by itself within about a second, and its Ludusavi ends while the game is still open. One backup run at the end. | Nothing |
+| 9-nine | The second copy stays open behind a small window with Japanese text (presumably "already running"; the text wasn't recorded). Left there until the quit, both Ludusavi runs backed up within about a second. `mapping.yaml` still reached homelab. | If that window appears, close it right away. The extra backup then runs while the game is open, which is harmless. |
+| RimWorld | The wait script holds a lock since 2026-12-13, so the second launch does nothing. | Nothing on the Surface. The Omen's copy of the script has no lock yet (follow-up 118). |
+| Tsukihime | Its session script holds a lock since 2026-12-12. | Nothing |
+
+Two command windows after a double launch are normal: each Ludusavi has its own. Monkeys and Fields of Mistria weren't tested. 9-nine wasn't moved to the wait script, because that script backs up without the "existing backup is newer" question, and 9-nine is played on both laptops.
 
 ## Why this one
 
@@ -274,6 +287,9 @@ Each laptop has two Windows accounts: `alice` (bob) for visual novels, and Shrey
   - **Shortcut since 2026-12-02:** `Desktop\RimWorld.lnk` → `wrap --name "RimWorld" --force --ask-downgrade --no-backup --gui -- "…\powershell.exe" … -File "C:\Tools\ludusavi\ludusavi-wait-game.ps1" "C:\Games\RimWorld\RimWorldWin64.exe" -Title "RimWorld"` ([incident](../incidents/2026-12-02-rimworld-restart-skipped-backup-and-colony-overwritten.md)).
     - **Why:** RimWorld restarts itself after a mod change or its Restart button, and plain wrap backed up at the restart and missed the rest of the session. Separately, in this account Ludusavi v0.31.0's backup-side `--ask-downgrade` check reads file times at the redirected alice path. `ShreyasJenner` can't open that path, so after every session it asked "The existing backup is newer than the current data", falsely.
     - **How it works now:** [`tools/ludusavi-wait-game.ps1`](../../tools/ludusavi-wait-game.ps1) waits until no `RimWorldWin64.exe` has been seen for 15 s, then runs `ludusavi backup --force RimWorld`, with no question. It logs to `~\ludusavi-wait-game.log`. The restore at launch keeps `--ask-downgrade`, and that check reads the live files correctly.
+    - **One session at a time since 2026-12-13** (follow-up 118): the script holds a mutex named after the exe. A second launch logs `another session of RimWorldWin64.exe is already running: this launch does nothing` and exits. Without it, both scripts waited for the same exe and would have backed up together.
+      - **Tested** with a stand-in exe and a stand-in Ludusavi, run as `ShreyasJenner` through AcctBridge: one session, one backup. A real double launch of RimWorld hasn't been tried (Unverified).
+      - **Undo:** copy `C:\Tools\ludusavi\ludusavi-wait-game.ps1.bak-20261213` back over `ludusavi-wait-game.ps1`.
     - **Test (2026-12-02):** a session with a restart had one wrapped session from start to quit, no dialog, and `backup-20261202T222904Z-diff` 18 s after the quit, all 18 files `Same`.
     - **The other tools don't recognize this shortcut as RimWorld's:** `addgame`, `removegame` and `sunshine-sync-apps.ps1` take the first path after `--` as the game, and here that's PowerShell (follow-up 95).
     - Backups of the shortcut: `~\RimWorld.lnk.bak-20261202` (the original) and `-2`. Undo: copy the first back to the Desktop, and delete the script from `C:\Tools\ludusavi\`.
@@ -364,4 +380,5 @@ Each laptop has two Windows accounts: `alice` (bob) for visual novels, and Shrey
 - [2026-12-04: removegame couldn't read Syncthing's config from a second account and said it wasn't there](../incidents/2026-12-04-removegame-syncthing-config-access-denied.md) (resolved)
 - [2026-12-06: an elevated guest couldn't register the Syncthing boot task for alice](../incidents/2026-12-06-s4u-task-register-denied-for-other-account.md) (resolved; cause found by follow-up 106: S4U for another account needs its password)
 - [2026-12-12: a double-clicked Tsukihime launch kept the Omen's mapping.yaml from syncing, and the Surface's Ludusavi deleted the Omen's backup](../incidents/2026-12-12-tsukihime-double-launch-diverged-backups.md) (resolved; the lost backup was a test)
+- [2026-12-13: Smart App Control turned itself on and blocked LeyLine and 9-nine on the Surface](../incidents/2026-12-13-smart-app-control-blocked-vns-on-surface.md) (resolved)
 - [2026-12-12: the Tsukihime installer could overwrite a shortcut backup, and a repacked "zip" was a tar](../incidents/2026-12-12-tsukihime-package-overwrote-backup-and-zip-was-tar.md) (resolved)

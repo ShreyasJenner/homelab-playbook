@@ -25,6 +25,11 @@
     wrap --name "<Title>" --force --ask-downgrade --no-backup --gui -- "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
       -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\Tools\ludusavi\ludusavi-wait-game.ps1" "<exe>" -Title "<Title>"
 
+  One session per game at a time: the script holds a mutex named after the exe while it runs. A second
+  launch (the shortcut clicked twice) logs that and exits at once, with no second game and no backup.
+  Without it, both scripts wait for the same exe and back up within a second of each other at the end,
+  which for Tsukihime left mapping.yaml unsynced (2026-12-12 incident, follow-up 118).
+
   Each run appends to ~\ludusavi-wait-game.log: start, end and the backup's result.
 
   The other tools take the first quoted path after "--" as the game's exe, so they see PowerShell:
@@ -51,6 +56,15 @@ if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) { Write-Log "not found: $
 
 function Get-GameCount {
   @(Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.Path -and ($_.Path -ieq $Exe) }).Count
+}
+
+# Held until this process exits; Windows releases it then even if the script is killed.
+$mutex = New-Object System.Threading.Mutex($false, ('Local\ludusavi-wait-game ' + $Exe.ToLowerInvariant().Replace('\', '/')))
+$owner = $false
+try { $owner = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $owner = $true }
+if (-not $owner) {
+  Write-Log "another session of $name.exe is already running: this launch does nothing (no game, no backup)"
+  exit 0
 }
 
 Write-Log "start $Exe"

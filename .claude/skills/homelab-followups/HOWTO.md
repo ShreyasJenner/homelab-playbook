@@ -150,10 +150,34 @@ Then Quick scan in Navidrome. The folder name uses curly quotes and a non-ASCII 
 rm -r ~/navidrome-fix-20261205; rm ~/covers-before-20261205.txt ~/covers-after-20261205.txt ~/cover-sizes-20261205.txt ~/audio-touched-20261205.txt
 ```
 
-**118. Double-clicked wrapped shortcuts.** Decide per game, starting with the ones played on both laptops. Read-only first, on one laptop as `alice`, with no game running: double-click a game's wrapped shortcut twice, quickly. Then note whether one or two game windows open, and whether Ludusavi asks anything. Quit the game, and list the backups with `ludusavi backups "<Game>"`: one new backup, or two a second apart?
-- **One window, and the second wrap ends at once:** the second backup runs while the game is open, which is harmless for a single-instance game. Check that `mapping.yaml` reaches homelab (Syncthing's `db/file` for `<Game>/mapping.yaml`, local = global).
-- **Two windows:** the same risk as Tsukihime. The fix is a lock. Either a small `ludusavi-wrap-once.ps1` holding a mutex named after the title, put between the shortcut and the game as `ludusavi-wait-game.ps1` is, or a mutex added to `ludusavi-wait-game.ps1` and the shortcuts moved to it. Both change what follows `--`, so do follow-up 95 (the tools reading the exe after a wrapper) first, or together.
-- **Either way:** after a session's backup, a Syncthing rescan of the game's folder plus a wait for homelab at 100% (as `removegame`'s `Wait-SyncthingPush` does) would catch any other unscanned change before a switch.
+**118. The wait script's lock on the Omen** (the Surface is done; as `alice`, not elevated). Push this repo and pull the Omen's clone first. Fill in the clone's path. The first output line also answers 121:
+```powershell
+& {
+  $src = "$HOME\<path to the clone>\homeserver-repo\tools\ludusavi-wait-game.ps1"
+  $dst = 'C:\Tools\ludusavi\ludusavi-wait-game.ps1'
+  $bak = "$dst.bak-$(Get-Date -Format yyyyMMdd)"
+  "Smart App Control: $((Get-MpComputerStatus).SmartAppControlState)"
+  if (@(Get-Process -Name ludusavi -ErrorAction SilentlyContinue).Count) { 'STOPPED: a wrapped game is running, quit it first'; return }
+  if (-not (Test-Path -LiteralPath $src)) { "STOPPED: not found: $src"; return }
+  if (-not (Test-Path -LiteralPath $bak)) { Copy-Item -LiteralPath $dst -Destination $bak }
+  Copy-Item -LiteralPath $src -Destination $dst -Force
+  "repo:      $((Get-FileHash -LiteralPath $src).Hash)"
+  "installed: $((Get-FileHash -LiteralPath $dst).Hash)"
+  "lock lines in the installed copy: $(@(Select-String -LiteralPath $dst -Pattern 'New-Object System.Threading.Mutex').Count)"
+} 2>&1 | Tee-Object "$HOME\fu118-5-omen.txt"
+```
+Want: the two hashes match, and 1 lock line. Undo: copy the `.bak-<date>` back over `ludusavi-wait-game.ps1`.
+
+Then one real double launch, on either laptop, next time RimWorld is played (`ShreyasJenner` on the Surface, `guest` on the Omen): start `Desktop\RimWorld.lnk` twice, play, quit. `Get-Content "$HOME\ludusavi-wait-game.log" -Tail 4` should show one `another session of RimWorldWin64.exe is already running` line and one `backup "RimWorld" exit 0`. It can't be done through AcctBridge, which has no window. On 2026-12-13 the Surface's live saves differed from the newest backup in 2 files, probably because that backup is the Omen's from 2026-12-06, so a restore at launch is expected there.
+
+**121. Smart App Control on the Omen** (read-only, as `alice`, not elevated):
+```powershell
+& {
+  "state: $((Get-MpComputerStatus).SmartAppControlState)"
+  Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-CodeIntegrity/Operational'; Id = 3076, 3077 } -MaxEvents 200 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match '\\Games\\' } | Select-Object -First 10 | ForEach-Object { "$($_.TimeCreated.ToString('s')) $($_.Id) $($_.Message)" }
+} 2>&1 | Tee-Object "$HOME\fu121-1-check.txt"
+```
+`3077` is a block, and `3076` is one that Evaluation would have made. `Off`: nothing to do. `On` or `Eval`: the user decides whether to turn it off, in Windows Security → App & browser control → Smart App Control settings. Turning it back on is reported to work since the April 2026 updates, but wasn't tried.
 
 ## 3. Maintenance
 

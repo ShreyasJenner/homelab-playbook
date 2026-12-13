@@ -31,6 +31,6 @@ A chain of three things:
 - **The lost backup** is still in homelab's `.stversions/tsukiweb-public/backup-20261213T020234Z-diff/` (archived 02:18:11Z), and its `mapping.yaml` was the conflict copy. It was a test, so it wasn't restored. The conflict copy was deleted on 2026-12-12 (follow-up 119), and a copy is in the Surface's `~\tsukiweb-leftovers-20261212\`.
 - **The Playbook** said a behind laptop's backup leaves the other laptop's backup files "in the folder". It doesn't: Ludusavi deletes them. The [research note](../research/game-save-sync.md#switching-from-laptop-a-to-laptop-b) is corrected.
 
-**Left open:** a plain wrapped shortcut (every other game) has no such lock, so a double click there could do the same. That's follow-up 118.
+**The other games** (follow-up 118, tested on the Surface on 2026-12-13): Symphonic Rain and LeyLine close their second copy themselves. 9-nine can still end with two backups, if the window its second copy opens is left there. RimWorld's wait script now has a lock on the Surface, and the Omen's copy is still to be updated. See [Syncthing § A game launched twice](../services/syncthing.md#a-game-launched-twice).
 
 Output: `~\tsuki-diverge-1-omen.txt`, `~\tsuki-diverge-2-omen.txt` (the Omen), `~/tsuki-diverge-1-server.txt` (homelab), and the Surface's own `C:\Users\alice\AppData\Local\Syncthing\syncthing.log`.
