@@ -82,7 +82,7 @@ date,host,exe,vn,minutes
   - **Script:** installed from the Omen's clone of this repo with CRs stripped, the same SHA-256 `EB0A02B0290D…` as the Surface's. `%LOCALAPPDATA%\PlayTotals` has only SYSTEM, Administrators and alice, so `guest` can't change it.
   - **Dry run** (`-Since 2026-12-15 -Print -NoWrite`): 5 rows, no log written. `firefox.exe` split into `Tsukihime` (0.6 min) and an empty `vn` for the `excluded` windows. Tsukihime's folder there, `C:\Games\tsukiweb-public`, holds no `firefox.exe`, so Firefox gets no folder label.
   - **First run, by hand:** `totals-DESKTOP-PC.csv`, 5 rows, 318 bytes.
-  - **Task:** registered the same way, without elevation (`Interactive`, `Limited`, logon trigger with `PT10M` delay, daily 12:00, `StartWhenAvailable`, on battery, `PT10M` limit). One run logged `unchanged`, so the `Replace` path hasn't run on the Omen yet: the daily run's log will show it. No temp file left.
+  - **Task:** registered the same way, without elevation (`Interactive`, `Limited`, logon trigger with `PT10M` delay, daily 12:00, `StartWhenAvailable`, on battery, `PT10M` limit). One run logged `unchanged`. No temp file left. The `Replace` path first ran at 01:09, from `playtime`'s refresh (`written` over the existing file).
   - **Sync:** `playtime` idle with 2 files and homelab at 100%. On homelab, `totals-DESKTOP-PC.csv` is 318 bytes, the same rows (`~/fu94-8.txt`).
   - **The read block below adds both files:** `Tsukihime: 0h 20m on 4 days, 2026-12-12 to 2026-12-15, from DESKTOP-PC + laptop-3` (`~\fu94-9.txt`).
   - **On the Surface:** `totals-DESKTOP-PC.csv`, 318 bytes, arrived at 00:46 on 2026-12-15, the same size as on the Omen (`~\playtime-pre-1.txt` on both laptops).
@@ -123,7 +123,9 @@ What it does:
 
 It changes nothing else. The tool lives in `C:\Tools\ludusavi`, like `removegame`. It's on alice's PATH, and alice runs it by hand, so it's no more exposed there than `addgame`. The script it runs stays in alice's profile.
 
-**Installed on the Surface, 2026-12-15:** both files were copied from the repo to `C:\Tools\ludusavi`, where neither was before. Their hashes match the repo's: `playtime.cmd` `4AFE4732888E…`, `activitywatch-vn-time.ps1` `203C6DA007BC…` (`~\playtime-install-1.txt`). The first real run, `playtime Tsukihime`, refreshed the file (`written`, 01:02) and printed `0h 20m active, on 4 days, 2026-12-12 to 2026-12-15`: 0h 01m on the Omen, 0h 19m on the Surface (`~\playtime-install-2.txt`). Undo: `Remove-Item C:\Tools\ludusavi\playtime.cmd, C:\Tools\ludusavi\activitywatch-vn-time.ps1`. **Not on the Omen yet:** pull the repo there, then copy the same two files.
+**Installed on the Surface, 2026-12-15:** both files were copied from the repo to `C:\Tools\ludusavi`, where neither was before. Their hashes match the repo's: `playtime.cmd` `4AFE4732888E…`, `activitywatch-vn-time.ps1` `203C6DA007BC…` (`~\playtime-install-1.txt`). The first real run, `playtime Tsukihime`, refreshed the file (`written`, 01:02) and printed `0h 20m active, on 4 days, 2026-12-12 to 2026-12-15`: 0h 01m on the Omen, 0h 19m on the Surface (`~\playtime-install-2.txt`). Undo: `Remove-Item C:\Tools\ludusavi\playtime.cmd, C:\Tools\ludusavi\activitywatch-vn-time.ps1`.
+
+**Installed on the Omen, 2026-12-15:** the same two files, copied from the Omen's clone at `046731e`, where neither was before. Each matches its clone (`5120A655EB16…`, `A21EBFD2BE4E…`); they differ from the Surface's hashes only in line endings (`~\playtime-omen-2.txt`). `playtime Tsukihime` refreshed the Omen's file (`written`, 01:09) and printed the Surface's result: `0h 20m active, on 4 days` (`~\playtime-omen-3.txt`). Same undo.
 
 **Tested 2026-12-15 on the Surface,** with `-NoRefresh` against the real files:
 - **By name:** `Symphonic Rain` (as two unquoted words), `leyline`, `nine`.
