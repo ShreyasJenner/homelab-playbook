@@ -294,11 +294,13 @@ Community sources, labelled as such. Nothing here is a standard.
 
 ## Open points for the install
 
-- Read Tsukihime's exact window title on the Surface before writing the filter.
+Answered on the Surface in follow-up 93 (2026-12-14/15) are marked; the [service page](../services/activitywatch.md) has the details.
+
+- Read Tsukihime's exact window title on the Surface before writing the filter. **Answered:** `Tsukihime — Mozilla Firefox` (em dash, U+2014), also in its own Firefox profile.
 - Confirm the Omen's bucket suffix, and that winget installs per-user there without elevation.
 - Test a streamed session on the Omen once Sunshine is set up.
-- Check that a scheduled task for alice registers without elevation, and that `[IO.File]::Replace` works while Syncthing scans the folder.
-- Decide the AFK timeout (180 or 600), the same on both laptops.
+- Check that a scheduled task for alice registers without elevation, and that `[IO.File]::Replace` works while Syncthing scans the folder. **Answered:** the task registers unelevated. `Replace` works, but not with `$null` as its backup argument, which PowerShell passes as `""`; the sketch in §3 has that bug, use `[NullString]::Value` ([incident](../incidents/2026-12-15-play-totals-task-failed-silently.md)).
+- Decide the AFK timeout (180 or 600), the same on both laptops. **Answered:** 600.
 - After any ActivityWatch upgrade, check that the `privacy_filter` rules still apply: new titles should read `excluded`.
 
 ## Brief
@@ -343,5 +345,5 @@ Decided after reading the findings (2026-12-02):
 - **Rows:** every exe (no titles), not only rows that map to a VN.
 - **Schedule:** at alice's sign-in (10-minute delay) and daily at noon, catching up after a missed start.
 - **The 3 titled days** stay in the Surface's local database; no scrubbing.
-- **Scope:** follow-up 93 covers the Surface and homelab. Installing ActivityWatch on the Omen and adding it to `playtime` is follow-up 94.
+- **Scope:** follow-up 93 covers the Surface and homelab: **done 2026-12-15**, as set up on the [service page](../services/activitywatch.md). Installing ActivityWatch on the Omen and adding it to `playtime` is follow-up 94.
 - **Research finished.** The remaining Unverified points (Tsukihime's title, the Omen's bucket suffix, registering the task without elevation) go into the install's pre-checks. VNDB's forum guidance stays Unverified.

@@ -78,25 +78,29 @@ Then, if the runner runs every script in `/etc/smartmontools/run.d/`, add one th
 
 **71. A bigger backup disk** (4 TB), once the script's 85% warning fires. Read-only first: `df -h /mnt/backup-hdd | tail -1`, then `lsblk -o NAME,SIZE,MODEL,LABEL,MOUNTPOINT` to find the new disk. Plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1` (check the device twice: `sdX` changes between boots), and mount it at a temporary path. With the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move -p RequiresMountsFor=/mnt/backup-hdd rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, run `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. Keep the old disk untouched until a nightly run on the new one has passed.
 
-**93. Back up ActivityWatch's history** (Surface, as alice, not elevated; plus homelab for the Syncthing folder). The plan and its reasons are in `docs/research/activitywatch-play-time-backup.md` ("The recommended method"), which has untested sketches of the filter, the totals script and the read block. The steps, each its own paste block:
-1. **Read-only pre-check:** read Tsukihime's real Firefox window title, using the totals block on `docs/services/activitywatch.md` with Tsukihime open. Check whether `Register-ScheduledTask` for alice works without elevation (`Get-ScheduledTask` only).
-2. **Local undo:** save one `/api/0/export` to `$HOME\aw-export-laptop-3-YYYYMMDD.json` with `Invoke-WebRequest -OutFile`, not in a synced folder. Print only its size.
-3. **Config:** `cp`-style backups of `aw-watcher-window.toml` and `aw-watcher-afk.toml` (`.bak-YYYYMMDD`). Append the two `privacy_filter` rules, and set `timeout = 600` under `[aw-watcher-afk]`, not the testing section. Quit ActivityWatch from the tray and start it again. Check: after a minute, the window bucket's newest events have the title `excluded` (print only the title, and only whether it equals `excluded` or `Tsukihime`). The aw-watcher-window log shows no "rule skipped" error, since a bad regex skips its rule silently and titles would leak.
-4. **Syncthing folder:** create `/mnt/hdd-4tb/media/games/saves/playtime` as `alice`. Add the folder `playtime` on homelab (`syncthing cli`, path `/saves-playtime` or a second mount, depending on how `/saves` is mounted; check the compose file first), with staggered versioning as for `ludusavi`, shared with `surface`. Accept it on the Surface at `C:\Users\alice\playtime`. restic's `media/games/saves` path already covers it. Check `restic ls latest | grep playtime` after the next nightly run.
-5. **Script and task:** copy the totals script to `C:\Tools\activitywatch\Write-PlayTotals.ps1`. Run it once by hand with `-Since 2026-11-30`, then compare `totals-laptop-3.csv`'s `SR_En.exe` rows against the lifetime block. Register the task: at logon with a 10-minute delay, daily at 12:00, `StartWhenAvailable`, run only when alice is signed in.
+**94. ActivityWatch on the Omen** (as `alice`, not elevated). Repeat what 93 did on the Surface (2026-12-15; set-up and checks on `docs/services/activitywatch.md`, the Syncthing side on `docs/services/syncthing.md`):
+1. `winget install --id ActivityWatch.ActivityWatch -e --interactive`, then read the bucket names (`/api/0/buckets/`) for the host suffix. Assign `Invoke-RestMethod` results to a variable before filtering: piped straight on, PowerShell 5.1 passes a JSON array as one object, and 93's first pre-check printed every title that way.
+2. With Tsukihime open, read its window title on the Omen (93 found `Tsukihime — Mozilla Firefox`, U+2014). Then save one export to `$HOME`, back up both `.toml` files, append the same two `privacy_filter` rules and set `timeout = 600` under `[aw-watcher-afk]`. Quit from the tray, start it again, and check that new events read only `excluded` or `Tsukihime`, and that the watcher's log has no `rule skipped`.
+3. **Syncthing:** on homelab, add `omen` to `playtime`'s devices (REST `PUT /rest/config/folders/playtime` with all three devices, or the GUI). On the Omen, create `C:\Users\alice\playtime` and add the folder through its REST API, shared with homelab only, as on the Surface. Its Syncthing runs from the boot task, not SyncTrayzor.
+4. Copy `tools/activitywatch-play-totals.ps1` to `%LOCALAPPDATA%\PlayTotals\Write-PlayTotals.ps1` (not `C:\Tools`). Dry run with `-Since <install day> -Print -NoWrite`, then a real run, then register the same task (`conhost.exe --headless`, at sign-in + 10 min and daily 12:00, on battery).
 
-Check: the task's `LastTaskResult` is 0; the CSV is on homelab (`ls -l` on the folder); the next restic snapshot lists it. Undo:
-- `Unregister-ScheduledTask -TaskName 'ActivityWatch totals' -Confirm:$false`;
-- restore the two `.toml` backups and restart ActivityWatch;
-- remove the `playtime` folder from Syncthing on both sides.
+Check: `totals-<suffix>.csv` appears on homelab and on the Surface; `play-totals.log` says `written` or `unchanged`, never `FAILED` (the task's `LastTaskResult` is always 0 through `conhost`); the read block on the service page adds both files. Once Sunshine is on the Omen (86), stream a VN for a few minutes and check that it counts. Undo: unregister the task, restore the `.toml` backups and restart ActivityWatch, remove `omen` from `playtime`, plus `winget uninstall --id ActivityWatch.ActivityWatch -e`.
 
-**94. ActivityWatch on the Omen** (as `alice`, not elevated). After 93, repeat its steps on the Omen:
-1. `winget install --id ActivityWatch.ActivityWatch -e --interactive`, then read the bucket names (`/api/0/buckets/`) for the host suffix.
-2. Copy the Surface's two `.toml` changes.
-3. In SyncTrayzor, accept `playtime` at `C:\Users\alice\playtime`, once homelab shares it with `omen`.
-4. Copy `Write-PlayTotals.ps1` to `C:\Tools\activitywatch\` and register the same task.
+**124. Leftover pruned Tsukihime backup folders on the Omen** (as `alice`, not elevated, read-only first). The paths can pass 260 characters, so use `\\?\` paths or `cmd /c dir /s /b`, not plain `Get-ChildItem`:
 
-Check: `totals-<suffix>.csv` appears on homelab and on the Surface, and the read block in the research note adds both files. Once Sunshine is on the Omen (86), stream a VN for a few minutes and check that it counts. Undo: as in 93, plus `winget uninstall --id ActivityWatch.ActivityWatch -e`.
+```powershell
+& {
+  $base = 'C:\GameSaves\ludusavi\tsukiweb-public'
+  foreach ($b in 'backup-20261127T223103Z', 'backup-20261213T010248Z-diff') {
+    $p = Join-Path $base $b
+    '{0}  exists={1}' -f $b, (Test-Path -LiteralPath "\\?\$p")
+    if (Test-Path -LiteralPath "\\?\$p") { cmd /c dir /s /b /a "$p" | Select-Object -First 20 }
+  }
+  'mapping.yaml lists them: {0}' -f [bool](Select-String -LiteralPath "$base\mapping.yaml" -Pattern '20261127T223103Z|20261213T010248Z' -Quiet)
+} 2>&1 | Tee-Object "$HOME\fu124-1.txt"
+```
+
+If they're there and `mapping.yaml` doesn't list them: move them aside (`robocopy /move` into `~\tsukiweb-pruned-<date>\`, which handles long paths), check that Syncthing on the Omen is idle with 0 errors and homelab at 100%, and delete the copy once both laptops have played Tsukihime once. If `mapping.yaml` still lists them, stop: that's a Ludusavi question, not leftovers.
 
 **95. Wait-script shortcuts for second-account games** (Surface, as `ShreyasJenner`, not elevated). Read-only first: list that account's shortcuts that start Fields of Mistria, and Ludusavi's view of its saves:
 ```powershell

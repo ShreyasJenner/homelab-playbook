@@ -6,7 +6,8 @@
 # integrity. If that token can't be made, Syncthing doesn't start.
 # Syncthing runs in a job object that is killed when this script ends, so stopping the task stops it.
 # This script runs with the admin token, so it lives in a folder only Administrators and SYSTEM can
-# change, and it points TEMP there too (Add-Type compiles through TEMP). Log: launch.log beside it.
+# change, and it points TEMP there too (Add-Type compiles through TEMP). Syncthing itself gets a TEMP
+# in its home folder instead, which it can write (incident 2026-12-14). Log: launch.log beside it.
 param(
   [Parameter(Mandatory = $true)][string]$SyncthingExe,
   [Parameter(Mandatory = $true)][string]$HomeDir
@@ -115,6 +116,13 @@ public static class SyncthingLua {
 $cmd = "`"$SyncthingExe`" serve --no-browser --home=`"$HomeDir`" --log-file=`"$HomeDir\syncthing.log`""
 try {
   Add-Type -TypeDefinition $cs
+  # Syncthing inherits this environment. The reduced token can't write to the protected TEMP above,
+  # and SQLite needs a temp file for a big index update: every connection then dropped with "unable
+  # to open database file" (incident 2026-12-14). So once Add-Type has compiled, Syncthing gets a
+  # TEMP inside its own home folder, which only its account and Administrators can reach.
+  $childTmp = Join-Path $HomeDir 'tmp'
+  New-Item -ItemType Directory -Force $childTmp | Out-Null
+  $env:TEMP = $childTmp; $env:TMP = $childTmp
   $p = [SyncthingLua]::Start($cmd, $HomeDir)
   Write-Log "started pid $p (reduced token): $cmd"
   if ([SyncthingLua]::Note) { Write-Log ([SyncthingLua]::Note) }

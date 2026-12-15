@@ -75,6 +75,7 @@ One catch: an S4U task for an admin account runs with its full admin token, so o
 | Tailscale | service, unattended | [Tailscale](../services/tailscale.md) |
 | VDD Control 25.7.23 | on demand (winget portable, under alice's `%LOCALAPPDATA%`) | [Sunshine § Virtual Display Driver](../services/sunshine.md#virtual-display-driver) |
 | ActivityWatch v0.14.3 (VN play time) | alice's sign-in, `ActivityWatch.lnk` in its Startup folder | [ActivityWatch](../services/activitywatch.md) |
+| Play-time totals script (since 2026-12-15) | task `\ActivityWatch totals`, as alice (Interactive, Limited): 10 min after sign-in and daily at 12:00 | [ActivityWatch § The totals file](../services/activitywatch.md#the-totals-file) |
 
 ### Folders
 
@@ -83,16 +84,19 @@ One catch: an S4U task for an admin account runs with its full admin token, so o
 | `C:\Games\<Title>` | every game, the same path as on the Omen. Authenticated Users have Modify. |
 | `C:\GameSaves\ludusavi` | Ludusavi's backups, synced by Syncthing. Authenticated Users have Modify. |
 | `C:\Tools\tsukiweb` | Tsukihime's session script, its two `.bak-20261212*` versions (kept as its undo) and `icon.ico`, used by `Desktop\Tsukihime.lnk` ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)). `start-tsukiweb.cmd` was deleted on 2026-12-12 (follow-up 119). |
-| `C:\ProgramData\SyncthingBoot` | Syncthing's launcher and its `launch.log`. Only Administrators and SYSTEM can write to it. |
+| `C:\ProgramData\SyncthingBoot` | Syncthing's launcher, its backup `syncthing-launch.ps1.bak-20261215`, its `launch.log`, and `tmp\` for its own compile. Only Administrators and SYSTEM can write to it, so Syncthing gets its TEMP elsewhere ([incident](../incidents/2026-12-14-syncthing-launcher-temp-unwritable-dropped-connections.md)). |
+| `%LOCALAPPDATA%\Syncthing` (alice's) | Syncthing's home: config, keys, `index-v2\` (its SQLite database), `syncthing.log`, and `tmp\`, its TEMP since 2026-12-15 |
 | `C:\Tools\ludusavi` | `ludusavi.exe`, `addgame.cmd`, `ludusavi-setup-games.ps1`, `ludusavi-second-account.ps1`, `sunshine-sync-apps.ps1` (since 2026-11-29), `ludusavi-wait-game.ps1` (with a lock since 2026-12-13; the version before is `.bak-20261213`) |
 | `C:\Users\Public\ludusavi-handoff` | files passed from `alice` to `ShreyasJenner` |
 | `C:\Program Files\Sunshine\config` | `sunshine.conf`, its backups, `sunshine.log` (rewritten at each start) |
 | `C:\VirtualDisplayDriver` | `vdd_settings.xml` and its backup |
 | `C:\Users\alice\Nextcloud` | Nextcloud's sync root |
 | `C:\Users\alice\tsukiweb-firefox` | Tsukihime's own Firefox profile, which holds its saves ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)). `tsukiweb-session.log` beside it is the session script's log. |
-| `%LOCALAPPDATA%\activitywatch\activitywatch` (alice's) | ActivityWatch's config, data (`aw-server`) and logs; not backed up |
+| `%LOCALAPPDATA%\activitywatch\activitywatch` (alice's) | ActivityWatch's config (with the title filter and `.bak-20261214` backups), data (`aw-server`) and logs; not backed up |
+| `C:\Users\alice\playtime` | the Syncthing folder `playtime`: `totals-laptop-3.csv`, ActivityWatch's per-day totals, no titles ([ActivityWatch § The totals file](../services/activitywatch.md#the-totals-file)) |
+| `%LOCALAPPDATA%\PlayTotals` (alice's) | `Write-PlayTotals.ps1` (the totals script), its `.bak-*` versions, `play-totals.log`, and a CSV backup from 2026-12-15 |
 
-**alice's home folder** (`C:\Users\alice`) was cleared on 2026-12-12 of what follow-ups and debugging had left there: block output, registry and firewall exports, manifest backups, retired shortcuts and copies of game saves. They went to the Recycle Bin. Ludusavi held backups of every save those copies had. The pages that named those files say they're deleted, and undo steps that used them were rewritten to work without them. Since then, `tsukiweb-firefox\` and `tsukiweb-session.log` are the only homelab files there, besides output that later follow-ups left. Follow-up 119 (2026-12-12) left `tsukiweb-leftovers-20261212\` (copies of what it deleted) and `fu119-*.txt`. Follow-up 105 (2026-12-13) left `syncthing-task.bak-20261213.xml` (the boot task's undo) and `fu105-*.txt`.
+**alice's home folder** (`C:\Users\alice`) was cleared on 2026-12-12 of what follow-ups and debugging had left there: block output, registry and firewall exports, manifest backups, retired shortcuts and copies of game saves. They went to the Recycle Bin. Ludusavi held backups of every save those copies had. The pages that named those files say they're deleted, and undo steps that used them were rewritten to work without them. Since then, `tsukiweb-firefox\` and `tsukiweb-session.log` are the only homelab files there, besides output that later follow-ups left. Follow-up 119 (2026-12-12) left `tsukiweb-leftovers-20261212\` (copies of what it deleted) and `fu119-*.txt`. Follow-up 105 (2026-12-13) left `syncthing-task.bak-20261213.xml` (the boot task's undo) and `fu105-*.txt`. Follow-up 93 (2026-12-14/15) left `aw-export-laptop-3-20261214.json` (the title filter's undo; it holds window titles, so it stays off synced folders) and `fu93-*.txt`. `fu93-1.txt` also holds window titles ([incident](../incidents/2026-12-15-play-totals-task-failed-silently.md#also-on-the-way-a-pre-check-printed-window-titles)) and can be deleted.
 
 ## Linux (`laptop-1`)
 
