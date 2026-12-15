@@ -78,22 +78,6 @@ Then, if the runner runs every script in `/etc/smartmontools/run.d/`, add one th
 
 **71. A bigger backup disk** (4 TB), once the script's 85% warning fires. Read-only first: `df -h /mnt/backup-hdd | tail -1`, then `lsblk -o NAME,SIZE,MODEL,LABEL,MOUNTPOINT` to find the new disk. Plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1` (check the device twice: `sdX` changes between boots), and mount it at a temporary path. With the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move -p RequiresMountsFor=/mnt/backup-hdd rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, run `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. Keep the old disk untouched until a nightly run on the new one has passed.
 
-**124. Leftover pruned Tsukihime backup folders on the Omen** (as `alice`, not elevated, read-only first). The paths can pass 260 characters, so use `\\?\` paths or `cmd /c dir /s /b`, not plain `Get-ChildItem`:
-
-```powershell
-& {
-  $base = 'C:\GameSaves\ludusavi\tsukiweb-public'
-  foreach ($b in 'backup-20261127T223103Z', 'backup-20261213T010248Z-diff') {
-    $p = Join-Path $base $b
-    '{0}  exists={1}' -f $b, (Test-Path -LiteralPath "\\?\$p")
-    if (Test-Path -LiteralPath "\\?\$p") { cmd /c dir /s /b /a "$p" | Select-Object -First 20 }
-  }
-  'mapping.yaml lists them: {0}' -f [bool](Select-String -LiteralPath "$base\mapping.yaml" -Pattern '20261127T223103Z|20261213T010248Z' -Quiet)
-} 2>&1 | Tee-Object "$HOME\fu124-1.txt"
-```
-
-If they're there and `mapping.yaml` doesn't list them: move them aside (`robocopy /move` into `~\tsukiweb-pruned-<date>\`, which handles long paths), check that Syncthing on the Omen is idle with 0 errors and homelab at 100%, and delete the copy once both laptops have played Tsukihime once. If `mapping.yaml` still lists them, stop: that's a Ludusavi question, not leftovers.
-
 **95. Wait-script shortcuts for second-account games** (Surface, as `ShreyasJenner`, not elevated). Read-only first: list that account's shortcuts that start Fields of Mistria, and Ludusavi's view of its saves:
 ```powershell
 & {
