@@ -64,7 +64,7 @@ How to back up the totals, and how to keep titles out, was researched on 2026-12
 
 ### The totals file
 
-Since 2026-12-15 (follow-up 93), `C:\Users\alice\playtime\totals-laptop-3.csv` holds active minutes per local day and per exe, from 2026-11-30 on. It's in the Syncthing folder `playtime`, so it's also on homelab at `/mnt/hdd-4tb/media/games/saves/playtime` (staggered versions for 365 days) and in restic's nightly `media/games/saves` path ([Syncthing](syncthing.md#how-its-set-up)). The Omen's `totals-DESKTOP-PC.csv` sits beside it, since 2026-12-15 (follow-up 94).
+Since 2026-12-15 (follow-up 93), `C:\Users\alice\playtime\totals-laptop-3.csv` holds active minutes per local day and per exe, from 2026-11-30 on. It's in the Syncthing folder `playtime`, so it's also on homelab at `/mnt/hdd-4tb/media/games/saves/playtime` (staggered versions for 365 days) and in restic's nightly `media/games/saves` path ([Syncthing](syncthing.md#how-its-set-up)). Verified in the media snapshot `a75a9f9b` of 2026-12-15 02:36, which holds both totals files (`~/playtime-pre-2.txt` on homelab). The Omen's `totals-DESKTOP-PC.csv` sits beside it, since 2026-12-15 (follow-up 94).
 
 ```
 date,host,exe,vn,minutes
