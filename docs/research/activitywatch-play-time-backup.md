@@ -345,5 +345,5 @@ Decided after reading the findings (2026-12-02):
 - **Rows:** every exe (no titles), not only rows that map to a VN.
 - **Schedule:** at alice's sign-in (10-minute delay) and daily at noon, catching up after a missed start.
 - **The 3 titled days** stay in the Surface's local database; no scrubbing.
-- **Scope:** follow-up 93 covers the Surface and homelab: **done 2026-12-15**, as set up on the [service page](../services/activitywatch.md). Installing ActivityWatch on the Omen and adding it to `playtime` is follow-up 94.
+- **Scope:** follow-up 93 covers the Surface and homelab: **done 2026-12-15**, as set up on the [service page](../services/activitywatch.md). Installing ActivityWatch on the Omen and adding it to `playtime` is follow-up 94: **done 2026-12-15**, the same way (Omen buckets `*_DESKTOP-PC`).
 - **Research finished.** The remaining Unverified points (Tsukihime's title, the Omen's bucket suffix, registering the task without elevation) go into the install's pre-checks. VNDB's forum guidance stays Unverified.

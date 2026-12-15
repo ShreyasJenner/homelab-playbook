@@ -1,18 +1,18 @@
 # ActivityWatch
 
 ```
-Status:     live (installed 2026-11-30)
-Host:       surface, its Windows side (laptop-3), account alice only; not homelab
-Exposure:   local only: 127.0.0.1:5600 on the Surface, not reachable from the tailnet
-URL:        http://localhost:5600 (on the Surface only)
+Status:     live (the Surface since 2026-11-30, the Omen since 2026-12-15)
+Host:       both laptops' Windows: surface (laptop-3) and the Omen (DESKTOP-PC), account alice only on each; not homelab
+Exposure:   local only: 127.0.0.1:5600 on each laptop, not reachable from the tailnet
+URL:        http://localhost:5600 (on each laptop itself)
 Config:     %LOCALAPPDATA%\activitywatch\activitywatch\<component>\ (alice's; config, data and Logs\); totals script in %LOCALAPPDATA%\PlayTotals\
 Depends on: Syncthing (the playtime folder, for the totals' backup)
-Verified:   2026-11-30; 2026-12-15 (title filter, 600 s idle timeout, daily totals CSV on homelab)
+Verified:   2026-11-30; 2026-12-15 (the Surface: title filter, 600 s idle timeout, daily totals CSV on homelab; the Omen: installed with the same, follow-up 94)
 ```
 
 ## What it's for
 
-Counting how long each visual novel has been played on [the Surface](../hosts/surface.md). It records which window is in front and whether anyone is at the keyboard, so the totals are active time per program (`SR_En.exe` for Symphonic Rain, and so on), with idle time left out. Sessions streamed to the iPhone through [Sunshine](sunshine.md) count too. The totals are for the user's play-time votes on VNDB, which may come months or years after a VN was played. So the history has to last. Since 2026-12-15 a daily per-day totals file, with no window titles, goes to homelab through [Syncthing](syncthing.md) and into the nightly backup (follow-up 93, [below](#the-totals-file)).
+Counting how long each visual novel has been played on [the Surface](../hosts/surface.md) and, since 2026-12-15, on the Omen. It records which window is in front and whether anyone is at the keyboard, so the totals are active time per program (`SR_En.exe` for Symphonic Rain, and so on), with idle time left out. Sessions streamed to the iPhone through [Sunshine](sunshine.md) count too. The totals are for the user's play-time votes on VNDB, which may come months or years after a VN was played. So the history has to last. Since 2026-12-15 each laptop writes a daily per-day totals file, with no window titles, which goes to homelab through [Syncthing](syncthing.md) and into the nightly backup (follow-ups 93 and 94, [below](#the-totals-file)).
 
 ## Why this one
 
@@ -24,7 +24,7 @@ Chosen on 2026-11-30 from five options, as the easiest to set up. Ranked from ea
 
 ActivityWatch needs nothing per game, sees every launch path, and leaves out idle time. In exchange it keeps separate totals on each laptop, and it records every window title, not only VNs.
 
-How to back up the totals, and how to keep titles out, was researched on 2026-12-02 in [Recording and backing up VN play time](../research/activitywatch-play-time-backup.md). That note also re-checked the alternatives, ManicTime included, and VNDB's length-vote form. It kept ActivityWatch, adding a title filter and a daily per-day totals CSV: on the Surface since 2026-12-15 (follow-up 93), on the Omen still to do (follow-up 94).
+How to back up the totals, and how to keep titles out, was researched on 2026-12-02 in [Recording and backing up VN play time](../research/activitywatch-play-time-backup.md). That note also re-checked the alternatives, ManicTime included, and VNDB's length-vote form. It kept ActivityWatch, adding a title filter and a daily per-day totals CSV: on the Surface (follow-up 93) and the Omen (follow-up 94), both since 2026-12-15.
 
 ## How it's set up
 
@@ -54,12 +54,17 @@ How to back up the totals, and how to keep titles out, was researched on 2026-12
   - Backup: `aw-watcher-window.toml.bak-20261214` beside the file.
 - **Idle:** you count as AFK after **600 s** with no keyboard or mouse input, since 2026-12-14 (follow-up 93; `timeout = 600` under `[aw-watcher-afk]` in `aw-watcher-afk\aw-watcher-afk.toml`, backup `aw-watcher-afk.toml.bak-20261214`). Until then it was the upstream default, 180 s. When the timeout fires, the AFK period is dated back to the last input ([research](../research/activitywatch-play-time-backup.md#auto-advance-and-the-idle-timeout)). So an auto-advance stretch of up to 10 minutes without a click counts in full, and a longer one counts nothing. A walk-away with a VN in front counts the same way. Write "idle over 10 min excluded" in a VNDB vote's notes. The watcher's log doesn't print the timeout, so that the new value took effect is Unverified (a 4–5 minute idle with a VN in front, then the totals block, would show it). Taps and clicks from the phone over Sunshine count as input. A session on the panel and one over Sunshine both counted in full on 2026-11-30: Symphonic Rain was in front for 6.2 min and active the whole time.
 - **Not installed:** the Firefox web watcher. The title rule above stands in for it.
-- **The Omen:** not installed there yet. Installing it, with its own totals file next to the Surface's, is follow-up 94.
+- **The Omen** (2026-12-15, follow-up 94, as alice, not elevated; verified): set up the same way as the Surface, from the same blocks (`~\fu94-1.txt` … `~\fu94-9.txt` on the Omen).
+  - **Install:** the same winget command, v0.14.3, hash verified by winget. winget printed "The installer will request to run as administrator. Expect a prompt", but no UAC prompt appeared (user): the uninstall entry is in HKCU, the install in `C:\Users\alice\AppData\Local\Programs\ActivityWatch\`, nothing under Program Files. The installer added `ActivityWatch.lnk` to alice's Startup folder. aw-server listens on `127.0.0.1:5600` only.
+  - **Buckets:** `aw-watcher-window_DESKTOP-PC` and `aw-watcher-afk_DESKTOP-PC`. The host name is the Windows computer name in capitals, not Tailscale's `desktop-pc`.
+  - **Tsukihime's title** on the Omen is the Surface's, `Tsukihime — Mozilla Firefox` (U+2014), read from Firefox's window before the install.
+  - **Title filter and idle timeout:** the same two rules and `timeout = 600`, added to the default files at 00:40 on 2026-12-15, with `.bak-20261215` backups. ActivityWatch was restarted by stopping its four processes. After the restart, 19 window events read `excluded` (Code, WindowsTerminal, explorer, firefox), 1 read `Tsukihime`, none other, and the log had no `rule skipped`. Titles from the first 2 minutes after the install (00:38 to 00:40) are in the local database only. No export was taken: on a fresh install it would only have been a file of titles, and the `.toml` backups are the undo.
+  - **Totals:** `totals-DESKTOP-PC.csv`, from the same script and task ([below](#the-totals-file)).
 - **Uninstall:** `winget uninstall --id ActivityWatch.ActivityWatch -e`. Then delete `%LOCALAPPDATA%\activitywatch` to remove the history.
 
 ### The totals file
 
-Since 2026-12-15 (follow-up 93), `C:\Users\alice\playtime\totals-laptop-3.csv` holds active minutes per local day and per exe, from 2026-11-30 on. It's in the Syncthing folder `playtime`, so it's also on homelab at `/mnt/hdd-4tb/media/games/saves/playtime` (staggered versions for 365 days) and in restic's nightly `media/games/saves` path ([Syncthing](syncthing.md#how-its-set-up)). The Omen's file will sit beside it as `totals-<its host>.csv` (follow-up 94).
+Since 2026-12-15 (follow-up 93), `C:\Users\alice\playtime\totals-laptop-3.csv` holds active minutes per local day and per exe, from 2026-11-30 on. It's in the Syncthing folder `playtime`, so it's also on homelab at `/mnt/hdd-4tb/media/games/saves/playtime` (staggered versions for 365 days) and in restic's nightly `media/games/saves` path ([Syncthing](syncthing.md#how-its-set-up)). The Omen's `totals-DESKTOP-PC.csv` sits beside it, since 2026-12-15 (follow-up 94).
 
 ```
 date,host,exe,vn,minutes
@@ -73,6 +78,14 @@ date,host,exe,vn,minutes
 - **The task** `\ActivityWatch totals`, registered as alice without elevation on 2026-12-15 (`Interactive`, `Limited`): 10 minutes after alice signs in, and daily at 12:00, with "run as soon as possible after a missed start", on battery too, 10-minute limit. It runs `conhost.exe --headless powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "…\Write-PlayTotals.ps1"`, so no console window flashes over a VN. **`conhost` doesn't pass the exit code on, so the task's `LastTaskResult` is always 0: read the log** ([incident](../incidents/2026-12-15-play-totals-task-failed-silently.md)).
 - **First run, 2026-12-15:** 101 rows, 2026-11-30 to 2026-12-15. A dry run checked first: per exe, the per-day rows added up matched one whole-range query within 0.2 min (rounding), and `SR_En.exe` on 2026-11-30 was 6.2 min, as tested on 2026-11-30. Pre-filter Tsukihime time (2026-12-12 and 13) got its label from the real title. `Game.exe` (188 min) and `MassageShop.exe` (8 min) have no `vn`, because neither exe is in a `C:\Games` folder. They aren't games whose time is wanted, so that's correct (user, 2026-12-15).
 - **On homelab, 2026-12-15:** `totals-laptop-3.csv`, 5,460 bytes, 102 lines (header and 101 rows), owned by `alice`. `.stversions` kept the version the 00:22 run replaced, `totals-laptop-3~20261215-082223.csv` (`~/fu93-13.txt`).
+- **On the Omen, 2026-12-15** (follow-up 94; verified):
+  - **Script:** installed from the Omen's clone of this repo with CRs stripped, the same SHA-256 `EB0A02B0290D…` as the Surface's. `%LOCALAPPDATA%\PlayTotals` has only SYSTEM, Administrators and alice, so `guest` can't change it.
+  - **Dry run** (`-Since 2026-12-15 -Print -NoWrite`): 5 rows, no log written. `firefox.exe` split into `Tsukihime` (0.6 min) and an empty `vn` for the `excluded` windows. Tsukihime's folder there, `C:\Games\tsukiweb-public`, holds no `firefox.exe`, so Firefox gets no folder label.
+  - **First run, by hand:** `totals-DESKTOP-PC.csv`, 5 rows, 318 bytes.
+  - **Task:** registered the same way, without elevation (`Interactive`, `Limited`, logon trigger with `PT10M` delay, daily 12:00, `StartWhenAvailable`, on battery, `PT10M` limit). One run logged `unchanged`, so the `Replace` path hasn't run on the Omen yet: the daily run's log will show it. No temp file left.
+  - **Sync:** `playtime` idle with 2 files and homelab at 100%. On homelab, `totals-DESKTOP-PC.csv` is 318 bytes, the same rows (`~/fu94-8.txt`).
+  - **The read block below adds both files:** `Tsukihime: 0h 20m on 4 days, 2026-12-12 to 2026-12-15, from DESKTOP-PC + laptop-3` (`~\fu94-9.txt`).
+  - **Not yet seen:** the Omen's file on the Surface, which wasn't on (`Get-ChildItem $HOME\playtime` there).
 - **Check:** `Get-Content "$env:LOCALAPPDATA\PlayTotals\play-totals.log" -Tail 5`, and on homelab `ls -l /mnt/hdd-4tb/media/games/saves/playtime`.
 - **Undo:** `Unregister-ScheduledTask -TaskName 'ActivityWatch totals' -Confirm:$false`, then delete `%LOCALAPPDATA%\PlayTotals`. The CSV can stay. The `playtime` folder's undo is on the [Syncthing page](syncthing.md#how-its-set-up).
 
@@ -143,7 +156,7 @@ Active time for one exe since the install, with the number of days played and th
 What can make the number wrong:
 - **Same exe name:** programs are told apart by exe name, not by folder. Today's VNs all have different names, but two VNs on the same engine with the same exe name (`game.exe`) would add up together. Separate them by window title.
 - **Launchers and config tools** (`leylinelauncher.exe`, `CONFIG.exe`) are counted apart from their VN.
-- **Sessions on the Omen** aren't recorded (follow-up 94).
+- **One laptop only:** this block and the one above query the local ActivityWatch, so they see only the laptop they run on. For a VN played on both, use the read block over both laptops' totals files ([above](#the-totals-file)).
 - **Auto-advance:** a stretch of 10 minutes or more without input counts nothing (3 minutes before 2026-12-14).
 
 ## Incidents

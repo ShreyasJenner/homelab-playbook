@@ -78,14 +78,6 @@ Then, if the runner runs every script in `/etc/smartmontools/run.d/`, add one th
 
 **71. A bigger backup disk** (4 TB), once the script's 85% warning fires. Read-only first: `df -h /mnt/backup-hdd | tail -1`, then `lsblk -o NAME,SIZE,MODEL,LABEL,MOUNTPOINT` to find the new disk. Plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1` (check the device twice: `sdX` changes between boots), and mount it at a temporary path. With the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move -p RequiresMountsFor=/mnt/backup-hdd rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, run `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. Keep the old disk untouched until a nightly run on the new one has passed.
 
-**94. ActivityWatch on the Omen** (as `alice`, not elevated). Repeat what 93 did on the Surface (2026-12-15; set-up and checks on `docs/services/activitywatch.md`, the Syncthing side on `docs/services/syncthing.md`):
-1. `winget install --id ActivityWatch.ActivityWatch -e --interactive`, then read the bucket names (`/api/0/buckets/`) for the host suffix. Assign `Invoke-RestMethod` results to a variable before filtering: piped straight on, PowerShell 5.1 passes a JSON array as one object, and 93's first pre-check printed every title that way.
-2. With Tsukihime open, read its window title on the Omen (93 found `Tsukihime — Mozilla Firefox`, U+2014). Then save one export to `$HOME`, back up both `.toml` files, append the same two `privacy_filter` rules and set `timeout = 600` under `[aw-watcher-afk]`. Quit from the tray, start it again, and check that new events read only `excluded` or `Tsukihime`, and that the watcher's log has no `rule skipped`.
-3. **Syncthing:** on homelab, add `omen` to `playtime`'s devices (REST `PUT /rest/config/folders/playtime` with all three devices, or the GUI). On the Omen, create `C:\Users\alice\playtime` and add the folder through its REST API, shared with homelab only, as on the Surface. Its Syncthing runs from the boot task, not SyncTrayzor.
-4. Copy `tools/activitywatch-play-totals.ps1` to `%LOCALAPPDATA%\PlayTotals\Write-PlayTotals.ps1` (not `C:\Tools`). Dry run with `-Since <install day> -Print -NoWrite`, then a real run, then register the same task (`conhost.exe --headless`, at sign-in + 10 min and daily 12:00, on battery).
-
-Check: `totals-<suffix>.csv` appears on homelab and on the Surface; `play-totals.log` says `written` or `unchanged`, never `FAILED` (the task's `LastTaskResult` is always 0 through `conhost`); the read block on the service page adds both files. Once Sunshine is on the Omen (86), stream a VN for a few minutes and check that it counts. Undo: unregister the task, restore the `.toml` backups and restart ActivityWatch, remove `omen` from `playtime`, plus `winget uninstall --id ActivityWatch.ActivityWatch -e`.
-
 **124. Leftover pruned Tsukihime backup folders on the Omen** (as `alice`, not elevated, read-only first). The paths can pass 260 characters, so use `\\?\` paths or `cmd /c dir /s /b`, not plain `Get-ChildItem`:
 
 ```powershell
@@ -257,6 +249,8 @@ Then follow the Surface's steps on `docs/services/sunshine.md`:
 - **Pairing:** add `192.0.2.11` as a second PC in VoidLink.
 
 On a hybrid GPU, check in the log which encoder Sunshine picks. It captures only from the GPU driving the display.
+
+Then check that ActivityWatch counts a streamed session (left over from follow-up 94, done 2026-12-15): stream a VN for a few minutes, then run the "Reading the totals" block on `docs/services/activitywatch.md` on the Omen. The VN's exe should show the streamed minutes as active.
 
 **88. Other Gitea clones on HTTPS.** This is read-only. Run it in each Windows account on the Omen, and again in each Surface account to catch repos other than `homeserver-repo`. It lists every Git clone under the profile, with its remote:
 ```powershell
