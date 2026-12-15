@@ -133,7 +133,11 @@ It changes nothing else. The tool lives in `C:\Tools\ludusavi`, like `removegame
 
 **Installed on the Omen, 2026-12-15** (the drag-and-drop version): the same two files, copied from the Omen's clone at `046731e`, where neither was before. Each matches its clone (`5120A655EB16…`, `A21EBFD2BE4E…`); they differ from the Surface's hashes only in line endings (`~\playtime-omen-2.txt`). `playtime Tsukihime` refreshed the Omen's file (`written`, 01:09) and printed the Surface's result: `0h 20m active, on 4 days` (`~\playtime-omen-3.txt`). Same undo.
 
-**The list version: not installed yet** on either laptop.
+**The list version, installed 2026-12-15 on both laptops,** from `7da7ee6`, over the drag-and-drop version:
+- **Backups:** `playtime.cmd.bak-20261215` and `activitywatch-vn-time.ps1.bak-20261215` beside the files.
+- **Undo:** `Copy-Item C:\Tools\ludusavi\playtime.cmd.bak-20261215 C:\Tools\ludusavi\playtime.cmd -Force`, and the same for `activitywatch-vn-time.ps1`.
+- **The Surface:** both match the repo's (`495A3379F6CD…`, `ACC94E18BEC7…`), and the backups are the previous version's hashes (`~\playtime-menu-install.txt`).
+- **The Omen:** installed with the same block (user). Its output wasn't seen, so its hashes are Unverified.
 
 **Tested 2026-12-15 on the Surface:**
 - **The menu,** with answers piped in, on a scratch copy of the files plus a removed game's row: a number, `ley`, a number not in the list, an unknown name, and Enter to quit. The removed game showed in the second list.
