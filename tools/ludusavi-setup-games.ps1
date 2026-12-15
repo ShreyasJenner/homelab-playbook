@@ -12,7 +12,9 @@
   For each game it:
     0. If you gave a folder outside C:\Games: offers to move it to C:\Games\<name> (asks first;
        the same path on both laptops is what lets saves restore).
-    1. Reports it as already set up if a wrapped Ludusavi shortcut for it is on the Desktop.
+    1. Reports it as already set up if a wrapped Ludusavi shortcut for it is on the Desktop, the Start
+       menu or the taskbar. A shortcut that wraps ludusavi-wait-game.ps1 counts by the exe after the
+       script, and one that wraps the game's own script (Tsukihime's) by its -GameDir or Start in folder.
     2. Works out the game's Ludusavi title: exact title, the manifest's installDir, normalized
        title, then fuzzy matches (asks you to pick). If Ludusavi doesn't know the game, asks where
        its saves are (offering save-like folders it finds in the game folder, or you drag/type the
@@ -28,6 +30,13 @@
          - makes the first backup, but only when saves exist and no backup does;
          - creates Desktop\<Title>.lnk:
              ludusavi wrap --name "<Title>" --force --ask-downgrade --gui -- "<exe>", Start in the exe's folder.
+           With -WaitScript, the shortcut runs the game through ludusavi-wait-game.ps1 (next to this file)
+           instead, which waits for every copy of the exe and then backs up without asking:
+             ludusavi wrap --name "<Title>" --force --ask-downgrade --no-backup --gui -- "...\powershell.exe"
+               -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "...\ludusavi-wait-game.ps1" "<exe>" -Title "<Title>"
+           Use it for a game that restarts itself, or one played from a second Windows account (its
+           Ludusavi redirect makes the quit's --ask-downgrade question come every time). Keep it to games
+           played on one laptop: its backup at quit doesn't ask, so it can't warn that the other laptop's is newer.
 
   It warns about shortcuts that launch an exe of the same name from outside C:\Games (maybe an old copy).
   It writes a transcript to ~\ludusavi-setup-<timestamp>.txt and prints undo lines at the end.
@@ -35,6 +44,7 @@
 .EXAMPLE
   addgame RimWorld
   addgame "C:\Users\alice\Downloads\Some VN"
+  addgame -WaitScript "Fields of Mistria"                                       # second-account game
   powershell -ExecutionPolicy Bypass -File .\ludusavi-setup-games.ps1            # dry run, all games
   powershell -ExecutionPolicy Bypass -File .\ludusavi-setup-games.ps1 -Apply RimWorld
 #>
@@ -44,6 +54,7 @@ param(
   [string[]]$Game,
   [switch]$Apply,
   [switch]$NoPrompt,
+  [switch]$WaitScript,
   [string]$GamesRoot  = 'C:\Games',
   [string]$Ludusavi   = 'C:\Tools\ludusavi\ludusavi.exe',
   [string]$BackupRoot = 'C:\GameSaves\ludusavi'
@@ -58,6 +69,9 @@ $retireDir  = Join-Path $HOME ("ludusavi-retired-shortcuts-" + (Get-Date -Format
 $desktop    = [Environment]::GetFolderPath('Desktop')
 $manifest   = Join-Path $BackupRoot 'vn-manifest.yaml'
 $GamesRoot  = $GamesRoot.TrimEnd('\')
+$waitScriptPath = Join-Path $PSScriptRoot 'ludusavi-wait-game.ps1'
+$psExe      = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$wrapRx     = '\bwrap\b.*?--name\s+"([^"]+)".*?\s--\s+"([^"]+)"'   # the same as sunshine-sync-apps.ps1's
 $undo       = New-Object System.Collections.Generic.List[string]
 $summary    = New-Object System.Collections.Generic.List[object]
 $oldDirs    = @{}      # folder name -> where it was moved from in this run
@@ -309,6 +323,27 @@ function Add-ManifestEntry([string]$Folder, [string]$GameDir) {
   return $true
 }
 
+# What a wrapped shortcut runs, from its Arguments and Start in folder. Three forms, all
+# "wrap --name "<Title>" ... -- <command>":
+#   plain:        -- "<exe>"                                                          (addgame's)
+#   wait script:  -- "...\powershell.exe" ... -File "...\ludusavi-wait-game.ps1" "<exe>" -Title ...  (RimWorld)
+#   own script:   -- "...\powershell.exe" ... -File "<script>.ps1" ... -GameDir "<dir>"            (Tsukihime; no exe)
+# Returns Title, Exe (the game's, or $null for its own script) and Dir (the exe's folder, else -GameDir,
+# else Start in), or $null when the arguments aren't a wrap. The same function is in all three scripts.
+function Get-WrapInfo([string]$Arguments, [string]$WorkDir) {
+  if ($Arguments -notmatch $wrapRx) { return $null }
+  $title = $Matches[1]; $exe = $Matches[2]; $dir = $null
+  if ([IO.Path]::GetFileName($exe) -match '^(powershell|pwsh)\.exe$') {
+    if ($Arguments -match '\\ludusavi-wait-game\.ps1"?\s+(?:"([^"]+)"|([^\s"-]\S*))') { $exe = "$($Matches[1])$($Matches[2])" }
+    else {
+      $exe = $null
+      if ($Arguments -match '-GameDir\s+(?:"([^"]+)"|(\S+))') { $dir = "$($Matches[1])$($Matches[2])" } elseif ($WorkDir) { $dir = $WorkDir }
+    }
+  }
+  if ($exe) { $dir = Split-Path $exe }
+  [pscustomobject]@{ Title = $title; Exe = $exe; Dir = $dir }
+}
+
 function Get-AllShortcuts {
   $sh = New-Object -ComObject WScript.Shell
   $dirs = @(
@@ -426,7 +461,9 @@ try {
     $row = [ordered]@{ Folder = $folder; Title = ''; Saves = ''; Backups = ''; Status = '' }
 
     # 1. Already wrapped?
-    $mine = @($wrappedAll | Where-Object { $_.Args -match ('--\s+"?' + [regex]::Escape($dir.TrimEnd('\')) + '\\') })
+    $mine = @($wrappedAll | Where-Object {
+        ($_.Args -match ('--\s+"?' + [regex]::Escape($dir.TrimEnd('\')) + '\\')) -or
+        (($w = Get-WrapInfo $_.Args $_.WorkDir) -and $w.Dir -and (($w.Dir.TrimEnd('\') -ieq $dir.TrimEnd('\')) -or (Test-Under $w.Dir $dir))) })
     $unwrapped = @($shortcuts | Where-Object {
         $_.Target -and -not ([IO.Path]::GetFileName($_.Target) -ieq 'ludusavi.exe') -and ((Test-Under $_.Target $dir) -or (Test-Under $_.Target $oldDir)) })
 
@@ -493,7 +530,13 @@ try {
 
     $lnkName = ($title -replace '[\\/:*?"<>|]', '') + '.lnk'
     $lnkPath = Join-Path $desktop $lnkName
-    $lnkArgs = 'wrap --name "' + ($title -replace '"', '\"') + '" --force --ask-downgrade --gui -- "' + $exe + '"'
+    $qTitle = '"' + ($title -replace '"', '\"') + '"'
+    if ($WaitScript) {
+      if (-not (Test-Path -LiteralPath $waitScriptPath)) { Write-Warning "  -WaitScript: $waitScriptPath isn't here, so no shortcut. Copy it next to this script."; $row.Status = 'no wait script'; $summary.Add([pscustomobject]$row); continue }
+      $lnkArgs = "wrap --name $qTitle --force --ask-downgrade --no-backup --gui -- `"$psExe`" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$waitScriptPath`" `"$exe`" -Title $qTitle"
+    } else {
+      $lnkArgs = "wrap --name $qTitle --force --ask-downgrade --gui -- `"$exe`""
+    }
     foreach ($u in $unwrapped) { Write-Host "  Retire:   $($u.Path) -> $retireDir" }
     Write-Host "  Create:   $lnkPath"
     Write-Host "            $Ludusavi $lnkArgs"

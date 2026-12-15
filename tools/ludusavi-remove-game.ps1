@@ -16,7 +16,9 @@
 
   The steps:
     1. Works out the game folder (only ever a folder directly in C:\Games) from what you gave it, and the
-       Ludusavi title from the game's wrapped shortcut, else from Ludusavi's find.
+       Ludusavi title from the game's wrapped shortcut, else from Ludusavi's find. A wrapped shortcut that
+       runs ludusavi-wait-game.ps1 counts as the game's by the exe after the script; one that runs the
+       game's own script (Tsukihime's) by its -GameDir, else its Start in folder.
     2. Stops if the game is running.
     3. Saves: previews a Ludusavi backup. If the live saves differ from the newest backup:
          - and a live save file is newer than that backup: makes a backup (with -Apply), then checks that
@@ -71,6 +73,27 @@ $wrapRx    = '\bwrap\b.*?--name\s+"([^"]+)".*?\s--\s+"([^"]+)"'   # the same as 
 $undo      = New-Object System.Collections.Generic.List[string]
 
 # ---------- helpers (the Ludusavi and shortcut ones as in ludusavi-setup-games.ps1) ----------
+
+# What a wrapped shortcut runs, from its Arguments and Start in folder. Three forms, all
+# "wrap --name "<Title>" ... -- <command>":
+#   plain:        -- "<exe>"                                                          (addgame's)
+#   wait script:  -- "...\powershell.exe" ... -File "...\ludusavi-wait-game.ps1" "<exe>" -Title ...  (RimWorld)
+#   own script:   -- "...\powershell.exe" ... -File "<script>.ps1" ... -GameDir "<dir>"            (Tsukihime; no exe)
+# Returns Title, Exe (the game's, or $null for its own script) and Dir (the exe's folder, else -GameDir,
+# else Start in), or $null when the arguments aren't a wrap. The same function is in all three scripts.
+function Get-WrapInfo([string]$Arguments, [string]$WorkDir) {
+  if ($Arguments -notmatch $wrapRx) { return $null }
+  $title = $Matches[1]; $exe = $Matches[2]; $dir = $null
+  if ([IO.Path]::GetFileName($exe) -match '^(powershell|pwsh)\.exe$') {
+    if ($Arguments -match '\\ludusavi-wait-game\.ps1"?\s+(?:"([^"]+)"|([^\s"-]\S*))') { $exe = "$($Matches[1])$($Matches[2])" }
+    else {
+      $exe = $null
+      if ($Arguments -match '-GameDir\s+(?:"([^"]+)"|(\S+))') { $dir = "$($Matches[1])$($Matches[2])" } elseif ($WorkDir) { $dir = $WorkDir }
+    }
+  }
+  if ($exe) { $dir = Split-Path $exe }
+  [pscustomobject]@{ Title = $title; Exe = $exe; Dir = $dir }
+}
 
 function ConvertTo-Arg([string]$a) {
   # Windows argv quoting: double backslashes before a quote, escape the quote, wrap in quotes.
@@ -248,8 +271,9 @@ function Resolve-GameInput([string]$Item) {
     $s = (New-Object -ComObject WScript.Shell).CreateShortcut($g)
     $lnk = $g
     if ([IO.Path]::GetFileName($s.TargetPath) -ieq 'ludusavi.exe') {
-      if ($s.Arguments -notmatch $wrapRx) { Write-Warning "$g runs Ludusavi, but not as a wrapped game."; return $null }
-      $title = $Matches[1]; $p = $Matches[2]
+      $w = Get-WrapInfo $s.Arguments $s.WorkingDirectory
+      if (-not $w) { Write-Warning "$g runs Ludusavi, but not as a wrapped game."; return $null }
+      $title = $w.Title; $p = if ($w.Exe) { $w.Exe } else { $w.Dir }
     } else { $p = $s.TargetPath }
     if (-not $p) { Write-Warning "$g has no file or folder as its target."; return $null }
   } elseif ([IO.Path]::GetFileName($g) -ieq 'ludusavi.exe') {
@@ -337,7 +361,9 @@ try {
   $shortcuts = @(Get-AllShortcuts)
   $toGame = @($shortcuts | Where-Object {
       ($_.Target -and ((Test-Under $_.Target $dir) -or ($_.Target -ieq $dir))) -or
-      (([IO.Path]::GetFileName($_.Target) -ieq 'ludusavi.exe') -and ($_.Args -match ('--\s+"?' + [regex]::Escape($dir) + '\\'))) })
+      (([IO.Path]::GetFileName($_.Target) -ieq 'ludusavi.exe') -and (
+        ($_.Args -match ('--\s+"?' + [regex]::Escape($dir) + '\\')) -or
+        (($w = Get-WrapInfo $_.Args $_.WorkDir) -and $w.Dir -and (($w.Dir.TrimEnd('\') -ieq $dir) -or (Test-Under $w.Dir $dir))))) })
   if ($in.Lnk -and -not ($toGame | Where-Object { $_.Path -ieq $in.Lnk })) {
     $toGame += [pscustomobject]@{ Path = $in.Lnk; Target = ''; Args = ''; WorkDir = '' }
   }

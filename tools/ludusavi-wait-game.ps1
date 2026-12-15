@@ -32,10 +32,10 @@
 
   Each run appends to ~\ludusavi-wait-game.log: start, end and the backup's result.
 
-  The other tools take the first quoted path after "--" as the game's exe, so they see PowerShell:
-  sunshine-sync-apps.ps1 would add a Sunshine app that runs this script, and ludusavi-setup-games.ps1
-  and ludusavi-remove-game.ps1 don't recognize the shortcut as the game's (removegame falls back to
-  ludusavi find for the title).
+  ludusavi-setup-games.ps1 (addgame), ludusavi-remove-game.ps1 (removegame) and sunshine-sync-apps.ps1
+  read the game's exe after this script's path, so they treat this shortcut as the game's (since
+  2026-12-15). "addgame -WaitScript <game>" makes such a shortcut. A Sunshine app for it runs this
+  script, like the shortcut.
 
 .EXAMPLE
   ludusavi-wait-game.ps1 "C:\Games\RimWorld\RimWorldWin64.exe" -Title "RimWorld"

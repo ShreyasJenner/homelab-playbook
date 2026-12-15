@@ -59,6 +59,7 @@ To tell how the last session ended, also look at the game's own log, if it has o
   wrap --name "<Game>" --force --ask-downgrade --no-backup --gui -- "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\Tools\ludusavi\ludusavi-wait-game.ps1" "<exe>" -Title "<Game>"
   ```
   It logs to `~\ludusavi-wait-game.log`. Since 2026-12-13 it runs one session per game at a time, so a second launch does nothing. Keep it to games played on one laptop. Its backup at quit doesn't ask, so cause 7 isn't caught.
+  `addgame -WaitScript "<Game>"` makes this shortcut, and `addgame`, `removegame` and `sunshine-sync-apps.ps1` read it as the game's (since 2026-12-15, follow-up 95).
 - **Cause 7:** start the game once from its wrapped shortcut and let it restore the newest backup, but check first that the live saves hold nothing newer you want.
 - **A save already overwritten:** if its session was ever backed up, restore that backup ([Restoring an older game save](restoring-an-older-game-save.md)). homelab keeps replaced backup files for 365 days in `.stversions`, and restic keeps nightly snapshots. A session that was never backed up can't be recovered.
 

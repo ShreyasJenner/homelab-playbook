@@ -7,6 +7,9 @@
   makes) becomes a Sunshine app with the same command, named after the shortcut. In VoidLink the game
   then shows next to Desktop: tapping it switches the display first and starts the game inside the
   stream, and when the game quits, Ludusavi backs up and Sunshine ends the stream.
+  A shortcut that wraps a script instead of the exe (ludusavi-wait-game.ps1, Tsukihime's session script)
+  gets the same command, so the app runs that script too. The app's folder is the shortcut's Start in,
+  else the game's exe's folder (after ludusavi-wait-game.ps1) or the script's -GameDir.
 
   Dry run by default: it only reports what it would do. Add -Apply to make the changes.
     - New shortcut: asks "Add <name>? [Y/n/never]". "never" puts the title in sunshine-ignore.txt
@@ -44,6 +47,27 @@ $logFile  = Join-Path $SunshineDir 'config\sunshine.log'
 $wrapRx   = '\bwrap\b.*?--name\s+"([^"]+)".*?\s--\s+"([^"]+)"'
 
 function Get-WrapTitle([string]$cmd) { if ($cmd -match $wrapRx) { $Matches[1] } }
+
+# What a wrapped shortcut runs, from its Arguments and Start in folder. Three forms, all
+# "wrap --name "<Title>" ... -- <command>":
+#   plain:        -- "<exe>"                                                          (addgame's)
+#   wait script:  -- "...\powershell.exe" ... -File "...\ludusavi-wait-game.ps1" "<exe>" -Title ...  (RimWorld)
+#   own script:   -- "...\powershell.exe" ... -File "<script>.ps1" ... -GameDir "<dir>"            (Tsukihime; no exe)
+# Returns Title, Exe (the game's, or $null for its own script) and Dir (the exe's folder, else -GameDir,
+# else Start in), or $null when the arguments aren't a wrap. The same function is in all three scripts.
+function Get-WrapInfo([string]$Arguments, [string]$WorkDir) {
+  if ($Arguments -notmatch $wrapRx) { return $null }
+  $title = $Matches[1]; $exe = $Matches[2]; $dir = $null
+  if ([IO.Path]::GetFileName($exe) -match '^(powershell|pwsh)\.exe$') {
+    if ($Arguments -match '\\ludusavi-wait-game\.ps1"?\s+(?:"([^"]+)"|([^\s"-]\S*))') { $exe = "$($Matches[1])$($Matches[2])" }
+    else {
+      $exe = $null
+      if ($Arguments -match '-GameDir\s+(?:"([^"]+)"|(\S+))') { $dir = "$($Matches[1])$($Matches[2])" } elseif ($WorkDir) { $dir = $WorkDir }
+    }
+  }
+  if ($exe) { $dir = Split-Path $exe }
+  [pscustomobject]@{ Title = $title; Exe = $exe; Dir = $dir }
+}
 
 function Read-Apps {
   $j = [IO.File]::ReadAllText($appsFile) | ConvertFrom-Json
@@ -117,9 +141,10 @@ $wanted = @{}
 foreach ($lnk in Get-ChildItem $desktop -Filter *.lnk) {
   $s = $shell.CreateShortcut($lnk.FullName)
   if ($s.TargetPath -notmatch '\\ludusavi\.exe$') { continue }
-  if ($s.Arguments -notmatch $wrapRx) { continue }
-  $title = $Matches[1]; $exe = $Matches[2]
-  $dir = if ($s.WorkingDirectory) { $s.WorkingDirectory } else { Split-Path $exe }
+  $w = Get-WrapInfo $s.Arguments $s.WorkingDirectory
+  if (-not $w) { continue }
+  $title = $w.Title
+  $dir = if ($s.WorkingDirectory) { $s.WorkingDirectory } else { $w.Dir }
   $wanted[$title] = [pscustomobject]@{ name = $lnk.BaseName; title = $title; cmd = "`"$($s.TargetPath)`" $($s.Arguments)"; dir = $dir }
 }
 

@@ -78,28 +78,27 @@ Then, if the runner runs every script in `/etc/smartmontools/run.d/`, add one th
 
 **71. A bigger backup disk** (4 TB), once the script's 85% warning fires. Read-only first: `df -h /mnt/backup-hdd | tail -1`, then `lsblk -o NAME,SIZE,MODEL,LABEL,MOUNTPOINT` to find the new disk. Plug it in, `sudo mkfs.ext4 -L backup4tb /dev/sdX1` (check the device twice: `sdX` changes between boots), and mount it at a temporary path. With the timer stopped (`sudo systemctl stop restic-docker-backup.timer`), run `sudo systemd-run --unit=repo-move -p RequiresMountsFor=/mnt/backup-hdd rsync -aH /mnt/backup-hdd/restic-repo/ <tmp>/restic-repo/`. Then `touch <tmp>/.backup-drive`, put the new UUID in the `/mnt/backup-hdd` line of fstab (after a `cp -p` backup), remount, run `$R check`, and start the timer again. Undo: the old disk and the fstab `.bak` are unchanged. Keep the old disk untouched until a nightly run on the new one has passed.
 
-**95. Wait-script shortcuts for second-account games** (Surface, as `ShreyasJenner`, not elevated). Read-only first: list that account's shortcuts that start Fields of Mistria, and Ludusavi's view of its saves:
+**95. The fixed `addgame`, `removegame` and `sunshine-sync-apps.ps1` on the Omen** (the Surface is done; as `alice`, not elevated). Push this repo and pull the Omen's clone first. Fill in the clone's path. It backs up each installed script to `.bak-<date>`, copies the clone's over it, and dry-runs both tools on Tsukihime's shortcut:
 ```powershell
 & {
-  $sh = New-Object -ComObject WScript.Shell
-  Get-ChildItem "$HOME\Desktop", "$env:APPDATA\Microsoft\Windows\Start Menu", "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar" -Recurse -Filter *.lnk -ErrorAction SilentlyContinue |
-    ForEach-Object { $l = $sh.CreateShortcut($_.FullName); if ("$($l.TargetPath) $($l.Arguments)" -match 'Mistria') { '{0} -> {1} {2}' -f $_.FullName, $l.TargetPath, $l.Arguments } }
-  & C:\Tools\ludusavi\ludusavi.exe backup --preview --api "Fields of Mistria" | Select-String '"change"' | Group-Object { $_.Line.Trim() } | ForEach-Object { '{0}  x{1}' -f $_.Name, $_.Count }
-} 2>&1 | Tee-Object "$HOME\fu94-1-check.txt"
+  $repo = "$HOME\<path to the clone>\homeserver-repo\tools"
+  $t = 'C:\Tools\ludusavi'
+  if (-not (Test-Path -LiteralPath "$repo\ludusavi-setup-games.ps1")) { "STOPPED: not found: $repo"; return }
+  if (-not (Select-String -LiteralPath "$repo\ludusavi-setup-games.ps1" -Pattern 'function Get-WrapInfo' -Quiet)) { 'STOPPED: the clone has no fix yet: pull it first'; return }
+  foreach ($f in 'ludusavi-setup-games.ps1', 'ludusavi-remove-game.ps1', 'sunshine-sync-apps.ps1') {
+    $dst = "$t\$f"; $bak = "$dst.bak-$(Get-Date -Format yyyyMMdd)"
+    if (-not (Test-Path -LiteralPath $dst)) { "$f  not installed here: skipped"; continue }
+    if (-not (Test-Path -LiteralPath $bak)) { Copy-Item -LiteralPath $dst -Destination $bak }
+    Copy-Item -LiteralPath "$repo\$f" -Destination $dst -Force
+    $r = (Get-FileHash -LiteralPath "$repo\$f").Hash; $i = (Get-FileHash -LiteralPath $dst).Hash
+    '{0}  installed {1}  repo {2}  match={3}' -f $f, $i.Substring(0, 12), $r.Substring(0, 12), ($r -eq $i)
+  }
+  '--- check: dry runs on Tsukihime (wraps its own script)'
+  powershell -NoProfile -ExecutionPolicy Bypass -File "$t\ludusavi-remove-game.ps1" "$HOME\Desktop\Tsukihime.lnk" 2>&1 | Select-String 'Title:|isn''t in' | ForEach-Object { $_.Line }
+  powershell -NoProfile -ExecutionPolicy Bypass -File "$t\ludusavi-setup-games.ps1" tsukiweb-public 2>&1 | Select-String 'Title:|Already set up|Create:' | ForEach-Object { $_.Line }
+} 2>&1 | Tee-Object "$HOME\fu95-5-omen.txt"
 ```
-If the saves aren't `Same`, run `ludusavi backup --force "Fields of Mistria"` first. Then make the shortcut as for RimWorld, after `Copy-Item` of the old `.lnk` to `~\<name>.lnk.bak-<date>`:
-```powershell
-& {
-  $lnk = "$HOME\Desktop\Fields of Mistria.lnk"
-  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-  $s.TargetPath = 'C:\Tools\ludusavi\ludusavi.exe'
-  $s.WorkingDirectory = 'C:\Games\Fields of Mistria'
-  $s.Arguments = 'wrap --name "Fields of Mistria" --force --ask-downgrade --no-backup --gui -- "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\Tools\ludusavi\ludusavi-wait-game.ps1" "C:\Games\Fields of Mistria\FieldsOfMistria.exe" -Title "Fields of Mistria"'
-  $s.Save()
-  $c = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); "$($c.TargetPath) $($c.Arguments)"
-} 2>&1 | Tee-Object "$HOME\fu94-2-shortcut.txt"
-```
-Test: play, quit, then check that `~\ludusavi-wait-game.log` has `backup "Fields of Mistria" exit 0` and the preview is all `Same`. Undo: copy the `.bak` back, or delete the new `.lnk` if there was none. For the tools, change `$wrapRx` in `sunshine-sync-apps.ps1` and `ludusavi-remove-game.ps1`, and the `--\s+"?<dir>` match in `ludusavi-setup-games.ps1`, to take the quoted path after `ludusavi-wait-game.ps1"` when it's present. Test with dry runs against the RimWorld shortcut, then recopy the scripts to `C:\Tools\ludusavi\` and compare hashes.
+Want: `match=True` for each installed script, `Title:    tsukiweb-public (from the wrapped shortcut)` from `removegame`, and `Already set up` from `addgame`. Undo: copy each `.bak-<date>` back over its script. `guest`'s RimWorld shortcut can only be checked from that account, because the Omen's AcctBridge runs the other way (`guest` → `alice`): there, `removegame` dry-run on `$HOME\Desktop\RimWorld.lnk` should say `RimWorld (from the wrapped shortcut)`.
 
 **96. Ludusavi upstream report.** Check first whether a release after v0.31.0 changed `is_downgraded_backup` (`src/scan/preview.rs`) or `ScannedFile::effective` (`src/scan/saves.rs`), and search the issues for "redirect downgrade". Repro, without touching real backups (any account, PowerShell):
 ```powershell
