@@ -404,4 +404,4 @@ Done when:
 - the Mirror's earlier commits have the same hashes as in step 1 (the rebuild only appends);
 - `grep -rn 'mirror-audit' --exclude-dir=.git .` finds nothing outside history.
 
-**123. Telegraph.** There are no paste blocks yet. The first steps are code: create the `telegraph` repo on Gitea, write `docs/design.md` from FOLLOWUPS.md's entry 123, then build the server test-first. Installing it on homelab goes through `/homelab-install telegraph`, and publishing it through `/homelab-publish telegraph` once 126 is done.
+**123. Telegraph.** There are no paste blocks yet. The repo, its design and its build plan are in `~/dev/projects/gitea/telegraph` (2026-12-15). Build it there, in its own session, following its `docs/v1-plan.md`. Installing it on homelab goes through `/homelab-install telegraph`, and publishing it through `/homelab-publish telegraph` once 126 is done.
