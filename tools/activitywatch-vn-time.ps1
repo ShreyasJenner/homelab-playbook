@@ -1,37 +1,36 @@
 <#
 .SYNOPSIS
-  Prints how long one VN has been played, added up over both laptops' play-time totals files, for a
-  VNDB play-time vote (docs/services/activitywatch.md).
+  Lists the games with their play time over both laptops' play-time totals files, and shows one game's
+  time in detail, for a VNDB play-time vote (docs/services/activitywatch.md).
 
 .DESCRIPTION
-  The easy way in is playtime.cmd, next to this file: drag the VN's folder onto it, or double-click it
-  and drag the folder or the VN's Desktop shortcut into the window, or run "playtime <folder, shortcut
-  or name>". Add -From and -To (yyyy-MM-dd, both days counted) to count one playthrough only.
+  Double-click Desktop\Play time.lnk (playtime.cmd, next to this file), or run "playtime" in a terminal.
+  It shows two numbered lists, each game with its total and the last day it was played:
+    - On this laptop: the folders in C:\Games;
+    - Not on this laptop: games with recorded time whose folder isn't here (removed, or only ever on
+      the other laptop).
+  Type a number, or a part of a name, to see that game's time by exe, by laptop and in total, in VNDB's
+  hours and minutes. Enter on its own goes back to the list, and quits from the list.
+
+  "playtime <name>" in a terminal shows one game straight away; a part of the name that fits one game
+  only is enough. -From and -To (yyyy-MM-dd, both days counted) limit everything to one playthrough.
 
   It reads every totals-<host>.csv in ~\playtime. Each laptop's ActivityWatch totals task writes its own
   file there (activitywatch-play-totals.ps1, installed as %LOCALAPPDATA%\PlayTotals\Write-PlayTotals.ps1),
-  and Syncthing brings it to the other laptop. It adds up the rows whose vn column is this VN, and
-  prints them by exe and by laptop, with a total in VNDB's hours and minutes.
+  and Syncthing brings it to the other laptop. A game is named by its C:\Games\<Title> folder, as in the
+  vn column; Tsukihime's time is under the label "Tsukihime", not its folder tsukiweb-public.
 
   First it runs this laptop's totals script once, as the task does, so play here up to now is counted.
   The other laptop's file is only as new as that laptop's last run (10 minutes after sign-in, and daily
   at 12:00): each file's time is printed. -NoRefresh skips that run.
 
-  A VN is named by its C:\Games\<Title> folder, as in the vn column. It can be given as:
-    - the folder, or any file in it, even once the folder has been removed;
-    - a shortcut, plain or "ludusavi wrap": the first C:\Games path after "--" names the folder, so a
-      shortcut that wraps a script (RimWorld's wait script, Tsukihime's session script) works too;
-    - the folder's name, the vn label of a VN that's been removed, or a part of either that matches
-      one VN only.
-  Tsukihime's time is recorded under the label "Tsukihime", not its folder tsukiweb-public.
-
   Changes nothing, except the refresh of this laptop's totals file. Run it as alice: the playtime folder
   and the totals script are in alice's profile.
 
 .EXAMPLE
-  playtime "Symphonic Rain"
-  playtime "$HOME\Desktop\Tsukihime.lnk" -From 2026-12-12 -To 2026-12-31
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\activitywatch-vn-time.ps1 leyline -NoRefresh
+  playtime
+  playtime leyline
+  playtime "Symphonic Rain" -From 2026-12-01 -To 2026-12-31
 #>
 [CmdletBinding()]
 param(
@@ -46,7 +45,6 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $inv = [Globalization.CultureInfo]::InvariantCulture
-$GamesRoot = [IO.Path]::GetFullPath($GamesRoot).TrimEnd('\')
 # A folder whose play is recorded under another label (the totals script's Tsukihime window rule).
 $aliases = @{ 'tsukiweb-public' = 'Tsukihime' }
 
@@ -62,49 +60,6 @@ function Format-HM([double]$Minutes) {
   '{0}h {1:00}m' -f [int][math]::Floor($t / 60), ($t % 60)
 }
 
-# C:\Games\<name>\... -> <name>; $null for a path outside C:\Games. The folder needn't exist any more.
-function Get-GamesFolderName([string]$Path) {
-  try { $full = [IO.Path]::GetFullPath($Path.Trim()).TrimEnd('\') } catch { return $null }
-  if (-not $full.StartsWith($GamesRoot + '\', [StringComparison]::OrdinalIgnoreCase)) { return $null }
-  $full.Substring($GamesRoot.Length + 1).Split('\')[0]
-}
-
-# Turns a folder, file, shortcut or name into the name to look up. Throws with a message for the user.
-function Resolve-VnInput([string]$Item) {
-  # No quotes at all: on a command line, a quoted path ending in \ keeps its closing quote.
-  $g = ($Item -replace '"', '').Trim().TrimEnd('\')
-  if (-not $g) { throw 'No VN given.' }
-  if ($g.IndexOfAny([IO.Path]::GetInvalidPathChars()) -ge 0) { throw "Not a path or a name: $g" }
-  if (-not [IO.Path]::IsPathRooted($g)) { return $g }
-
-  if ($g -like '*.lnk') {
-    if (-not (Test-Path -LiteralPath $g -PathType Leaf)) { throw "Not found: $g" }
-    $s = (New-Object -ComObject WScript.Shell).CreateShortcut($g)
-    if ([IO.Path]::GetFileName($s.TargetPath) -ieq 'ludusavi.exe') {
-      $a = [string]$s.Arguments
-      $m = [regex]::Match($a, '(^|\s)wrap\s.*?\s--\s')
-      if (-not $m.Success) { throw "$g runs Ludusavi, but not as a wrapped game." }
-      # The first quoted C:\Games path after "--": the game's exe, or -GameDir for a wrapped script.
-      foreach ($q in [regex]::Matches($a.Substring($m.Index + $m.Length), '"([^"]+)"')) {
-        $n = Get-GamesFolderName $q.Groups[1].Value
-        if ($n) { return $n }
-      }
-      if ($a -match '--name\s+"([^"]+)"') { return $Matches[1] }
-      throw "$g wraps nothing in $GamesRoot and has no --name."
-    }
-    $n = Get-GamesFolderName $s.TargetPath
-    if ($n) { return $n }
-    throw "$g points at '$($s.TargetPath)', which isn't in $GamesRoot."
-  }
-  if ([IO.Path]::GetFileName($g) -ieq 'ludusavi.exe') {
-    throw ("That's Ludusavi itself: Windows passed the wrapped shortcut's target, not the shortcut. " +
-      "Drag the VN's folder onto playtime instead, or open playtime and drag the shortcut into its window.")
-  }
-  $n = Get-GamesFolderName $g
-  if ($n) { return $n }
-  throw "$g isn't in $GamesRoot. Give the VN's folder there, its shortcut, or its name."
-}
-
 function Get-DateArg([string]$Text, [string]$Name) {
   if (-not $Text) { return '' }
   $d = [datetime]::MinValue
@@ -114,13 +69,89 @@ function Get-DateArg([string]$Text, [string]$Name) {
   $d.ToString('yyyy-MM-dd', $inv)
 }
 
+function Get-Minutes($Rows) { [double](@($Rows | ForEach-Object { [double]::Parse($_.minutes, $inv) }) | Measure-Object -Sum).Sum }
+
+function Test-InPeriod($r) { (-not $script:from -or $r.date -ge $script:from) -and (-not $script:to -or $r.date -le $script:to) }
+
+# The game a typed name means: an exact name, else the one game it's part of. Throws otherwise.
+function Find-Game([string]$Text, [string[]]$Games) {
+  $t = $Text.Trim()
+  $exact = @($Games | Where-Object { $_ -eq $t })
+  if ($exact.Count) { return $exact[0] }
+  $part = Get-Squashed $t
+  $cands = @($Games | Where-Object { $part -and (Get-Squashed $_).Contains($part) })
+  if ($cands.Count -eq 1) { return $cands[0] }
+  if ($cands.Count -gt 1) { throw ("'$t' is part of more than one game's name: " + ($cands -join ', ') + '. Give more of it.') }
+  throw "No game called '$t'."
+}
+
+# One game's time: by exe, by laptop, in total, and what may be its but isn't counted.
+function Show-Game([string]$Label) {
+  $sel = @($script:rows | Where-Object { $_.vn -eq $Label -and (Test-InPeriod $_) })
+  ''
+  "== $Label$script:period =="
+  if ($sel.Count -eq 0) {
+    "No play time recorded for $Label$script:period."
+  } else {
+    'By exe:'
+    $sel | Group-Object exe | Sort-Object Name | ForEach-Object {
+      $d = @($_.Group | ForEach-Object { $_.date } | Sort-Object -Unique)
+      '  {0,8}  {1,-28} {2}' -f (Format-HM (Get-Minutes $_.Group)), $_.Name, (Format-Days $d.Count)
+    }
+    'By laptop:'
+    foreach ($f in $script:files) {
+      $h = $f.BaseName.Substring('totals-'.Length)
+      $hr = @($sel | Where-Object { $_.host -eq $h })
+      $d = @($hr | ForEach-Object { $_.date } | Sort-Object -Unique)
+      '  {0,8}  {1,-28} {2}' -f (Format-HM (Get-Minutes $hr)), $h, (Format-Days $d.Count)
+    }
+    $days = @($sel | ForEach-Object { $_.date } | Sort-Object -Unique)
+    'Total: {0} active, {1}, {2} to {3}' -f (Format-HM (Get-Minutes $sel)), (Format-Days $days.Count), $days[0], $days[-1]
+  }
+  # Its folder's exe names on rows without its label: the same exe name is in another folder, or it ran
+  # from somewhere else. Possibly this game's time; add it by hand if so.
+  $vnDir = Join-Path $GamesRoot $Label
+  if (Test-Path -LiteralPath $vnDir -PathType Container) {
+    $exes = @(Get-ChildItem -LiteralPath $vnDir -Recurse -File -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object { $_.Name } | Sort-Object -Unique)
+    $other = @($script:rows | Where-Object { $exes -contains $_.exe -and $_.vn -ne $Label -and (Test-InPeriod $_) })
+    if ($other.Count) {
+      'Not counted: exes of its folder recorded without its name (the same exe name is in another'
+      'folder, or it ran from somewhere else):'
+      $other | Group-Object exe, vn | ForEach-Object {
+        $v = $_.Group[0].vn; if (-not $v) { $v = '(no game)' }
+        '  {0,8}  {1} under {2}' -f (Format-HM (Get-Minutes $_.Group)), $_.Group[0].exe, $v
+      }
+    }
+  }
+}
+
+# The numbered lists, numbered in the order of @($Here) + @($Elsewhere).
+function Show-List([string[]]$Here, [string[]]$Elsewhere) {
+  $all = @($Here) + @($Elsewhere)
+  $w = [math]::Max(20, [int](@($all | ForEach-Object { $_.Length }) | Measure-Object -Maximum).Maximum)
+  $n = 0
+  foreach ($section in @(@('On this laptop', $Here), @('Not on this laptop (time recorded)', $Elsewhere))) {
+    ''
+    "$($section[0]):"
+    if (@($section[1]).Count -eq 0) { '  (none)' }
+    foreach ($g in @($section[1])) {
+      $n++
+      $r = @($script:rows | Where-Object { $_.vn -eq $g -and (Test-InPeriod $_) })
+      $last = if ($r.Count) { 'last ' + (@($r | ForEach-Object { $_.date } | Sort-Object)[-1]) }
+              elseif ($script:period) { 'no time in these dates' } else { 'no time recorded' }
+      "  {0,3}. {1,-$w}  {2,8}  {3}" -f $n, $g, (Format-HM (Get-Minutes $r)), $last
+    }
+  }
+}
+
+$menu = $false
 try {
-  $items = @($Vn | Where-Object { $_ -and $_.Trim() })
-  if ($items.Count -eq 0) { throw 'No VN given. Drag its folder or shortcut onto playtime, or run: playtime "<name>"' }
-  if ($items.Count -gt 1 -and $items[0].Trim('"') -match '^[A-Za-z]:\\|^\\\\') { throw 'One VN at a time.' }
-  $given = $items -join ' '   # an unquoted name with spaces arrives as several words
   $from = Get-DateArg $From 'From'; $to = Get-DateArg $To 'To'
-  $name = Resolve-VnInput $given
+  $period = if ($from -or $to) { ', {0} to {1}' -f $(if ($from) { $from } else { 'start' }), $(if ($to) { $to } else { 'today' }) } else { '' }
+  $given = (@($Vn | Where-Object { $_ -and $_.Trim() }) -join ' ').Trim()
+  # Dropping a folder or shortcut on Play time passes its path: that's no longer used, so show the list.
+  $dropped = $given -match '^"?([A-Za-z]:\\|\\\\)'
+  $menu = (-not $given) -or $dropped
   if (-not (Test-Path -LiteralPath $Dir -PathType Container)) {
     throw "No totals folder $Dir. Run this as alice: the playtime folder is in alice's profile."
   }
@@ -129,6 +160,7 @@ try {
   if ($NoRefresh) { $refresh = 'not refreshed (-NoRefresh)' }
   elseif (-not (Test-Path -LiteralPath $TotalsScript -PathType Leaf)) { $refresh = "not refreshed: no $TotalsScript" }
   else {
+    if ($menu) { 'Updating this laptop''s totals file...' }
     $out = @(& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $TotalsScript | ForEach-Object { "$_" })
     $last = if ($out.Count) { $out[-1] } else { '(no output)' }
     $refresh = if ($LASTEXITCODE -eq 0) { "refreshed ($last)" } else { "NOT refreshed, so this laptop's newest play may be missing: $last" }
@@ -139,72 +171,46 @@ try {
   if ($files.Count -eq 0) { throw "No totals-*.csv in $Dir." }
   $rows = @(foreach ($f in $files) { Import-Csv -LiteralPath $f.FullName })
 
-  # Which label to add up: the name as given, else the one recorded VN or folder it's part of.
-  $label = Get-Label $name
-  $known = @(@($rows | ForEach-Object { $_.vn } | Where-Object { $_ }) +
-             @(Get-ChildItem -LiteralPath $GamesRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) |
-             ForEach-Object { Get-Label $_ } | Sort-Object -Unique)
-  if ($known -notcontains $label) {
-    $part = Get-Squashed $name
-    $cands = @($known | Where-Object { $part -and (Get-Squashed $_).Contains($part) })
-    if ($cands.Count -eq 1) { $label = $cands[0] }
-    elseif ($cands.Count -gt 1) { throw ("'$name' is part of more than one VN's name: " + ($cands -join ', ') + '. Give more of it.') }
-    else { throw ("No VN called '$name'. Known: " + ($known -join ', ')) }
-  }
+  $here = @(Get-ChildItem -LiteralPath $GamesRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object { Get-Label $_.Name } | Sort-Object -Unique)
+  $elsewhere = @($rows | ForEach-Object { $_.vn } | Where-Object { $_ } | ForEach-Object { Get-Label $_ } |
+                 Sort-Object -Unique | Where-Object { $here -notcontains $_ })
+  $games = @($here) + @($elsewhere)
 
-  $inPeriod = { param($r) (-not $from -or $r.date -ge $from) -and (-not $to -or $r.date -le $to) }
-  $sel = @($rows | Where-Object { $_.vn -eq $label -and (& $inPeriod $_) })
-  $mins = { param($r) [double]::Parse($r.minutes, $inv) }
-  $sum = { param($rs) [double](@($rs | ForEach-Object { & $mins $_ }) | Measure-Object -Sum).Sum }
-  $period = if ($from -or $to) { ', {0} to {1}' -f $(if ($from) { $from } else { 'start' }), $(if ($to) { $to } else { 'today' }) } else { '' }
-
-  "== $label$period =="
   "This laptop's file: $refresh"
   foreach ($f in $files) { '  {0,-30} updated {1:yyyy-MM-dd HH:mm}' -f $f.Name, $f.LastWriteTime }
-  ''
-  if ($sel.Count -eq 0) {
-    "No play time recorded for $label$period."
-  } else {
-    'By exe:'
-    $sel | Group-Object exe | Sort-Object Name | ForEach-Object {
-      $d = @($_.Group | ForEach-Object { $_.date } | Sort-Object -Unique)
-      '  {0,8}  {1,-28} {2}' -f (Format-HM (& $sum $_.Group)), $_.Name, (Format-Days $d.Count)
-    }
-    'By laptop:'
-    foreach ($f in $files) {
-      $h = $f.BaseName.Substring('totals-'.Length)
-      $hr = @($sel | Where-Object { $_.host -eq $h })
-      $d = @($hr | ForEach-Object { $_.date } | Sort-Object -Unique)
-      '  {0,8}  {1,-28} {2}' -f (Format-HM (& $sum $hr)), $h, (Format-Days $d.Count)
-    }
-    $days = @($sel | ForEach-Object { $_.date } | Sort-Object -Unique)
+  if ($conflicts.Count) { 'Not read: Syncthing conflict copies in ' + $Dir + ': ' + (($conflicts | ForEach-Object { $_.Name }) -join ', ') }
+  $note = 'ActivityWatch active time: idle over 10 min excluded (over 3 min before 2026-12-14).'
+
+  if (-not $menu) {
+    Show-Game (Find-Game $given $games)
     ''
-    'Total: {0} active, {1}, {2} to {3}' -f (Format-HM (& $sum $sel)), (Format-Days $days.Count), $days[0], $days[-1]
+    $note
+    exit 0
   }
 
-  # Time that may be this VN's but isn't counted: its exe names on rows without its label.
-  $vnDir = Join-Path $GamesRoot $label
-  if (Test-Path -LiteralPath $vnDir -PathType Container) {
-    $exes = @(Get-ChildItem -LiteralPath $vnDir -Recurse -File -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object { $_.Name } | Sort-Object -Unique)
-    $other = @($rows | Where-Object { $exes -contains $_.exe -and $_.vn -ne $label -and (& $inPeriod $_) })
-    if ($other.Count) {
-      ''
-      'Not counted: exes of this folder recorded without its label (the same exe name is in another'
-      'folder, or it ran from somewhere else):'
-      $other | Group-Object exe, vn | ForEach-Object {
-        $v = $_.Group[0].vn; if (-not $v) { $v = '(no VN)' }
-        '  {0,8}  {1} under {2}' -f (Format-HM (& $sum $_.Group)), $_.Group[0].exe, $v
-      }
-    }
-  }
-  if ($conflicts.Count) {
+  if ($dropped) { ''; 'Dropping a folder or shortcut here is no longer used: pick the game from the list.' }
+  while ($true) {
+    if ($period) { ''; 'Counting only {0} to {1}.' -f $(if ($from) { $from } else { 'the start' }), $(if ($to) { $to } else { 'today' }) }
+    Show-List $here $elsewhere
     ''
-    'Not read: Syncthing conflict copies in ' + $Dir + ': ' + (($conflicts | ForEach-Object { $_.Name }) -join ', ')
+    $ans = (Read-Host 'Number or part of a name (Enter on its own quits)').Trim()
+    if (-not $ans) { break }
+    try {
+      if ($ans -match '^\d+$') {
+        $i = [int]$ans
+        if ($i -lt 1 -or $i -gt $games.Count) { throw "No number $i in the list." }
+        $label = $games[$i - 1]
+      } else { $label = Find-Game $ans $games }
+      Show-Game $label
+      ''
+      $note
+    } catch { ''; $_.Exception.Message }
+    ''
+    $null = Read-Host 'Enter for the list'
   }
-  ''
-  'ActivityWatch active time: idle over 10 min excluded (over 3 min before 2026-12-14).'
   exit 0
 } catch {
   "playtime: $($_.Exception.Message)"
+  if ($menu) { $null = Read-Host 'Enter to close' }
   exit 1
 }

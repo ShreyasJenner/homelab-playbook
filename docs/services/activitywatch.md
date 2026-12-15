@@ -102,38 +102,46 @@ date,host,exe,vn,minutes
 } 2>&1 | Tee-Object "$HOME\playtime-total.txt"
 ```
 
-### `playtime`: one VN's total, both laptops
+### `playtime`: the games and their time, both laptops
 
-[`tools/playtime.cmd`](../../tools/playtime.cmd) and [`tools/activitywatch-vn-time.ps1`](../../tools/activitywatch-vn-time.ps1) do what the read block above does, for a VN given the way `addgame` and `removegame` take one (written and tested 2026-12-15). Run it as alice, on either laptop:
-- **Drag** the VN's folder onto `playtime.cmd`; or double-click it and drag the folder or the VN's Desktop shortcut into the window, or type the name; or run `playtime "<folder, shortcut or name>"`.
-- **One playthrough only:** `playtime "Symphonic Rain" -From 2026-12-01 -To 2026-12-31`. Both days count.
+[`tools/playtime.cmd`](../../tools/playtime.cmd) and [`tools/activitywatch-vn-time.ps1`](../../tools/activitywatch-vn-time.ps1) do what the read block above does, for any game picked from a list (2026-12-15). Run it as alice, on either laptop:
+- **Double-click** `Desktop\Play time.lnk`, or run `playtime` in a terminal. It shows two numbered lists, each game with its total and the last day it was played:
+  - **On this laptop:** the folders in `C:\Games`;
+  - **Not on this laptop (time recorded):** games in the totals files whose folder isn't here, removed or only ever on the other laptop.
+- **Pick a game** by typing its number, or a part of its name. You get its time by exe, by laptop and in total. Enter on its own goes back to the list, and quits from the list.
+- **One game straight away,** in a terminal: `playtime leyline`.
+- **One playthrough only:** add `-From 2026-12-01 -To 2026-12-31`, with or without a name. Both days count, and the list's totals use the same dates.
+- **Desktop shortcut:** `Desktop\Play time.lnk` on both laptops, alice only, made 2026-12-15 (`~\playtime-desktop.txt`). It points at `C:\Tools\ludusavi\playtime.cmd`, Start in `C:\Tools\ludusavi`, with the `shell32.dll,20` clock icon. Undo: delete it.
 
-How it finds the VN: the totals files' `vn` column is the `C:\Games\<Title>` folder, so everything given is turned into that folder's name.
-- **A folder or any file in it.** This works even after `removegame` has deleted the folder, since the rows keep the label.
-- **A shortcut,** plain or `ludusavi wrap`. In a wrapped one, the first quoted `C:\Games` path after `--` names the folder. So RimWorld's wait-script shortcut and Tsukihime's session-script shortcut work too, which `removegame` can't read yet (follow-up 95).
-- **A name:** the folder's name, or a part of it that fits one VN only. Matching ignores case and anything that isn't a letter or digit, so `leyline` finds `A Clockwork Ley-Line The Borderline of Dusk`.
-- **Tsukihime:** its folder `tsukiweb-public` maps to the label `Tsukihime`. That's the totals script's label for its window. Rows labelled `tsukiweb-public` are the game's local `node.exe` server (0.1 min on 2026-12-15), not play.
+Names:
+- **A game is its `C:\Games\<Title>` folder,** as in the totals files' `vn` column. Its rows keep that name after `removegame` deletes the folder, so a removed game stays in the second list.
+- **Part of a name** works when it fits one game only. Matching ignores case and anything that isn't a letter or digit, so `leyline` finds `A Clockwork Ley-Line The Borderline of Dusk`.
+- **Tsukihime:** its folder `tsukiweb-public` is listed as `Tsukihime`, the totals script's label for its window. Rows labelled `tsukiweb-public` are the game's local `node.exe` server (0.1 min on 2026-12-15), not play.
 
 What it does:
 1. Runs this laptop's `%LOCALAPPDATA%\PlayTotals\Write-PlayTotals.ps1` once, so play up to now is in the file. That's the task's own run: it writes only when something changed. `-NoRefresh` skips it.
 2. Reads every `~\playtime\totals-*.csv`. It never reads a Syncthing conflict copy, and names any it finds.
 3. Prints each file's last change time. The other laptop's file is as new as its last run: 10 minutes after sign-in, or 12:00.
-4. Prints the VN's time by exe, by laptop, and as a total in VNDB's hours and minutes, with the number of days and the first and last date.
-5. Lists **time not counted**: rows whose exe is one of the VN's folder's exe names but carry another label or none. That happens when two folders hold the same exe name (`game.exe`), or the exe ran from elsewhere. Add it by hand if it's this VN's.
+4. For a game: its time by exe, by laptop, and as a total in VNDB's hours and minutes, with the number of days and the first and last date.
+5. Then **time not counted**: rows whose exe is one of the game folder's exe names but carry another label or none. That happens when two folders hold the same exe name (`game.exe`), or the exe ran from elsewhere. Add it by hand if it's this game's.
 
 It changes nothing else. The tool lives in `C:\Tools\ludusavi`, like `removegame`. It's on alice's PATH, and alice runs it by hand, so it's no more exposed there than `addgame`. The script it runs stays in alice's profile.
 
-**Installed on the Surface, 2026-12-15:** both files were copied from the repo to `C:\Tools\ludusavi`, where neither was before. Their hashes match the repo's: `playtime.cmd` `4AFE4732888E…`, `activitywatch-vn-time.ps1` `203C6DA007BC…` (`~\playtime-install-1.txt`). The first real run, `playtime Tsukihime`, refreshed the file (`written`, 01:02) and printed `0h 20m active, on 4 days, 2026-12-12 to 2026-12-15`: 0h 01m on the Omen, 0h 19m on the Surface (`~\playtime-install-2.txt`). Undo: `Remove-Item C:\Tools\ludusavi\playtime.cmd, C:\Tools\ludusavi\activitywatch-vn-time.ps1`.
+**Until 2026-12-15 it took a dragged folder or shortcut** instead of the list, the way `addgame` and `removegame` do. The list replaced that at the user's request. Anything dropped on it now just opens the list.
 
-**Installed on the Omen, 2026-12-15:** the same two files, copied from the Omen's clone at `046731e`, where neither was before. Each matches its clone (`5120A655EB16…`, `A21EBFD2BE4E…`); they differ from the Surface's hashes only in line endings (`~\playtime-omen-2.txt`). `playtime Tsukihime` refreshed the Omen's file (`written`, 01:09) and printed the Surface's result: `0h 20m active, on 4 days` (`~\playtime-omen-3.txt`). Same undo.
+**Installed on the Surface, 2026-12-15** (the drag-and-drop version): both files were copied from the repo to `C:\Tools\ludusavi`, where neither was before. Their hashes match the repo's: `playtime.cmd` `4AFE4732888E…`, `activitywatch-vn-time.ps1` `203C6DA007BC…` (`~\playtime-install-1.txt`). The first real run, `playtime Tsukihime`, refreshed the file (`written`, 01:02) and printed `0h 20m active, on 4 days, 2026-12-12 to 2026-12-15`: 0h 01m on the Omen, 0h 19m on the Surface (`~\playtime-install-2.txt`). Undo: `Remove-Item C:\Tools\ludusavi\playtime.cmd, C:\Tools\ludusavi\activitywatch-vn-time.ps1`.
 
-**Tested 2026-12-15 on the Surface,** with `-NoRefresh` against the real files:
-- **By name:** `Symphonic Rain` (as two unquoted words), `leyline`, `nine`.
-- **By shortcut:** the Desktop shortcuts of Symphonic Rain, 9-nine (named `9-nine-Episode 1.lnk`, unlike its folder) and Tsukihime (`0h 20m on 4 days, 2026-12-12 to 2026-12-15`: Omen 0h 01m, Surface 0h 19m).
-- **By folder:** LeyLine's, dragged onto the `.cmd`.
-- **Dates:** `-From` and `-To`.
-- **Errors:** a bad date, an unknown name, a part of several names, `ludusavi.exe` itself, and a removed VN's path.
-- **The two warnings:** on a scratch copy with an unlabelled `SR_En.exe` row and a fake conflict copy.
+**Installed on the Omen, 2026-12-15** (the drag-and-drop version): the same two files, copied from the Omen's clone at `046731e`, where neither was before. Each matches its clone (`5120A655EB16…`, `A21EBFD2BE4E…`); they differ from the Surface's hashes only in line endings (`~\playtime-omen-2.txt`). `playtime Tsukihime` refreshed the Omen's file (`written`, 01:09) and printed the Surface's result: `0h 20m active, on 4 days` (`~\playtime-omen-3.txt`). Same undo.
+
+**The list version: not installed yet** on either laptop.
+
+**Tested 2026-12-15 on the Surface:**
+- **The menu,** with answers piped in, on a scratch copy of the files plus a removed game's row: a number, `ley`, a number not in the list, an unknown name, and Enter to quit. The removed game showed in the second list.
+- **Through `playtime.cmd`** with no arguments: refreshed the real file (`written`, 01:19), listed the five games in `C:\Games`, and `5` gave Tsukihime's `0h 20m on 4 days` (Omen 0h 01m, Surface 0h 19m).
+- **One game:** `Symphonic Rain` as two unquoted words, and the removed game with `-From`.
+- **Dates:** `-From` on the list.
+- **Errors:** a bad date, and a part of several names.
+- **A dropped folder:** opened the list with a note.
 
 ### Reading the totals
 
@@ -189,7 +197,7 @@ Active time for one exe since the install, with the number of days played and th
 What can make the number wrong:
 - **Same exe name:** programs are told apart by exe name, not by folder. Today's VNs all have different names, but two VNs on the same engine with the same exe name (`game.exe`) would add up together. Separate them by window title.
 - **Launchers and config tools** (`leylinelauncher.exe`, `CONFIG.exe`) are counted apart from their VN.
-- **One laptop only:** this block and the one above query the local ActivityWatch, so they see only the laptop they run on. For a VN played on both, use [`playtime`](#playtime-one-vns-total-both-laptops) or the read block over both laptops' totals files.
+- **One laptop only:** this block and the one above query the local ActivityWatch, so they see only the laptop they run on. For a VN played on both, use [`playtime`](#playtime-the-games-and-their-time-both-laptops) or the read block over both laptops' totals files.
 - **Auto-advance:** a stretch of 10 minutes or more without input counts nothing (3 minutes before 2026-12-14).
 
 ## Incidents
