@@ -137,7 +137,7 @@ It changes nothing else. The tool lives in `C:\Tools\ludusavi`, like `removegame
 - **Backups:** `playtime.cmd.bak-20261215` and `activitywatch-vn-time.ps1.bak-20261215` beside the files.
 - **Undo:** `Copy-Item C:\Tools\ludusavi\playtime.cmd.bak-20261215 C:\Tools\ludusavi\playtime.cmd -Force`, and the same for `activitywatch-vn-time.ps1`.
 - **The Surface:** both match the repo's (`495A3379F6CD…`, `ACC94E18BEC7…`), and the backups are the previous version's hashes (`~\playtime-menu-install.txt`).
-- **The Omen:** installed with the same block (user). Its output wasn't seen, so its hashes are Unverified.
+- **The Omen:** `08129E4E4298…` and `D1414B66C70C…`: the same files with CRLF line endings, checked against `7da7ee6` converted to CRLF. The Surface's copies have LF.
 
 **Tested 2026-12-15 on the Surface:**
 - **The menu,** with answers piped in, on a scratch copy of the files plus a removed game's row: a number, `ley`, a number not in the list, an unknown name, and Enter to quit. The removed game showed in the second list.
