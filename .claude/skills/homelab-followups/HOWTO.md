@@ -378,3 +378,30 @@ Run it from `navidrome-tag-audit.service` (`Type=oneshot`) and `navidrome-tag-au
 { sudo docker exec navidrome /app/navidrome --version; } 2>&1 | tee ~/nd-lyrics-51.txt
 ```
 Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_file.lyrics` is `[]`) and open the lyrics. If they show, mark 51 done and set the incident to resolved. No change, so no undo.
+
+## 4. Side projects
+
+**126. `homelab-audit` and `homelab-publish`.** This is repo work, not paste blocks. Write it test-first with the `tdd` skill, and write the skill text with the `writing-for-agents` skill. Run it where `python3` and `pytest` exist: on 2026-12-15 the Surface's Windows had no `python3` on PATH.
+1. **Baseline.** Run `python3 -m pytest -q .claude/skills/homelab-mirror/ .claude/skills/homelab-mirror-audit/`, then `/homelab-mirror` up to its build. Note the Mirror's `main` hash and that its leak check is clean.
+2. **Rename.** `git mv .claude/skills/homelab-mirror-audit .claude/skills/homelab-audit`. Update `homelab-mirror/SKILL.md`, `SKILLS.md`, the skill's own `SKILL.md`, and the two comment headers in `homelab-mirror/cuts.txt` (lines 215 and 354 on 2026-12-15). Then `grep -rn 'mirror-audit' --exclude-dir=.git .` should show only history.
+3. **Targets in `audit.py`.** Add a `--target <name>` option, defaulting to `mirror`. A project target comes from `homelab-audit/projects.txt`, with one line per project: name, clone path, GitHub remote URL, test command, last published commit. For a project:
+   - `check` runs only `homelab-mirror/leak_check.py` on the clone (the map, `forbidden.txt`, and `identity.txt`'s email), with no rebuild or compare;
+   - `meta`, `prepare`, `where`, `diff` and `mark` read the clone instead of the Mirror checkout.
+   State moves per target: `.scratch/mirror-audit/` becomes `.scratch/audit/mirror/`, and the ref becomes `refs/audited/<target>`. The Mirror's `refs/audited/main` is renamed `refs/audited/mirror` the first time the new version runs, so its diff reviews carry on from where they were.
+4. **`READING.md`.** Add a "Side projects" section: there are no stand-ins, so any real value the Hidden list covers is blocking, and `audit.py map --at` doesn't apply.
+5. **Tests first.** New `test_audit.py` cases build a throwaway project repo in `tmp_path` with one planted problem each: a tailnet IP, a hostname from the map, a forbidden term, the wrong author email, and the wrong `github` remote. Each must block. A clean project must pass. The existing tests must pass without changes.
+6. **`homelab-publish`.** Create `.claude/skills/homelab-publish/SKILL.md` with `disable-model-invocation: true`. Its steps:
+   1. Check that the project is in `projects.txt` and that its `github` remote matches.
+   2. Run the project's test command.
+   3. Run `/homelab-audit --target <project>`: a full audit when the project has no published commit yet, otherwise a diff review.
+   4. Print the `git push` command. The user pushes.
+   5. Record the published commit and date in `projects.txt` and on the project's Playbook page.
+   Add rows for `homelab-audit` (renamed) and `homelab-publish` to `SKILLS.md`.
+
+Done when:
+- `python3 -m pytest -q .claude/skills/homelab-mirror/ .claude/skills/homelab-audit/` passes;
+- `/homelab-mirror` builds with `Leak check: clean.`;
+- the Mirror's earlier commits have the same hashes as in step 1 (the rebuild only appends);
+- `grep -rn 'mirror-audit' --exclude-dir=.git .` finds nothing outside history.
+
+**123. Telegraph.** There are no paste blocks yet. The first steps are code: create the `telegraph` repo on Gitea, write `docs/design.md` from FOLLOWUPS.md's entry 123, then build the server test-first. Installing it on homelab goes through `/homelab-install telegraph`, and publishing it through `/homelab-publish telegraph` once 126 is done.
