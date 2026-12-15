@@ -179,7 +179,8 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     - **Syncthing:** `omen` added to `playtime` on homelab (`syncthing cli`, backup `config.xml.bak-20261215-94`). On the Omen, `C:\Users\alice\playtime` added through the REST API, shared with homelab only: idle at 100% within 3 s, and `totals-laptop-3.csv` arrived.
     - **Totals:** the script from this repo's clone on the Omen (SHA-256 `EB0A02B0…`, the Surface's), dry run, first run (`totals-DESKTOP-PC.csv`, 5 rows), and the task `\ActivityWatch totals` registered unelevated as on the Surface. Its first run logged `unchanged`. The file is on homelab, and the read block adds both laptops' files (`Tsukihime: 0h 20m on 4 days … from DESKTOP-PC + laptop-3`).
     - **Nothing went wrong on the way**, so no incident.
-    - **Left:** the Omen's file on the Surface (check `~\playtime` there when it's next on); the first daily run's log on the Omen (`written`, exercising `Replace`). That a streamed session counts moved to follow-up 86.
+    - **The Omen's file on the Surface:** there at 00:46 on 2026-12-15, 318 bytes, as on the Omen (`~\playtime-pre-1.txt` on both).
+    - **Left:** the first daily run's log on the Omen (`written`, exercising `Replace`; its only runs so far, 00:46:51 and :53, were the first write and `unchanged`). That a streamed session counts moved to follow-up 86.
 
     Outputs: `~\fu94-1.txt`, `~\fu94-2.txt`, `~\fu94-3.txt`, `~\fu94-5.txt` … `~\fu94-7.txt`, `~\fu94-9.txt` on the Omen, `~/fu94-4.txt`, `~/fu94-8.txt` on homelab. Pages: `docs/services/activitywatch.md`, `docs/services/syncthing.md`, `docs/hosts/homelab.md`.
 95. **Use `ludusavi-wait-game.ps1` for the other second-account games, and teach the tools its shortcut** (from incident `docs/incidents/2026-12-02-rimworld-restart-skipped-backup-and-colony-overwritten.md`).
