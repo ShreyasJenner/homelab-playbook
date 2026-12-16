@@ -78,6 +78,10 @@ The repo page shows `git@gitea:ShreyasJenner/homeserver-repo.git` as its SSH clo
 
 `gt doctor`, run in a clone, checks the config, instance, account, repository and SSH mapping. On 2026-12-15 it passed everything in `homeserver-repo` except the warning that no git credential helper is set up, which is expected.
 
+### Actions
+
+Gitea Actions is on: `app.ini` has no `[actions]` section, so the defaults apply, and actions are downloaded from github.com. A repo's workflows run only on a runner registered for it. Since 2026-12-15, one runner, `homelab`, serves `ShreyasJenner/telegraph` alone ([Gitea Actions runner](gitea-runner.md)). Every other repo has none, so a workflow pushed there stays `queued`. `gt runner list -R <owner>/<repo>` shows a repo's runners, and `gt run list` its runs.
+
 ## Known issues
 
 - Registration is off, so accounts are made by the admin.

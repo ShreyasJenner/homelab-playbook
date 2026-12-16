@@ -514,3 +514,30 @@ Done when:
 6. **Check:** a new Claude Code session starts with `This session is <machine>-xxxx`. `list_sessions` shows it. A `send` from a session on another machine appears in this one's context on its next prompt, inside the `<telegraph-mail-…>` frame.
 
 Done when every machine passes step 6, both open checks are answered in the project's `docs/design.md`, and the Clients section of `docs/services/telegraph.md` lists what's installed where. Publishing to GitHub goes through `/homelab-publish telegraph` once 126 is done.
+
+**129. Let the Actions runner's jobs reach only Gitea through Caddy** (homelab). Page: `docs/services/gitea-runner.md` § Security. Not while a telegraph run is going (`gt run list -R ShreyasJenner/telegraph`).
+
+1. **Read** the site block's opening line and the `handle`s, to check where the new block goes:
+   ```bash
+   { cd ~/docker/caddy && grep -nE '^[^[:space:]#].*\{|handle|abort' Caddyfile; } 2>&1 | tee ~/fu129-1.txt
+   ```
+2. **Change** (Caddyfile backup, validate before reload). Named matchers in `handle` keep their order of appearance, so a `handle` placed first wins over the per-service ones. Adjust the `awk` pattern if step 1 shows a different site address than `*.example.com {`:
+   ```bash
+   {
+   cd ~/docker/caddy && cp -p Caddyfile Caddyfile.bak-YYYYMMDD-129
+   awk '{print} /^\*\.example\.com \{/ && !done {print "\t@runner_jobs {\n\t\tremote_ip 172.16.0.0/24\n\t\tnot host gitea.example.com\n\t}\n\thandle @runner_jobs {\n\t\tabort\n\t}\n"; done=1}' Caddyfile.bak-YYYYMMDD-129 > Caddyfile
+   diff Caddyfile.bak-YYYYMMDD-129 Caddyfile
+   sudo docker exec caddy caddy validate --config /etc/caddy/Caddyfile && sudo docker exec caddy caddy reload --config /etc/caddy/Caddyfile && echo RELOADED
+   } 2>&1 | tee ~/fu129-2.txt
+   ```
+   Undo: `cd ~/docker/caddy && cp -p Caddyfile.bak-YYYYMMDD-129 Caddyfile && sudo docker exec caddy caddy reload --config /etc/caddy/Caddyfile`
+3. **Check** from the runner's network: Gitea answers, another host is cut off (`wget` reports an error or an empty reply), and the tailnet still gets both:
+   ```bash
+   {
+   for u in https://gitea.example.com/api/healthz https://journal.example.com/; do echo "--- $u"
+     sudo docker run --rm --network gitea-runner_default --entrypoint sh gitea/runner:6.2.0-dind -c "wget -qO /tmp/o -T 10 $u; echo exit \$?; head -c 120 /tmp/o; echo"
+   done
+   curl -sS -o /dev/null -w 'host journal: %{http_code}\n' https://journal.example.com/
+   } 2>&1 | tee ~/fu129-3.txt
+   ```
+   Then rerun the latest telegraph run (`gt run rerun <n> -R ShreyasJenner/telegraph` on `laptop-2`), and expect `test` to pass.

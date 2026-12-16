@@ -89,6 +89,7 @@ Default deny incoming, allow outgoing, deny routed. Rules:
 | `2207/tcp` LIMIT | SSH |
 | all traffic on `tailscale0` | the tailnet |
 | `443/tcp on tailscale0` | Caddy |
+| `443/tcp` from `172.16.0.0/24` | the [Gitea Actions runner](../services/gitea-runner.md) and its jobs reach Gitea through Caddy (since 2026-12-15; backup `/etc/ufw/user.rules.bak-20261215-runner`). It opens every Caddy route to jobs (follow-up 129) |
 | deny `1080/tcp` (v6) | leftover, probably from an abandoned SOCKS/frp attempt |
 
 The leftovers are recorded, not cleaned up. The exception is `3407/tcp` from `192.0.2.0/20`, Invidious's old Serve port, which was deleted on 2026-12-07 when Invidious was retired (backup `/etc/ufw/user.rules.bak-20261207`).
@@ -125,6 +126,7 @@ Every stack is a Compose project in `~/docker/<stack>/`, with its config and dat
 | `caddy` | `caddy` | [Caddy](../services/caddy.md) |
 | `euro-office` | `euro-office` | [Euro-Office](../services/euro-office.md) |
 | `gitea` | `gitea` | [Gitea](../services/gitea.md) |
+| `gitea-runner` | `gitea-runner` | [Gitea Actions runner](../services/gitea-runner.md) (privileged, Docker-in-Docker; jobs' images in the named volume `gitea-runner_docker`) |
 | `homepage` | `homepage-homepage-a-1`, `homepage-homepage-b-1` | [Homepage](../services/homepage.md) (one instance per User) |
 | `jellyfin` | `jellyfin` | [Jellyfin](../services/jellyfin.md) |
 | `kavita` | `kavita` | [Kavita](../services/kavita.md) |
@@ -157,7 +159,7 @@ sudo ./stacks.sh <command> [stack ...]
 
 Commands: `up` (`up -d`), `stop`, `down`, `restart` (doesn't pick up compose changes; use `up`), `pull`, `update` (`pull`, then `up -d`; after the loop, `docker image prune -f`), `ps`, `logs` (`-f --tail 50`), `list`. With no stack names it acts on the `DEFAULT_STACKS` list in the script. A stack that fails prints `!! <stack> failed` and the loop carries on; the exit code is 1 if anything failed.
 
-Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every live stack (17, with `gitea` and `vaultwarden` added; `materialious` is commented out). `lrcget` was added on 2026-11-03, making 18, and `syncthing` on 2026-11-22, making 19. `invidious` and `redlib` were commented out on 2026-12-07, when both were retired, making 20. `telegraph` was added on 2026-12-15 (backup `stacks.sh.bak-20261215-telegraph`). The same day, unused images (51 GB) and build cache (20 GB) were pruned: `/` went from 170 GB to 104 GB used. The leftover stack folders above no longer have images.
+Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every live stack (17, with `gitea` and `vaultwarden` added; `materialious` is commented out). `lrcget` was added on 2026-11-03, making 18, and `syncthing` on 2026-11-22, making 19. `invidious` and `redlib` were commented out on 2026-12-07, when both were retired, making 20. `telegraph` was added on 2026-12-15 (backup `stacks.sh.bak-20261215-telegraph`), and `gitea-runner` after it the same day (backup `stacks.sh.bak-20261215-runner`), making 22. The same day, unused images (51 GB) and build cache (20 GB) were pruned: `/` went from 170 GB to 104 GB used. The leftover stack folders above no longer have images.
 
 Nothing runs it on a schedule, and the nightly backup only stops and starts containers, so images change only when it's run by hand (verified 2026-12-04, [incident](../incidents/2026-12-04-containers-never-updated-by-backup.md)). On that day, the last broad update had been about 2026-10-30. The next was on 2026-12-08 (follow-up 101): every default stack except `syncthing`, plus a Caddy rebuild ([versions](../runbooks/updating-containers.md#last-run-2026-12-08-follow-up-101)).
 
