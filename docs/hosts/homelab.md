@@ -136,6 +136,7 @@ Every stack is a Compose project in `~/docker/<stack>/`, with its config and dat
 | `nextcloud` | `nextcloud_app`, `nextcloud_db`, `nextcloud_redis` | [Nextcloud](../services/nextcloud.md) (plus `nextcloud-cron.timer` on the host) |
 | `ntfy` | `ntfy` | [ntfy](../services/ntfy.md) |
 | `syncthing` | `syncthing` | [Syncthing](../services/syncthing.md) (game saves; host network) |
+| `telegraph` | `telegraph` | [Telegraph](../services/telegraph.md) (built from `~/src/telegraph` at a release tag) |
 | `uptime-kuma` | `uptime-kuma` | [Uptime Kuma](../services/uptime-kuma.md) |
 | `vaultwarden` | `vaultwarden` | [Vaultwarden](../services/vaultwarden.md) |
 
@@ -156,7 +157,7 @@ sudo ./stacks.sh <command> [stack ...]
 
 Commands: `up` (`up -d`), `stop`, `down`, `restart` (doesn't pick up compose changes; use `up`), `pull`, `update` (`pull`, then `up -d`; after the loop, `docker image prune -f`), `ps`, `logs` (`-f --tail 50`), `list`. With no stack names it acts on the `DEFAULT_STACKS` list in the script. A stack that fails prints `!! <stack> failed` and the loop carries on; the exit code is 1 if anything failed.
 
-Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every live stack (17, with `gitea` and `vaultwarden` added; `materialious` is commented out). `lrcget` was added on 2026-11-03, making 18, and `syncthing` on 2026-11-22, making 19. `invidious` and `redlib` were commented out on 2026-12-07, when both were retired, making 20. The same day, unused images (51 GB) and build cache (20 GB) were pruned: `/` went from 170 GB to 104 GB used. The leftover stack folders above no longer have images.
+Since 2026-10-30 (follow-up 12, verified that day), `DEFAULT_STACKS` holds every live stack (17, with `gitea` and `vaultwarden` added; `materialious` is commented out). `lrcget` was added on 2026-11-03, making 18, and `syncthing` on 2026-11-22, making 19. `invidious` and `redlib` were commented out on 2026-12-07, when both were retired, making 20. `telegraph` was added on 2026-12-15 (backup `stacks.sh.bak-20261215-telegraph`). The same day, unused images (51 GB) and build cache (20 GB) were pruned: `/` went from 170 GB to 104 GB used. The leftover stack folders above no longer have images.
 
 Nothing runs it on a schedule, and the nightly backup only stops and starts containers, so images change only when it's run by hand (verified 2026-12-04, [incident](../incidents/2026-12-04-containers-never-updated-by-backup.md)). On that day, the last broad update had been about 2026-10-30. The next was on 2026-12-08 (follow-up 101): every default stack except `syncthing`, plus a Caddy rebuild ([versions](../runbooks/updating-containers.md#last-run-2026-12-08-follow-up-101)).
 

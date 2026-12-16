@@ -64,6 +64,7 @@ All are `https://<host>.example.com` → `localhost:<port>`.
 | `dasha` / `dashb` | 9640 / 9641 | Homepage instances a / b (host network) |
 | `lyrics` | 5411 | LRCGET web (binds `127.0.0.1` only) |
 | `sync` | 8384 | Syncthing GUI (host network, binds `127.0.0.1`; `header_up Host {upstream_hostport}`) |
+| `telegraph` | 9471 | Telegraph (binds `127.0.0.1` only; `/v1/wait` holds a response up to 300 s, and passed at 65 s; added 2026-12-15, backup `Caddyfile.bak-20261215`) |
 
 The `youtube` (Invidious) and `rla` / `rlb` (Redlib) routes were deleted on 2026-12-07, when both were retired (backup `Caddyfile.bak-20261207`). Those names now fall into the `abort`.
 

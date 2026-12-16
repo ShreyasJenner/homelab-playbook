@@ -58,6 +58,8 @@ The repo page shows `git@gitea:ShreyasJenner/homeserver-repo.git` as its SSH clo
 | The Surface's Windows, account `alice` | `alice@laptop-3` (`~/.ssh/id_gitea`, since 2026-11-28) | bob |
 | The Surface's Windows, account `ShreyasJenner` | `ShreyasJenner@laptop-3` (`~/.ssh/id_gitea`, since 2026-11-28) | ShreyasJenner |
 
+**Deploy keys:** homelab itself clones `ShreyasJenner/telegraph` with that repo's read-only deploy key `homelab (read-only)` (`~/.ssh/id_telegraph_deploy`, since 2026-12-15). It goes through its own alias `gitea-local` (`127.0.0.1:8312`, `IdentitiesOnly yes`), not through Tailscale Serve, so the URL is `git@gitea-local:ShreyasJenner/telegraph.git`. Gitea answers `ssh -T` with "successfully authenticated with an SSH deploy key". See [Telegraph](telegraph.md).
+
 **Use SSH rather than HTTPS on clients with Git Credential Manager.** Over HTTPS, GCM signs in with Gitea OAuth on its own, and the first push more than an hour after the last one fails ([2026-11-28](../incidents/2026-11-28-gitea-first-https-push-fails.md)). The Omen's `alice` clone of `homeserver-repo` is still on HTTPS (follow-up 88). Its `~/.gitconfig` sets `credential.https://gitea.example.com.provider generic`, and Windows Credential Manager holds OAuth entries for it (user `OAUTH_USER`, plus a refresh token), not a password (2026-12-10).
 
 **2FA and git:** SSH isn't affected. GCM's OAuth sign-in goes through the browser, which asks for the code. Git or API access with an account's plain password no longer works, and needs an access token instead.
