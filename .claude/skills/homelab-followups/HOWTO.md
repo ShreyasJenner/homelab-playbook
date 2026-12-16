@@ -413,8 +413,6 @@ Done when:
 - the Mirror's earlier commits have the same hashes as in step 1 (the rebuild only appends);
 - `grep -rn 'mirror-audit' --exclude-dir=.git .` finds nothing outside history.
 
-**123. Telegraph: the open-check answers in `design.md`.** The clients on all four machines are in (`docs/services/telegraph.md`, Clients). From a session in the telegraph repo, record both open-check answers in its `docs/design.md`: `${TELEGRAPH_TOKEN}` expands in the MCP header on Linux and Windows, and Claude Code on Windows runs hooks under Git Bash. Optionally add a `.gitattributes` with `*.sh text eol=lf` there too. Done when `design.md` holds both answers. Publishing to GitHub goes through `/homelab-publish telegraph` once 126 is done.
-
 **129. Let the Actions runner's jobs reach only Gitea through Caddy** (homelab). Page: `docs/services/gitea-runner.md` § Security. Not while a telegraph run is going (`gt run list -R ShreyasJenner/telegraph`).
 
 1. **Read** the site block's opening line and the `handle`s, to check where the new block goes:
