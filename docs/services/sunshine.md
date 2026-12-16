@@ -6,10 +6,12 @@ Host:       surface, its Windows side (laptop-3, 192.0.2.12), account alice; not
 Exposure:   tailnet-only (both Windows Firewall rules scoped to 100.64.0.0/10 and fd7a:115c:a1e0::/48;
             web UI from the Surface itself only, origin_web_ui_allowed = pc)
 URL:        https://localhost:47990 (web UI, on the Surface only)
-Config:     C:\Program Files\Sunshine\config\sunshine.conf and apps.json; C:\VirtualDisplayDriver\vdd_settings.xml
+Config:     C:\Program Files\Sunshine\config\sunshine.conf and apps.json; C:\VirtualDisplayDriver\vdd_settings.xml;
+            C:\Tools\antimicrox\*.amgp (the gamepad's key mapping)
 Depends on: Tailscale (unattended, owned by alice); the Virtual Display Driver (ROOT\DISPLAY\0000);
-            QuickSync on the Iris Xe; VoidLink - Extreme on phone (client)
-Verified:   2026-11-29
+            QuickSync on the Iris Xe; ViGEmBus (the virtual Xbox 360 pad); AntiMicroX (its mapping);
+            VoidLink - Extreme on phone (client)
+Verified:   2026-12-15 (the gamepad); 2026-11-29 (the rest)
 ```
 
 ## What it's for
@@ -32,7 +34,7 @@ The fallbacks (Vibepollo as the host, RustDesk as the client) weren't needed.
 - **Install:** v2026.914.233613, `Sunshine-Windows-AMD64-installer.msi`, 33,710,080 bytes.
   - **Hash:** SHA256 `1d7fed8b…847e0ccf`, the same as GitHub's asset digest.
   - **Signature:** Authenticode "David Lane", issued by Microsoft ID Verified CS AOC CA 03. That's the maintainer: `ReenigneArcher`'s GitHub profile reads "Dave Lane, LizardByte".
-  - **How:** installed with `msiexec /i … /l*v ~\fu84-3-msi.log` (the log was deleted on 2026-12-12). Its features include the firewall, audio and DXGI components and no gamepad driver.
+  - **How:** installed with `msiexec /i … /l*v ~\fu84-3-msi.log` (the log was deleted on 2026-12-12). Its features include the firewall, audio and DXGI components and no gamepad driver. ViGEmBus was installed separately on 2026-12-15 ([Gamepad](#gamepad)).
 - **Service:** `SunshineService`, Automatic. It runs as SYSTEM and starts `sunshine.exe` in the active console session, so a stream shows whichever account holds the console ([Accounts and sign-in](#accounts-and-sign-in)). On 2026-11-28, `ShreyasJenner`'s disconnected session was ignored.
 - **Startup:** about 30 s before the web UI answers, about 10 s of it spent test-encoding. "Unable to connect" right after a restart is expected.
 - **Web UI login:** created on 2026-11-28 by the user. Its password is `<SUNSHINE_WEB_UI_PASSWORD>`, kept in the user's password manager.
@@ -43,17 +45,18 @@ The fallbacks (Vibepollo as the host, RustDesk as the client) weren't needed.
   - the VDD: `{9acddf6d-43cc-576e-9aff-0c5fc80b4cc8}` ("VDD by MTT")
 - **Paired client:** `phone` (2026-11-28).
 
-`sunshine.conf`, complete (2026-11-29):
+`sunshine.conf`, complete (2026-12-15):
 ```
 origin_web_ui_allowed = pc
 upnp = disabled
 output_name = {9acddf6d-43cc-576e-9aff-0c5fc80b4cc8}
 dd_configuration_option = ensure_only_display
 dd_resolution_option = auto
-controller = disabled
+controller = enabled
 gamepad_driver = vigembus
+gamepad = x360
 ```
-- `controller = disabled` + `gamepad_driver = vigembus`: no gamepad input, and no gamepad-driver prompt (2026-11-29, follow-up 85 (g); see [Gamepad](#gamepad)).
+- `controller = enabled` + `gamepad_driver = vigembus` + `gamepad = x360`: the Backbone One becomes a virtual Xbox 360 pad through ViGEmBus (2026-12-15, follow-up 128; see [Gamepad](#gamepad)).
 - `output_name` + `ensure_only_display`: at stream start, Sunshine makes the VDD the only active display, so the panel goes dark.
 - `dd_resolution_option = auto`: the VDD gets the client's resolution, 1920×1080.
 - **The end of a stream:** when the app quits, Sunshine reverts to the previous topology, the panel alone.
@@ -66,7 +69,8 @@ gamepad_driver = vigembus
   - `.bak-20261128-noprep` (with the prep command)
   - `.bak-20261129-gamepad` (before `controller = disabled`)
   - `.bak-20261129-gamepaddriver` (before `gamepad_driver = vigembus`)
-  - `.bak-20261129-debuglog` (before `min_log_level = debug`, so the current config)
+  - `.bak-20261129-debuglog` (before `min_log_level = debug`, so the config until 2026-12-15)
+  - `.bak-20261215-controller` (before `controller = enabled` and `gamepad = x360`)
   - `apps.json.bak-<date>-<time>`, one per write by `sunshine-sync-apps.ps1`. The first, `apps.json.bak-20261129-192926`, is the list as installed (Desktop and Steam Big Picture).
 - **Firewall policy exports and block output:** `~\fu84-firewall-before-20261128.wfw` (before the install), `~\fu84-firewall-before-step4-20261128.wfw` (before scoping) and `~\fu84-*.txt`, all deleted on 2026-12-12.
 
@@ -77,15 +81,58 @@ gamepad_driver = vigembus
 
 ### Gamepad
 
-Off, because VNs only need touch and mouse (2026-11-29, follow-up 85 (g)). Two keys are needed, because the web UI's home page doesn't check `controller` before showing its gamepad notice:
-- **`controller = disabled`:** no gamepad input from the client. The log's `ViGEmBus is not installed or running` and `No gamepad input is available` warnings stopped. Touch and two-finger scroll still work (user, 2026-11-29).
-- **`gamepad_driver = vigembus`:** stops the "Choose Windows Gamepad Drivers" notice.
-  - **Why it's needed:** the home page shows that notice whenever `gamepad_driver` is unset, whatever `controller` says. `all` or `virtualhid` show an ad for the paid Virtual HID Driver instead. `vigembus` with the controller off shows nothing. This is from the web UI's code (`assets/web/assets/index-*.js`).
-  - **It's inert:** ViGEmBus isn't installed, and with the controller off Sunshine creates no gamepads.
-  - **Saving in the web UI:** the Configuration page marks the driver dropdown as required, so a save there needs it set anyway.
-  - **How it was found:** [incident](../incidents/2026-11-29-sunshine-gamepad-prompt-after-controller-disabled.md).
+On since 2026-12-15 (follow-up 128), so the Backbone One's buttons can be mapped to keys and mouse actions. This reverses follow-up 85 (g), which had it off because VNs only needed touch ([incident](../incidents/2026-11-29-sunshine-gamepad-prompt-after-controller-disabled.md)). The path a button press takes:
+1. **VoidLink** sends the Backbone as a gamepad. Its Controller Mouse mode must be off ([VoidLink on the iPhone](#voidlink-on-the-iphone)).
+2. **Sunshine** creates a virtual Xbox 360 pad through ViGEmBus (`controller = enabled`, `gamepad = x360`, `gamepad_driver = vigembus`).
+3. **AntiMicroX**, running on the Surface as `alice`, turns the pad's buttons into keys and mouse actions, with a profile for each game.
 
-Undo: copy `sunshine.conf.bak-20261129-gamepad` back over `sunshine.conf` and `Restart-Service SunshineService` (elevated).
+Undo: copy `sunshine.conf.bak-20261215-controller` back over `sunshine.conf` and `Restart-Service SunshineService` (elevated). That's the config with the controller off.
+
+#### ViGEmBus
+
+- **Why this driver:** it's free and production-signed, but retired (its repo was archived on 2023-11-02). Sunshine no longer bundles it, but uses an installed copy for an Xbox 360 or DualShock 4 pad. The alternative, LizardByte's Virtual HID Driver, needs a paid licence for each machine and checks it online each time it creates a gamepad.
+- **Installer:** v1.22.0, `ViGEmBus_1.22.0_x64_x86_arm64.exe`, 6,278,576 bytes, the size GitHub lists. GitHub has no digest for this 2023 asset. SHA256 `89220A78…FD014C6A`. Authenticode Valid, "Nefarius Software Solutions e.U.", issued by DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1. It's kept in `C:\Users\alice\Downloads\fu128\`.
+- **Restore point:** "fu128 before ViGEmBus" (#7). Windows had already made one that day, so the 24-hour limit was lifted for that one ([Surface § System settings](../hosts/surface.md#system-settings)).
+- **The driver:** `vigembus.inf`, published as `oem87.inf`, provider Nefarius, version 1.21.442.0 (2022-08-30; the 1.22.0 release ships this driver), signed by Microsoft Windows Hardware Compatibility Publisher. Service `ViGEmBus`, Running, start type System. Device "Nefarius Virtual Gamepad Emulation Bus", `ROOT\SYSTEM\0001`.
+- **Undo:** uninstall "Nefarius Virtual Gamepad Emulation Bus Driver" in Settings → Apps, or roll back to "fu128 before ViGEmBus".
+
+#### In a stream
+
+- **Log:** at startup, `ViGEmBus is selected as the only virtual gamepad driver`. When the client sends its first controller input, `Gamepad 0 will be Xbox 360 controller (manual selection)`.
+- **The pad:** "Xbox 360 Controller for Windows" (`USB\VID_045E&PID_028E`), with its "HID-compliant game controller". It exists only from the first controller input until the stream ends, so `joy.cpl`'s Properties are greyed out before then.
+- **What reaches Windows** (`joy.cpl`, user, 2026-12-15): every face button, shoulder, trigger, stick and stick click, the D-pad, Options and Menu. Not the Backbone button, nor the capture button (screenshot or recording). `joy.cpl` couldn't show the Backbone button anyway, since Windows' Xbox 360 driver keeps the Guide button out of what it reads, and iOS uses both buttons itself. Neither can be mapped.
+- **No HidHide:** a game that read the pad itself as well as AntiMicroX's keys would do each action twice. Symphonic Rain doesn't (user, 2026-12-15). Revisit HidHide only if a game does.
+
+#### AntiMicroX
+
+- **Install:** 3.6.2, `winget install --id AntiMicroX.antimicrox -e --version 3.6.2` (winget verified the installer's hash, `antimicrox-3.6.2-Windows-AMD64.exe` from the project's GitHub release). It's at `C:\Program Files\AntiMicroX\bin\antimicrox.exe`, which isn't code-signed. GPL-3.0. Its README says it's looking for a maintainer.
+- **Starts** at `alice`'s sign-in (`antimicrox.lnk` in the Startup folder, its "Launch At Windows Startup" setting), in the tray. Untested after a restart: the Surface only slept after the install (follow-up 128's last check).
+- **Settings:** `%LOCALAPPDATA%\antimicrox\antimicrox_settings.ini`. AntiMicroX rewrites it, so change settings in its own dialog, not in the file.
+- **Elevated programs ignore its input.** A game run as administrator would need its own fix.
+- **Undo:** `winget uninstall --id AntiMicroX.antimicrox -e`, then delete `antimicrox.lnk` from the Startup folder if it's left.
+
+**Profiles,** in `C:\Tools\antimicrox\` (2026-12-15):
+
+| Pad | `vn-default.amgp` (every other window) | `symphonic-rain.amgp` (`SR_En.exe`) |
+|---|---|---|
+| Right stick | cursor, speed 60 | cursor, speed 60 |
+| Left stick up / down | mouse wheel up / down (the backlog) | mouse wheel up / down |
+| A / B | left-click / right-click | `j` / `l` |
+| X / Y | Ctrl (hold to skip) / Space | `k` / `;` |
+| D-pad ↓ ← → ↑ | the arrow keys | `a` / `s` / `d` / `f` |
+| L1 / R1 | Page Up / Page Down | Ctrl / Enter |
+| L2 / R2 | Esc / Enter | right-click / left-click |
+| Menu / Options | Esc / Tab | Esc / Space |
+| L3 / R3 | nothing | Page Up / Page Down |
+
+- **Symphonic Rain's layout** is the user's: the D-pad and the face buttons are the game's two hands, in the same positions (bottom, left, right, top). The `.bak-20261215*` files beside it are its earlier versions, from the session that made it.
+- **How they were made:** written by hand in AntiMicroX's XML format, as 3.6.2 reads it in its source, then the cursor speed was set and saved in AntiMicroX. Keyboard slots hold Qt key codes (`0x41` is `a`). Buttons are SDL's numbers plus one (A=1, B=2, X=3, Y=4, Back=5, Start=7, L3=8, R3=9, L1=10, R1=11), the triggers are `trigger` 5 and 6, the D-pad's directions are 1, 2, 4 and 8 (up, right, down, left), and a stick's are 1 to 8 clockwise from up.
+- **Editing:** change a button in AntiMicroX's window during a stream (the pad must exist), then Save. After editing a file outside AntiMicroX, Load it again.
+
+**Auto profiles** (Options → Settings → Auto Profile):
+- **Default** (all controllers): `vn-default.amgp`, active.
+- `C:\Games\Symphonic Rain\SR_En.exe`: `symphonic-rain.amgp`, with no window title or class. It switched when the game took focus (user, 2026-12-15).
+- **Give only the exe, with backslashes.** AntiMicroX switches only when every filled-in field matches, and it compares the exe as a plain string with the path Windows reports. The first entry, saved as `C:/Games/…` with an exact window title, would probably never have matched (`autoprofilewatcher.cpp`, 3.6.2). A bare `SR_En.exe` also matches.
 
 ### Virtual Display Driver
 
@@ -123,10 +170,10 @@ Undo: copy `sunshine.conf.bak-20261129-gamepad` back over `sunshine.conf` and `R
   - VoidLink's modes are Touchpad, Native (needs Foundation Sunshine), Native Touch (Windows sees a touchscreen) and Single Point.
   - Single Point is the absolute handler: a tap clicks under the finger, and a two-finger drag is the mouse wheel. The wheel only works with passthrough on (user, 2026-11-28).
   - A long press is a right-click (user, 2026-11-29). In VNs, a two-finger drag opens the backlog.
-- **Backbone One as a mouse:** VoidLink's **Controller Mouse** mode moves the cursor from the controller. It works with `controller = disabled` (user, 2026-12-15), because VoidLink sends mouse events, not gamepad input.
-  - **On and off:** hold **L1** in a stream to open VoidLink's radial menu, then pick **Controller Mouse**. Pick it again to turn it off.
-  - **Defaults** (from VoidLink's source, `VoidLink/Input/ControllerNavigator.swift`): the right stick moves the cursor, the left stick is the mouse wheel, D-pad right is a left-click, and D-pad down is a right-click. The stick, the buttons and the cursor speed are VoidLink settings.
-  - **No buttons as keyboard keys:** VoidLink sends A/B/X/Y and the other buttons only as gamepad buttons, which Sunshine drops while the controller is off. Its keyboard keys come only from on-screen widgets and the Toolbox's command list (source read 2026-12-15).
+- **Backbone One:** sent to the Surface as a gamepad, which AntiMicroX maps to keys and mouse actions ([Gamepad](#gamepad), since 2026-12-15).
+  - **Controller Mouse must stay off.** While it's on, VoidLink sends no gamepad input at all, so Sunshine creates no pad and nothing mapped works ([incident](../incidents/2026-12-15-no-virtual-pad-while-controller-mouse-on.md)). Don't switch it while holding a button: VoidLink sends no release when it does.
+  - **Radial menu:** off in streams ("Respond to Navigation Button While Streaming" off, user, 2026-12-15), so every button reaches the Surface, L1 included. Disconnect with a swipe from the left edge. Its button pool (L1, R1, L2, R2, Options, Menu, Home, paddles) had no spare: the Backbone button doesn't reach the host anyway.
+  - **Controller Mouse, for the record** (from VoidLink's source, `VoidLink/Input/ControllerNavigator.swift`, read 2026-12-15): the right stick moves the cursor, the left stick is the mouse wheel, D-pad right is a left-click, and D-pad down is a right-click. It worked with `controller = disabled` (user, 2026-12-15), because it sends mouse events. VoidLink sends A/B/X/Y and the other buttons only as gamepad buttons, never as keyboard keys, which is why the mapping is done on the Surface.
 - **Video:**
   - codec HEVC, YUV 4:4:4 on
   - 1920×1080, Optimize game settings on
@@ -245,3 +292,4 @@ The Omen gets the same setup later (follow-up 86).
 - [2026-11-29: 9-nine crashed when a stream started under it](../incidents/2026-11-29-9-nine-crashed-when-a-stream-started.md) (resolved)
 - [2026-11-29: 9-nine stayed invisible after its entry was started at the sign-in screen](../incidents/2026-11-29-9-nine-invisible-after-start-at-sign-in-screen.md) (resolved)
 - [2026-11-30: removegame left Hentai Prison's Sunshine app](../incidents/2026-11-30-removegame-left-sunshine-app-and-misread-syncthing.md) (resolved)
+- [2026-12-15: no virtual pad while VoidLink's Controller Mouse was on](../incidents/2026-12-15-no-virtual-pad-while-controller-mouse-on.md) (resolved)

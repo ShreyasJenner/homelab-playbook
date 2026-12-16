@@ -235,106 +235,14 @@ On a hybrid GPU, check in the log which encoder Sunshine picks. It captures only
 
 Then check that ActivityWatch counts a streamed session (left over from follow-up 94, done 2026-12-15): stream a VN for a few minutes, then run the "Reading the totals" block on `docs/services/activitywatch.md` on the Omen. The VN's exe should show the streamed minutes as active.
 
-**128. The Backbone One's buttons as keys and mouse actions** (the Surface, as `alice`). Work with no stream running, at the laptop, until step 5. The blocks were parsed in PowerShell 5.1 on 2026-12-15.
-
-1. **Pre-check** (read-only, elevated for the restore point list). Expect `controller = disabled` in the config, no ViGEmBus, HidHide or AntiMicroX, and AntiMicroX's winget id in the search (the drafts assume `AntiMicroX.antimicrox`). Note the last restore point's time: Windows makes no new one within 24 h of the last.
-   ```powershell
-   & {
-     $cfg = 'C:\Program Files\Sunshine\config'
-     Get-Content "$cfg\sunshine.conf"
-     (Get-Item 'C:\Program Files\Sunshine\sunshine.exe').VersionInfo.ProductVersion
-     Get-Service ViGEmBus, HidHide -ErrorAction SilentlyContinue | Select-Object Name, Status, StartType | Out-String
-     Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'ViGEm|Virtual Gamepad|Xbox 360|Virtual HID' | Select-Object FriendlyName, Status, InstanceId | Out-String
-     winget list --accept-source-agreements | Select-String -Pattern 'ViGEm|HidHide|AntiMicro|Virtual HID|JoyToKey|reWASD'
-     winget search antimicrox --accept-source-agreements
-     Get-ComputerRestorePoint | Select-Object -Last 3 | Format-Table SequenceNumber, CreationTime, Description -AutoSize | Out-String
-     Select-String -Path "$cfg\sunshine.log" -Pattern 'controller|gamepad|ViGEm' | Select-Object -Last 10 | ForEach-Object Line
-   } 2>&1 | Tee-Object "$HOME\fu128-1-precheck.txt"
-   ```
-2. **Download ViGEmBus and check it** (not elevated). Expect about 5.99 MB, Status `Valid`, and a signer naming Nefarius Software Solutions e.U. If GitHub shows a SHA-256 digest beside the asset on the [v1.22.0 release](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0), compare it. Assets from 2023 may have none.
-   ```powershell
-   & {
-     $dir = "$HOME\Downloads\fu128"
-     New-Item -ItemType Directory -Force $dir | Out-Null
-     $exe = "$dir\ViGEmBus_1.22.0_x64_x86_arm64.exe"
-     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-     Invoke-WebRequest -UseBasicParsing 'https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe' -OutFile $exe
-     "Bytes:   $((Get-Item $exe).Length)"
-     "SHA256:  $((Get-FileHash $exe -Algorithm SHA256).Hash)"
-     $sig = Get-AuthenticodeSignature $exe
-     "Status:  $($sig.Status)"
-     "Signer:  $($sig.SignerCertificate.Subject)"
-     "Issuer:  $($sig.SignerCertificate.Issuer)"
-   } 2>&1 | Tee-Object "$HOME\fu128-2-download.txt"
-   ```
-3. **Restore point, then install ViGEmBus** (change, elevated). The block stops before the install if Windows made no new restore point. The installer opens its own window; accept its defaults. Expect the `ViGEmBus` service Running and a "Nefarius Virtual Gamepad Emulation Bus" device OK. Restart Windows afterwards, as LizardByte advises after a driver install.
-   ```powershell
-   & {
-     $before = (Get-ComputerRestorePoint | Select-Object -Last 1).SequenceNumber
-     Checkpoint-Computer -Description 'fu128 before ViGEmBus' -RestorePointType MODIFY_SETTINGS
-     $last = Get-ComputerRestorePoint | Select-Object -Last 1
-     if ($last.SequenceNumber -eq $before) { 'No new restore point was made: stopping before the install.'; return }
-     "Restore point $($last.SequenceNumber): $($last.Description)"
-     Start-Process -FilePath "$HOME\Downloads\fu128\ViGEmBus_1.22.0_x64_x86_arm64.exe" -Wait
-     Get-Service ViGEmBus | Select-Object Name, Status, StartType | Out-String
-     Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'Virtual Gamepad Emulation' | Select-Object FriendlyName, Status, InstanceId | Out-String
-     pnputil /enum-drivers | Select-String -Context 0,6 -Pattern 'vigembus' | Out-String
-   } 2>&1 | Tee-Object "$HOME\fu128-3-vigembus.txt"
-   ```
-   Undo: uninstall "Nefarius Virtual Gamepad Emulation Bus Driver" in Settings → Apps, or roll back to the restore point "fu128 before ViGEmBus".
-4. **Sunshine's gamepad on** (change, elevated). It backs up `sunshine.conf`, replaces `controller = disabled` with `controller = enabled`, adds `gamepad = x360`, and restarts Sunshine. `gamepad_driver = vigembus` stays. The log lines to expect are unknown: look for no ViGEmBus warning.
-   ```powershell
-   & {
-     $conf = 'C:\Program Files\Sunshine\config\sunshine.conf'
-     $lines = [IO.File]::ReadAllLines($conf)
-     if (-not ($lines -contains 'controller = disabled')) { 'No "controller = disabled" line: nothing changed.'; return }
-     $bak = "$conf.bak-$(Get-Date -Format yyyyMMdd)-controller"
-     Copy-Item -LiteralPath $conf -Destination $bak
-     $new = @($lines | ForEach-Object { if ($_ -eq 'controller = disabled') { 'controller = enabled' } else { $_ } }) + 'gamepad = x360'
-     [IO.File]::WriteAllLines($conf, [string[]]$new, (New-Object System.Text.UTF8Encoding $false))
-     Get-Content $conf
-     Restart-Service SunshineService
-     Start-Sleep -Seconds 40
-     Select-String -Path 'C:\Program Files\Sunshine\config\sunshine.log' -Pattern 'controller|gamepad|ViGEm' | ForEach-Object Line
-     "Undo: Copy-Item -LiteralPath '$bak' -Destination '$conf' -Force; Restart-Service SunshineService"
-   } 2>&1 | Tee-Object "$HOME\fu128-4-sunshine-conf.txt"
-   ```
-5. **VoidLink, then a stream test.** On the phone, in VoidLink's settings:
-   - Turn Controller Mouse off. While it's on, VoidLink sends no gamepad packets, so nothing mapped would work. VoidLink sends no release when it starts, so don't switch it while holding a button.
-   - Move the streaming radial menu button off L1 (VoidLink's Controller Navigation setup; the button pool is L1, R1, L2, R2, Options, Menu, Home and paddles). The Backbone button is the natural spare, if it reaches VoidLink at all; otherwise turn off "Respond to Navigation Button While Streaming". Disconnect still works with a swipe from the left edge.
-
-   Stream **Desktop**, run `joy.cpl` there (Win+R), open the "Controller (XBOX 360 For Windows)" properties, and press every button and stick. Note which ones light up, the Backbone and Options buttons included. During the stream, run (not elevated):
-   ```powershell
-   & {
-     Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'Xbox 360|Virtual Gamepad' | Select-Object FriendlyName, Status, InstanceId | Out-String
-     Select-String -Path 'C:\Program Files\Sunshine\config\sunshine.log' -Pattern 'controller|gamepad|ViGEm' | Select-Object -Last 15 | ForEach-Object Line
-   } 2>&1 | Tee-Object "$HOME\fu128-5-stream.txt"
-   ```
-6. **Install AntiMicroX** (change, as `alice`; winget asks for UAC). Use the id from step 1 if it differs. Expect the exe path, version 3.6.2, and its signature status (signing is unconfirmed, so `NotSigned` is possible). The block also makes `C:\Tools\antimicrox\` for the profiles.
-   ```powershell
-   & {
-     winget install --id AntiMicroX.antimicrox -e --version 3.6.2 --accept-source-agreements --accept-package-agreements
-     $exe = Get-ChildItem 'C:\Program Files', 'C:\Program Files (x86)' -Filter antimicrox.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 1
-     if (-not $exe) { 'antimicrox.exe not found under Program Files.'; return }
-     $exe.FullName
-     $exe.VersionInfo.ProductVersion
-     $sig = Get-AuthenticodeSignature $exe.FullName
-     "Signature: $($sig.Status) $($sig.SignerCertificate.Subject)"
-     New-Item -ItemType Directory -Force 'C:\Tools\antimicrox' | Out-Null
-     Get-Item 'C:\Tools\antimicrox' | Select-Object FullName | Out-String
-   } 2>&1 | Tee-Object "$HOME\fu128-6-antimicrox.txt"
-   ```
-   Undo: `winget uninstall --id AntiMicroX.antimicrox -e`.
-7. **The first profile** (in AntiMicroX's window, during a Desktop stream or at the laptop with the phone streaming). Save it as `C:\Tools\antimicrox\vn-default.amgp`. A starting point, to be changed freely:
-   - **Right stick:** mouse movement. **Left stick:** mouse wheel up and down (the backlog in many VNs).
-   - **A:** left-click. **B:** right-click. **X:** Ctrl (hold to skip). **Y:** Space.
-   - **D-pad:** the arrow keys. **L1 / R1:** Page Up / Page Down. **L2 / R2:** Esc / Enter.
-   - **Menu:** Esc. **Options:** Tab.
-
-   Then set it as the default profile, turn on starting with Windows and starting minimized if AntiMicroX offers them (unconfirmed), and add an auto profile for any VN that needs a different layout, matched by its exe. A button can switch between sets, for layouts changed mid-game.
-8. **Check with each VN** (one at a time, started from its own entry): each mapped button does its one action. If a VN also reacts to the pad itself, an action happens twice. Then either leave that button unmapped in the VN's auto profile, or decide on HidHide.
-
-Done when every button lit up in `joy.cpl` in step 5, the mapped keys work in a VN, and AntiMicroX is running after a reboot and sign-in. Then record it on `docs/services/sunshine.md` (§ Gamepad, its config listing, § VoidLink on the iPhone) and `docs/hosts/surface.md`'s software table, and add a line to follow-up 86 so the Omen gets the same setup.
+**128. The last check: AntiMicroX after a restart** (the Surface, as `alice`). Use Start → Power → Restart, not Shut down or sleep, then sign in. AntiMicroX should be in the tray without being started by hand. Then, read-only and not elevated:
+```powershell
+& {
+  "Booted:     $((Get-CimInstance Win32_OperatingSystem).LastBootUpTime)"
+  Get-Process antimicrox -ErrorAction SilentlyContinue | ForEach-Object { "AntiMicroX: started $($_.StartTime), $($_.Path)" }
+} 2>&1 | Tee-Object "$HOME\fu128-9-restart.txt"
+```
+AntiMicroX's start time should be within a minute or two of the sign-in, after the boot time. Then mark 128 done in `FOLLOWUPS.md`, and in `docs/services/sunshine.md` § AntiMicroX replace "untested after a restart" with the date.
 
 **88. Other Gitea clones on HTTPS.** This is read-only. Run it in each Windows account on the Omen, and again in each Surface account to catch repos other than `homeserver-repo`. It lists every Git clone under the profile, with its remote:
 ```powershell
