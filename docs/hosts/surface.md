@@ -105,6 +105,11 @@ One catch: an S4U task for an admin account runs with its full admin token, so o
 
 User `alice`. Its key `alice@laptop-1` logs in to homelab through the alias `homeserver` ([homelab § SSH](homelab.md#ssh)). Game saves and Sunshine are Windows-only. The Linux side is out of scope for both ([game-save research](../research/game-save-sync.md#the-surfaces-linux-side)).
 
+Verified 2026-12-15:
+- **Desktop:** KDE Plasma on Wayland. It reads `~/.config/environment.d/` (systemd's generator), so a variable set there reaches apps started from the desktop after a re-login.
+- **Shells:** the login shell is bash (`~/.bash_profile`), but Konsole starts zsh (`~/.zshrc`). So paste blocks for it must run in both (`AGENTS.md` § Paste blocks; [incident](../incidents/2026-12-15-laptop-1-paste-block-read-p-in-zsh.md)).
+- **Claude Code:** only the VS Code extension (`~/.vscode-oss/extensions/anthropic.claude-code-*`). There's no `claude` on PATH. It has the [Telegraph](../services/telegraph.md#clients) client.
+
 ## Gaps
 
 Not recorded:
@@ -138,3 +143,4 @@ Not recorded:
 - [2026-12-02: RimWorld's self-restart skipped the backup, and a restore overwrote a colony](../incidents/2026-12-02-rimworld-restart-skipped-backup-and-colony-overwritten.md)
 - [2026-12-13: Smart App Control turned itself on and blocked LeyLine and 9-nine](../incidents/2026-12-13-smart-app-control-blocked-vns-on-surface.md)
 - [2026-12-15: no virtual pad while VoidLink's Controller Mouse was on](../incidents/2026-12-15-no-virtual-pad-while-controller-mouse-on.md)
+- [2026-12-15: a paste block on `laptop-1` used bash's `read -p`, but Konsole runs zsh](../incidents/2026-12-15-laptop-1-paste-block-read-p-in-zsh.md)
