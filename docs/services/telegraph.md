@@ -45,4 +45,9 @@ curl -sS -i https://telegraph.example.com/healthz | head -1
 
 ### Clients
 
-Each machine needs the project's hook script, two hooks in the account's `~/.claude/settings.json`, the MCP server at user scope, and `TELEGRAPH_URL` and `TELEGRAPH_TOKEN` in its environment (the project's `client/README.md`). None is installed yet (follow-up 123).
+Each machine needs the project's hook script, two hooks in the account's `~/.claude/settings.json`, the MCP server at user scope, and `TELEGRAPH_URL` and `TELEGRAPH_TOKEN` in its environment (the project's `client/README.md`). Follow-up 123 tracks the rest.
+
+| Machine (account) | Installed | Environment | Checked |
+|---|---|---|---|
+| `laptop-2` (`alice`) | 2026-12-15: `~/.claude/telegraph-hook.sh` (as at `v0.1.0`); `SessionStart` and `UserPromptSubmit` hooks in `~/.claude/settings.json` (backup `.bak-20261215-telegraph`); MCP server `telegraph` at user scope in `~/.claude.json` with `Authorization: Bearer ${TELEGRAPH_TOKEN}` | `~/.config/environment.d/telegraph.conf` (mode `600`), loaded by a line in `~/.zprofile` (backup `.bak-20261215-telegraph`). The desktop is X11 started by hand with `startx` from a console login (bspwm), so systemd's `environment.d` isn't read on its own; `.zprofile` is the console login's file. A change takes effect after logging out and in again. | The hook got a name from the server (`laptop-2-0kxc`, a throwaway). `claude mcp list` with the file loaded shows `✔ Connected`, and `401` without it, so `${TELEGRAPH_TOKEN}` expands in the MCP header. After a re-login, a new session got its name and sent mail to `laptop-2` with `send`. This session got it on its next prompt through the `UserPromptSubmit` hook, inside the frame, and `list_sessions` worked from it. The sender saw the `SessionStart` text arrive after the first prompt, not at the very top of the context (unverified, Claude Code's placement); a session still knows its name before its first tool call. The throwaway sessions `laptop-2-0kxc` (the env script) and `laptop-2-xcna` (the install's long poll) expire after 30 days |
+| `laptop-1`, `laptop-3` (`ShreyasJenner`), `desktop-pc` | not yet | | |
