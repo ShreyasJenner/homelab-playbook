@@ -13,8 +13,8 @@ Depends on: Caddy (web); Tailscale Serve (SSH); SQLite (built in)
 Per-User:   yes; two accounts, ShreyasJenner (admin) and bob, which can push to
             ShreyasJenner/homeserver-repo (Source: ssh -T and push --dry-run, 2026-11-28). Both use TOTP 2FA
             (since 2026-12-10); each scratch token is in Vaultwarden
-Verified:   2026-12-10 (app.ini [server], 2FA, SSH, clone URLs); 2026-11-28 (accounts, SSH from the
-            Surface's Windows); the rest 2026-10-28
+Verified:   2026-12-15 (the gt CLI on laptop-2); 2026-12-10 (app.ini [server], 2FA, SSH, clone URLs);
+            2026-11-28 (accounts, SSH from the Surface's Windows); the rest 2026-10-28
 ```
 
 ## What it's for
@@ -63,6 +63,18 @@ The repo page shows `git@gitea:ShreyasJenner/homeserver-repo.git` as its SSH clo
 **2FA and git:** SSH isn't affected. GCM's OAuth sign-in goes through the browser, which asks for the code. Git or API access with an account's plain password no longer works, and needs an access token instead.
 
 **Push identity:** the SSH key decides which Gitea account a push is credited to. Commit authorship comes from `user.name`/`user.email`. A per-remote identity is set with `[includeIf "hasconfig:remote.*.url:git@gitea:*/**"]` → `~/.gitconfig-gitea` (git 2.36 or newer; the block goes after the default `[user]`). Check with `git config --show-origin user.email`.
+
+### The `gt` CLI
+
+`gt` is Gitea's official CLI, which replaces `tea`. It needs Gitea 28 or newer. The Omen's Linux (`laptop-2`, user `alice`) has it from the Arch package `gitea-cli` (2.1.0). Its settings are in `~/.config/gitea-cli/` (`config.yml` and `hosts.yml`, which `gt config path` prints). As of 2026-12-15:
+
+- `default_host` is `https://gitea.example.com`, and the account is ShreyasJenner.
+- **It signs requests with the SSH key `~/.ssh/id_gitea` (method `httpsign`)** rather than using an access token, so it stores no token. `gt auth status --verify` shows the method and whether the credential works.
+- **`ssh_host` is `gitea:22`**, so `gt` knows which remotes belong to the instance. `gt` reads `git@gitea:…` literally, as host `gitea` on port 22, and doesn't look up the alias in `~/.ssh/config`. Without the setting, `gt` couldn't find the repository in a clone. It was set with `gt config set ssh_host gitea:22 --host https://gitea.example.com` (backup `hosts.yml.bak-20261215`).
+- **`git_protocol` is `ssh`** (in `config.yml`; the instance inherits it), so `gt repo clone` and new remotes use SSH (above), not the default `https`. It was set with `gt config set git_protocol ssh` (backup `config.yml.bak-20261215`).
+- Don't run `gt auth setup-git`. It makes git use `gt` for HTTPS pushes, and this Gitea's clients use SSH.
+
+`gt doctor`, run in a clone, checks the config, instance, account, repository and SSH mapping. On 2026-12-15 it passed everything in `homeserver-repo` except the warning that no git credential helper is set up, which is expected.
 
 ## Known issues
 
