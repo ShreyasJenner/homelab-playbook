@@ -123,6 +123,10 @@ Undo: copy `sunshine.conf.bak-20261129-gamepad` back over `sunshine.conf` and `R
   - VoidLink's modes are Touchpad, Native (needs Foundation Sunshine), Native Touch (Windows sees a touchscreen) and Single Point.
   - Single Point is the absolute handler: a tap clicks under the finger, and a two-finger drag is the mouse wheel. The wheel only works with passthrough on (user, 2026-11-28).
   - A long press is a right-click (user, 2026-11-29). In VNs, a two-finger drag opens the backlog.
+- **Backbone One as a mouse:** VoidLink's **Controller Mouse** mode moves the cursor from the controller. It works with `controller = disabled` (user, 2026-12-15), because VoidLink sends mouse events, not gamepad input.
+  - **On and off:** hold **L1** in a stream to open VoidLink's radial menu, then pick **Controller Mouse**. Pick it again to turn it off.
+  - **Defaults** (from VoidLink's source, `VoidLink/Input/ControllerNavigator.swift`): the right stick moves the cursor, the left stick is the mouse wheel, D-pad right is a left-click, and D-pad down is a right-click. The stick, the buttons and the cursor speed are VoidLink settings.
+  - **No buttons as keyboard keys:** VoidLink sends A/B/X/Y and the other buttons only as gamepad buttons, which Sunshine drops while the controller is off. Its keyboard keys come only from on-screen widgets and the Toolbox's command list (source read 2026-12-15).
 - **Video:**
   - codec HEVC, YUV 4:4:4 on
   - 1920×1080, Optimize game settings on
