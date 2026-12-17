@@ -11,6 +11,12 @@
   gets the same command, so the app runs that script too. The app's folder is the shortcut's Start in,
   else the game's exe's folder (after ludusavi-wait-game.ps1) or the script's -GameDir.
 
+  Cover art: a cover.png in the app's folder becomes the app's image-path, the tile VoidLink shows
+  (portrait, 600x800 looks right). It must be a real PNG: anything else is reported and left out,
+  since Sunshine shows only PNGs. Added, replaced or deleted later, it's picked up as a change on the
+  next run. An image-path that doesn't end in cover.png (one set in the web UI, Find Cover's) is
+  never touched.
+
   Dry run by default: it only reports what it would do. Add -Apply to make the changes.
     - New shortcut: asks "Add <name>? [Y/n/never]". "never" puts the title in sunshine-ignore.txt
       next to this script, so later runs skip it. -NoPrompt adds every one that isn't ignored.
@@ -47,6 +53,26 @@ $logFile  = Join-Path $SunshineDir 'config\sunshine.log'
 $wrapRx   = '\bwrap\b.*?--name\s+"([^"]+)".*?\s--\s+"([^"]+)"'
 
 function Get-WrapTitle([string]$cmd) { if ($cmd -match $wrapRx) { $Matches[1] } }
+
+# Cover art: <app folder>\cover.png. The sync owns an app's image-path only while it's empty or
+# ends in cover.png, so an image set in the web UI stays.
+$coverName = 'cover.png'
+function Test-Png([string]$path) {
+  $fs = [IO.File]::OpenRead($path)
+  try { $b = New-Object byte[] 8; $n = $fs.Read($b, 0, 8) } finally { $fs.Close() }
+  ($n -eq 8) -and ([BitConverter]::ToString($b) -eq '89-50-4E-47-0D-0A-1A-0A')
+}
+function Test-OwnImage($a) {
+  $p = "$($a.'image-path')"
+  (-not $p) -or ([IO.Path]::GetFileName($p) -eq $coverName)
+}
+function Set-AppImage($a, [string]$image) {
+  if ($image) {
+    if ($a.PSObject.Properties['image-path']) { $a.'image-path' = $image } else { $a | Add-Member -NotePropertyName 'image-path' -NotePropertyValue $image }
+  } elseif ($a.PSObject.Properties['image-path']) {
+    $a.PSObject.Properties.Remove('image-path')
+  }
+}
 
 # What a wrapped shortcut runs, from its Arguments and Start in folder. Three forms, all
 # "wrap --name "<Title>" ... -- <command>":
@@ -100,16 +126,19 @@ if ($ApplyPlan) {
       if ($t -and $u) {
         $a.cmd = $u.cmd
         if ($a.PSObject.Properties['working-dir']) { $a.'working-dir' = $u.dir } else { $a | Add-Member -NotePropertyName 'working-dir' -NotePropertyValue $u.dir }
+        if (Test-OwnImage $a) { Set-AppImage $a $u.image }
         $out.Add("updated: $($a.name)")
       }
       [void]$apps.Add($a)
     }
     foreach ($n in @($plan.add)) {
       if (@($apps | ForEach-Object { Get-WrapTitle $_.cmd }) -contains $n.title) { $out.Add("already there: $($n.name)"); continue }
-      [void]$apps.Add([pscustomobject][ordered]@{
+      $new = [pscustomobject][ordered]@{
         'name' = $n.name; 'cmd' = $n.cmd; 'working-dir' = $n.dir
         'elevated' = $false; 'auto-detach' = $true; 'wait-all' = $true; 'exit-timeout' = 5
-      })
+      }
+      Set-AppImage $new $n.image
+      [void]$apps.Add($new)
       $out.Add("added: $($n.name)")
     }
     $j.apps = $apps.ToArray()
@@ -138,6 +167,7 @@ if (Test-Path $ignoreFile) { $ignored = @(Get-Content $ignoreFile | Where-Object
 $shell = New-Object -ComObject WScript.Shell
 $desktop = [Environment]::GetFolderPath('Desktop')
 $wanted = @{}
+$badCovers = @()
 foreach ($lnk in Get-ChildItem $desktop -Filter *.lnk) {
   $s = $shell.CreateShortcut($lnk.FullName)
   if ($s.TargetPath -notmatch '\\ludusavi\.exe$') { continue }
@@ -145,7 +175,14 @@ foreach ($lnk in Get-ChildItem $desktop -Filter *.lnk) {
   if (-not $w) { continue }
   $title = $w.Title
   $dir = if ($s.WorkingDirectory) { $s.WorkingDirectory } else { $w.Dir }
-  $wanted[$title] = [pscustomobject]@{ name = $lnk.BaseName; title = $title; cmd = "`"$($s.TargetPath)`" $($s.Arguments)"; dir = $dir }
+  $image = $null
+  if ($dir) {
+    $cover = Join-Path $dir $coverName
+    if (Test-Path -LiteralPath $cover -PathType Leaf) {
+      if (Test-Png $cover) { $image = $cover } else { $badCovers += $cover }
+    }
+  }
+  $wanted[$title] = [pscustomobject]@{ name = $lnk.BaseName; title = $title; cmd = "`"$($s.TargetPath)`" $($s.Arguments)"; dir = $dir; image = $image }
 }
 
 $j = Read-Apps
@@ -155,17 +192,21 @@ $names = @($j.apps | ForEach-Object { $_.name })
 
 $add = @(); $update = @(); $drop = @()   # not $remove: PowerShell names ignore case, and that would clear -Remove
 "Sunshine apps from wrapped Desktop shortcuts ($desktop):"
+if (-not $Remove) { foreach ($c in $badCovers) { "  warning $c isn't a PNG file, so it's left out (Sunshine shows only PNGs)" } }
 foreach ($w in $wanted.Values | Sort-Object name) {
   if ($Remove) { continue }   # -Remove adds and updates nothing
   $a = $have[$w.title]
   if ($a) {
-    if ($a.cmd -ne $w.cmd -or $a.'working-dir' -ne $w.dir) { "  update  $($a.name)  (its shortcut changed)"; $update += $w }
+    $why = @()
+    if ($a.cmd -ne $w.cmd -or $a.'working-dir' -ne $w.dir) { $why += 'its shortcut changed' }
+    if ((Test-OwnImage $a) -and "$($a.'image-path')" -ne "$($w.image)") { $why += $(if ($w.image) { "cover: $($w.image)" } else { 'cover.png gone: no cover' }) }
+    if ($why) { "  update  $($a.name)  ($($why -join '; '))"; $update += $w }
     else { "  ok      $($a.name)" }
     continue
   }
   if ($ignored -contains $w.title) { "  ignored $($w.name)  (in sunshine-ignore.txt)"; continue }
   if ($names -contains $w.name) { "  skip    $($w.name)  (an app with that name already exists and doesn't run this shortcut)"; continue }
-  if (-not $Apply -or $NoPrompt) { "  new     $($w.name)"; $add += $w; continue }
+  if (-not $Apply -or $NoPrompt) { "  new     $($w.name)$(if ($w.image) { "  (cover: $($w.image))" })"; $add += $w; continue }
   $ans = Read-Host "  new     $($w.name): add it? [Y/n/never]"
   switch -Regex ($ans.Trim()) {
     '^(never|nev)$' { Add-Content -Path $ignoreFile -Value $w.title; "          ignored from now on ($ignoreFile)" }

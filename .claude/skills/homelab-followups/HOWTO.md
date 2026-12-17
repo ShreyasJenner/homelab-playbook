@@ -244,6 +244,34 @@ Then check that ActivityWatch counts a streamed session (left over from follow-u
 ```
 AntiMicroX's start time should be within a minute or two of the sign-in, after the boot time. Then mark 128 done in `FOLLOWUPS.md`, and in `docs/services/sunshine.md` § AntiMicroX replace "untested after a restart" with the date.
 
+**130. Cover art for the VN entries** (the Surface, as `alice`, not elevated). Push this repo and pull the Surface's clone first, then fill in the clone's path.
+1. **Install the script.** This backs up the installed copy to `.bak-<date>`, copies the clone's over it, and does a dry run. The dry run should list every VN as `ok`, the same as before, because no `cover.png` exists yet.
+   ```powershell
+   & {
+     $repo = "$HOME\<path to the clone>\homeserver-repo\tools"
+     $f = 'sunshine-sync-apps.ps1'; $dst = "C:\Tools\ludusavi\$f"; $bak = "$dst.bak-$(Get-Date -Format yyyyMMdd)"
+     if (-not (Test-Path -LiteralPath "$repo\$f")) { "STOPPED: not found: $repo\$f"; return }
+     if (-not (Select-String -LiteralPath "$repo\$f" -Pattern 'function Test-OwnImage' -Quiet)) { 'STOPPED: the clone has no cover support yet: pull it first'; return }
+     if (-not (Test-Path -LiteralPath $bak)) { Copy-Item -LiteralPath $dst -Destination $bak }
+     Copy-Item -LiteralPath "$repo\$f" -Destination $dst -Force
+     "installed; backup: $bak"
+     '--- check: dry run'
+     powershell -NoProfile -ExecutionPolicy Bypass -File $dst
+   } 2>&1 | Tee-Object "$HOME\fu130-1.txt"
+   ```
+   Undo: copy the `.bak-<date>` back over the script.
+2. **Give one VN a cover.** Save a portrait PNG (600×800) as `cover.png` in the VN's folder, the Start in of its Desktop shortcut. Run the sync by hand with `-Apply` (`docs/services/sunshine.md` § One app per VN). The VN should show as `update  <name>  (cover: <path>)`, and the result should print an undo line.
+3. **Check in VoidLink.** Refresh the app list about 30 s after the restart. If the tile still shows the default box, force-quit VoidLink and open it again. If it still doesn't change, run this read-only check:
+   ```powershell
+   & {
+     Select-String -Path 'C:\Program Files\Sunshine\config\apps.json' -Pattern '"image-path"' | ForEach-Object { $_.Line.Trim() }
+     Select-String -Path 'C:\Program Files\Sunshine\config\sunshine.log' -Pattern 'app image' | Select-Object -Last 5 | ForEach-Object { $_.Line }
+   } 2>&1 | Tee-Object "$HOME\fu130-2.txt"
+   ```
+   A `Couldn't find app image` line means Sunshine can't read the file at that path.
+
+Done when the tile shows the cover. Then record in `docs/services/sunshine.md` § One app per VN that it's installed, with the date, and whether VoidLink caches the old tile.
+
 **88. Other Gitea clones on HTTPS.** This is read-only. Run it in each Windows account on the Omen, and again in each Surface account to catch repos other than `homeserver-repo`. It lists every Git clone under the profile, with its remote:
 ```powershell
 & {

@@ -305,5 +305,6 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     - **VoidLink:** Controller Mouse off (while it's on, no pad is created), and the radial menu off in streams.
     - **AntiMicroX 3.6.2** at sign-in, in the tray. Profiles in `C:\Tools\antimicrox\`: `vn-default.amgp` (the Default auto profile) and `symphonic-rain.amgp` (auto profile on `SR_En.exe`, the user's `asdf`/`jkl;` layout). Switching works, and Symphonic Rain reads no doubled input, so no HidHide.
     - Found on the way: `docs/incidents/2026-12-15-no-virtual-pad-while-controller-mouse-on.md`. The remaining check is in `HOWTO.md`. Pages: `docs/services/sunshine.md` § Gamepad and § VoidLink on the iPhone, `docs/hosts/surface.md`.
+130. **Cover art for the VN entries in VoidLink** (2026-12-17, user's request). `tools/sunshine-sync-apps.ps1` now sets an entry's `image-path` from a `cover.png` in its folder, and leaves alone any `image-path` that doesn't end in `cover.png`. It was tested on a scratch `apps.json` only. Install it on the Surface, give one VN a cover, and check that VoidLink shows it. On the Omen it goes in with 95's copy. Drafted in `HOWTO.md`. Page: `docs/services/sunshine.md` § One app per VN.
 
 Retracted: the "Caddy token trap". The token is in `~/docker/caddy/.env` as `DNS_TOK`, mapped to `DNS_API_TOKEN`.
