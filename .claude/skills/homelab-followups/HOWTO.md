@@ -501,3 +501,77 @@ Done when:
    } 2>&1 | tee ~/paste-out/fu129-3.txt
    ```
    Then rerun the latest telegraph run (`gt run rerun <n> -R ShreyasJenner/telegraph` on `laptop-2`), and expect `test` to pass.
+
+**132. Show a session its telegraph name without asking Claude.** Steps 1–3 are repo work in a session opened in `~/dev/projects/gitea/telegraph` on `laptop-2`, written test-first with that repo's `tdd` skill. Steps 4–6 are paste blocks. Page: `docs/services/telegraph.md`.
+
+1. **Find where the output is made.** Read `client/telegraph-hook.sh` (the path is unverified: check `client/README.md`) and the server's `SessionStart` handler under `/v1/hooks/`. Note:
+   - whether the script prints the server's reply as it is, or builds the text itself;
+   - how it reads `session_id` from stdin without `jq`. Git Bash on the Windows laptops has no `jq`.
+2. **Tests first.** The `SessionStart` output must:
+   - be one JSON object: `{"systemMessage":"telegraph: <name>","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"<today's text, unchanged>"}}`. Claude Code shows `systemMessage` to the user, and with JSON output `additionalContext` is what reaches Claude.
+   - leave the `UserPromptSubmit` output exactly as it is today.
+   - append one line, `<UTC ISO time> <name> <cwd>`, to `~/.claude/telegraph/names.log` on every `SessionStart` (startup and resume), creating the folder if needed. Keep the last 200 lines. Take `cwd` from the hook's stdin, best effort: a Windows path arrives with doubled backslashes.
+   - change neither the output nor the exit code when the log can't be written. The script already hides every error, and keeps doing so.
+   - never write the token or a message body to the log.
+3. **Build the JSON on the server if it can.** Escaping is safe there in Node, and a shell script without `jq` is not. If the server builds the reply, the script pipes it through, and takes the name for the log with `grep -o '"systemMessage":"telegraph: [a-z0-9-]*"'` (names are `<machine>-<4 chars>`). Update `docs/design.md` and `client/README.md` (where to find the name: the message at session start, or `names.log`). Release a tag, probably `v0.2.0`, and use it for `vX.Y.Z` below.
+4. **Server, only if it changed** (homelab): follow `docs/services/telegraph.md` § Updating to a new release, then `curl -sS -i https://telegraph.example.com/healthz | head -1`.
+5. **Recopy the hook script** on each machine, in that machine's account. It clones the tag into a temp folder, then refuses to copy if the script has CR bytes, its hash differs from the tag's blob, or today's backup already exists.
+   - `laptop-3` (`ShreyasJenner`) and `desktop-pc` (`guest`), PowerShell 5.1, not elevated:
+     ```powershell
+     $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
+     $tag = 'vX.Y.Z'
+     $dst = "$HOME\.claude\telegraph-hook.sh"
+     $bak = "$dst.bak-" + (Get-Date -Format yyyyMMdd)
+     $tmp = Join-Path $env:TEMP "fu132-telegraph"
+     if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+     git -c core.autocrlf=false clone --quiet --depth 1 --branch $tag git@gitea:ShreyasJenner/telegraph.git $tmp
+     if ($LASTEXITCODE -ne 0) { 'clone failed, nothing changed'; return }
+     $src = Join-Path $tmp 'client\telegraph-hook.sh'
+     $blob = git -C $tmp rev-parse "${tag}:client/telegraph-hook.sh"
+     $file = git -C $tmp hash-object 'client/telegraph-hook.sh'
+     if ([IO.File]::ReadAllBytes($src) -contains 13) { "CR bytes in $src, nothing changed"; return }
+     if ($blob -ne $file) { "hash mismatch ($file vs $blob), nothing changed"; return }
+     if (Test-Path $bak) { "$bak exists, nothing changed"; return }
+     Copy-Item $dst $bak
+     Copy-Item $src $dst
+     'old: ' + (Get-FileHash $bak).Hash.Substring(0, 12)
+     'new: ' + (Get-FileHash $dst).Hash.Substring(0, 12) + '  repo: ' + (Get-FileHash $src).Hash.Substring(0, 12)
+     Remove-Item -Recurse -Force $tmp
+     } 2>&1 | Tee-Object "$HOME\paste-out\fu132-1.txt"
+     ```
+     Undo: `Copy-Item "$HOME\.claude\telegraph-hook.sh.bak-YYYYMMDD" "$HOME\.claude\telegraph-hook.sh"`
+   - `laptop-1` (`alice`) and `laptop-2` (`alice`):
+     ```bash
+     mkdir -p ~/paste-out; {
+     tag=vX.Y.Z; dst=$HOME/.claude/telegraph-hook.sh; bak=$dst.bak-$(date +%Y%m%d); tmp=$(mktemp -d)
+     if ! git -c core.autocrlf=false clone --quiet --depth 1 --branch "$tag" git@gitea:ShreyasJenner/telegraph.git "$tmp/t"; then
+       echo "clone failed, nothing changed"
+     elif grep -q "$(printf '\r')" "$tmp/t/client/telegraph-hook.sh"; then
+       echo "CR bytes in the clone's script, nothing changed"
+     elif [ "$(git -C "$tmp/t" hash-object client/telegraph-hook.sh)" != "$(git -C "$tmp/t" rev-parse "$tag:client/telegraph-hook.sh")" ]; then
+       echo "hash mismatch, nothing changed"
+     elif [ -e "$bak" ]; then
+       echo "$bak exists, nothing changed"
+     else
+       cp -p "$dst" "$bak" && cp "$tmp/t/client/telegraph-hook.sh" "$dst" && ls -l "$dst" "$bak"
+       sha256sum "$bak" "$dst" "$tmp/t/client/telegraph-hook.sh" | cut -c1-12,65-
+     fi
+     rm -rf "$tmp"
+     } 2>&1 | tee ~/paste-out/fu132-1.txt
+     ```
+     Undo: `cp -p ~/.claude/telegraph-hook.sh.bak-YYYYMMDD ~/.claude/telegraph-hook.sh`
+
+     It passed `bash -n` and `dash -n` on the Surface (2026-12-17). There's no zsh there, so run `zsh -n` on it before handing it to `laptop-1`.
+
+     The clone URL `git@gitea:ShreyasJenner/telegraph.git` assumes the account's key can read the repo. The Surface's `alice` key can't. If the clone fails, copy the script the way that machine got `v0.1.0` (Clients table on the page).
+6. **Check** on each machine: start a new session (a resumed one also counts), and look for `telegraph: <machine>-xxxx` without asking Claude. Then read the log:
+   - Windows: `Get-Content "$HOME\.claude\telegraph\names.log" -Tail 3`
+   - Linux: `tail -n 3 ~/.claude/telegraph/names.log`
+
+   It's unverified whether the VS Code extension shows a hook's `systemMessage`. If it doesn't, `names.log` still answers the question: its last line with that window's folder is the session.
+
+Done when, on all four machines:
+- a new session shows its name, or `names.log`'s last line names it with the right folder;
+- the session still knows its own name (`list_sessions` works from it);
+- mail sent to it from another machine still arrives through the prompt hook;
+- the Clients table in `docs/services/telegraph.md` records the new tag and the check.
