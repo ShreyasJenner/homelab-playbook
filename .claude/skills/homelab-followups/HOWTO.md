@@ -496,24 +496,28 @@ Done when:
    ```
    Then rerun the latest telegraph run (`gt run rerun <n> -R ShreyasJenner/telegraph` on `laptop-2`), and expect `test` to pass.
 
-**132. Show a session its telegraph name without asking Claude.** Steps 1–3 are repo work in a session opened in `~/dev/projects/gitea/telegraph` on `laptop-2`, written test-first with that repo's `tdd` skill. Steps 4–6 are paste blocks. Page: `docs/services/telegraph.md`.
+**132. Show a session its telegraph name without asking Claude.** Steps 1–3 are done; steps 4–6 are paste blocks. Page: `docs/services/telegraph.md`.
 
-1. **Find where the output is made.** Read `client/telegraph-hook.sh` (the path is unverified: check `client/README.md`) and the server's `SessionStart` handler under `/v1/hooks/`. Note:
-   - whether the script prints the server's reply as it is, or builds the text itself;
-   - how it reads `session_id` from stdin without `jq`. Git Bash on the Windows laptops has no `jq`.
-2. **Tests first.** The `SessionStart` output must:
-   - be one JSON object: `{"systemMessage":"telegraph: <name>","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"<today's text, unchanged>"}}`. Claude Code shows `systemMessage` to the user, and with JSON output `additionalContext` is what reaches Claude.
-   - leave the `UserPromptSubmit` output exactly as it is today.
-   - append one line, `<UTC ISO time> <name> <cwd>`, to `~/.claude/telegraph/names.log` on every `SessionStart` (startup and resume), creating the folder if needed. Keep the last 200 lines. Take `cwd` from the hook's stdin, best effort: a Windows path arrives with doubled backslashes.
-   - change neither the output nor the exit code when the log can't be written. The script already hides every error, and keeps doing so.
-   - never write the token or a message body to the log.
-3. **Build the JSON on the server if it can.** Escaping is safe there in Node, and a shell script without `jq` is not. If the server builds the reply, the script pipes it through, and takes the name for the log with `grep -o '"systemMessage":"telegraph: [a-z0-9-]*"'` (names are `<machine>-<4 chars>`). Update `docs/design.md` and `client/README.md` (where to find the name: the message at session start, or `names.log`). Release a tag, probably `v0.2.0`, and use it for `vX.Y.Z` below.
-4. **Server, only if it changed** (homelab): follow `docs/services/telegraph.md` § Updating to a new release, then `curl -sS -i https://telegraph.example.com/healthz | head -1`.
-5. **Recopy the hook script** on each machine, in that machine's account. It clones the tag into a temp folder, then refuses to copy if the script has CR bytes, its hash differs from the tag's blob, or today's backup already exists.
+1–3. **Done (2026-12-17): telegraph `v0.2.0` (`a6dbf73`) is on Gitea.**
+   - **Server:** `session-start` answers with Claude Code's hook JSON. Its `systemMessage`, `telegraph: <name>`, is shown to the user, and its `additionalContext` is the same text as before.
+   - **Log:** after a session-start, the script appends `<UTC time> <name> <session_id> <cwd>` to `~/.claude/telegraph/names.log`, keeping the last 1000 lines.
+   - **Title:** on a prompt, a title the user gave the session (with `/rename`) becomes `<name> - <title>`. Hooks never see Claude Code's generated titles, so those are left alone (user's choice).
+   - **Script hash:** the `v0.2.0` script's SHA-256 is `09b666c4e85a7aecd769e5ef8bf13a21e4bd9d2cc6e7750c2efc2d104d868dba`.
+4. **Server** (homelab). The `v0.1.0` scripts already print whatever the server answers, so this step alone makes the name show on every machine.
+   ```bash
+   mkdir -p ~/paste-out; {
+   cd ~/src/telegraph && git describe --tags && git fetch --tags && git -c advice.detachedHead=false checkout v0.2.0 && git log -1 --format='%h %d' &&
+   cd ~/docker/telegraph && sudo docker compose up -d --build && sleep 5 && curl -sS -i https://telegraph.example.com/healthz | head -1
+   } 2>&1 | tee ~/paste-out/fu132-4-server.txt
+   ```
+   Undo: `cd ~/src/telegraph && git -c advice.detachedHead=false checkout v0.1.0 && cd ~/docker/telegraph && sudo docker compose up -d --build`
+
+   Then, on any machine, start a new session and look for `telegraph: <machine>-xxxx` without asking Claude. Seeing it settles telegraph's open check on whether the VS Code extension shows a `systemMessage`. Record the result in the project's `docs/design.md`.
+5. **Recopy the hook script** in each account that has it. Each block refuses to copy when the script has CR bytes, its hash differs from the tag's blob, or today's backup already exists. The new copy's SHA-256 should be `09b666c4…`.
    - `laptop-3` (`ShreyasJenner`) and `desktop-pc` (`guest`), PowerShell 5.1, not elevated:
      ```powershell
      $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
-     $tag = 'vX.Y.Z'
+     $tag = 'v0.2.0'
      $dst = "$HOME\.claude\telegraph-hook.sh"
      $bak = "$dst.bak-" + (Get-Date -Format yyyyMMdd)
      $tmp = Join-Path $env:TEMP "fu132-telegraph"
@@ -531,13 +535,29 @@ Done when:
      'old: ' + (Get-FileHash $bak).Hash.Substring(0, 12)
      'new: ' + (Get-FileHash $dst).Hash.Substring(0, 12) + '  repo: ' + (Get-FileHash $src).Hash.Substring(0, 12)
      Remove-Item -Recurse -Force $tmp
-     } 2>&1 | Tee-Object "$HOME\paste-out\fu132-1.txt"
+     } 2>&1 | Tee-Object "$HOME\paste-out\fu132-5.txt"
      ```
      Undo: `Copy-Item "$HOME\.claude\telegraph-hook.sh.bak-YYYYMMDD" "$HOME\.claude\telegraph-hook.sh"`
+   - `laptop-3` (`alice`), PowerShell 5.1, **elevated**, after `ShreyasJenner`'s copy is done. `alice`'s Gitea key can't read the repo, so this copies `ShreyasJenner`'s new copy, as the install did, once its hash matches `v0.2.0`:
+     ```powershell
+     $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
+     $want = '09B666C4E85A7AECD769E5EF8BF13A21E4BD9D2CC6E7750C2EFC2D104D868DBA'
+     $src = 'C:\Users\ShreyasJenner\.claude\telegraph-hook.sh'
+     $dst = 'C:\Users\alice\.claude\telegraph-hook.sh'
+     $bak = "$dst.bak-" + (Get-Date -Format yyyyMMdd)
+     if ((Get-FileHash $src).Hash -ne $want) { "ShreyasJenner's copy isn't v0.2.0, nothing changed"; return }
+     if (Test-Path $bak) { "$bak exists, nothing changed"; return }
+     Copy-Item $dst $bak
+     Copy-Item $src $dst
+     'old: ' + (Get-FileHash $bak).Hash.Substring(0, 12)
+     'new: ' + (Get-FileHash $dst).Hash.Substring(0, 12)
+     } 2>&1 | Tee-Object "$HOME\paste-out\fu132-5-alice.txt"
+     ```
+     Undo (elevated): `Copy-Item 'C:\Users\alice\.claude\telegraph-hook.sh.bak-YYYYMMDD' 'C:\Users\alice\.claude\telegraph-hook.sh'`
    - `laptop-1` (`alice`) and `laptop-2` (`alice`):
      ```bash
      mkdir -p ~/paste-out; {
-     tag=vX.Y.Z; dst=$HOME/.claude/telegraph-hook.sh; bak=$dst.bak-$(date +%Y%m%d); tmp=$(mktemp -d)
+     tag=v0.2.0; dst=$HOME/.claude/telegraph-hook.sh; bak=$dst.bak-$(date +%Y%m%d); tmp=$(mktemp -d)
      if ! git -c core.autocrlf=false clone --quiet --depth 1 --branch "$tag" git@gitea:ShreyasJenner/telegraph.git "$tmp/t"; then
        echo "clone failed, nothing changed"
      elif grep -q "$(printf '\r')" "$tmp/t/client/telegraph-hook.sh"; then
@@ -551,24 +571,24 @@ Done when:
        sha256sum "$bak" "$dst" "$tmp/t/client/telegraph-hook.sh" | cut -c1-12,65-
      fi
      rm -rf "$tmp"
-     } 2>&1 | tee ~/paste-out/fu132-1.txt
+     } 2>&1 | tee ~/paste-out/fu132-5.txt
      ```
      Undo: `cp -p ~/.claude/telegraph-hook.sh.bak-YYYYMMDD ~/.claude/telegraph-hook.sh`
 
-     It passed `bash -n` and `dash -n` on the Surface (2026-12-17). There's no zsh there, so run `zsh -n` on it before handing it to `laptop-1`.
+     This block passed `bash -n` and `dash -n` on the Surface (2026-12-17). There's no zsh there, so run `zsh -n` on it before handing it to `laptop-1`.
 
-     The clone URL `git@gitea:ShreyasJenner/telegraph.git` assumes the account's key can read the repo. The Surface's `alice` key can't. If the clone fails, copy the script the way that machine got `v0.1.0` (Clients table on the page).
-6. **Check** on each machine: start a new session (a resumed one also counts), and look for `telegraph: <machine>-xxxx` without asking Claude. Then read the log:
+     The clone URL `git@gitea:ShreyasJenner/telegraph.git` assumes the account's key can read the repo. If the clone fails, copy the script the way that machine got `v0.1.0` (Clients table on the page), and check its SHA-256 against `09b666c4…`.
+6. **Check** in each account: start a new session (a resumed one also counts), then read the log:
    - Windows: `Get-Content "$HOME\.claude\telegraph\names.log" -Tail 3`
    - Linux: `tail -n 3 ~/.claude/telegraph/names.log`
 
-   It's unverified whether the VS Code extension shows a hook's `systemMessage`. If it doesn't, `names.log` still answers the question: its last line with that window's folder is the session.
+   Then give a session a title with `/rename fu132 check` and send it a prompt. The title should become `<name> - fu132 check`, and the prompt should go through. That settles telegraph's other open check: whether a `sessionTitle` from `UserPromptSubmit` works without blocking the prompt.
 
-Done when, on all four machines:
-- a new session shows its name, or `names.log`'s last line names it with the right folder;
-- the session still knows its own name (`list_sessions` works from it);
-- mail sent to it from another machine still arrives through the prompt hook;
-- the Clients table in `docs/services/telegraph.md` records the new tag and the check.
+Done when:
+- a new session shows its name in every account, or `names.log`'s last line names it with the right folder;
+- a renamed session's title gets the name in front, and the prompt still goes through;
+- the session still knows its own name (`list_sessions` works from it), and mail from another machine still arrives through the prompt hook;
+- the two open checks are recorded in telegraph's `docs/design.md`, and the Clients table in `docs/services/telegraph.md` records `v0.2.0` and the checks.
 
 **133. Telegraph: sessions find overlapping work on their own.** This is design work, then repo work, in a session opened in `~/dev/projects/gitea/telegraph` under `ShreyasJenner`'s account (`laptop-2`, or another machine where that account has the clone). The Surface's `alice` key can't read the repo. No paste blocks yet. The outline, obstacles and phases are in FOLLOWUPS.md's entry 133. Page: `docs/services/telegraph.md`.
 1. **Read the telegraph repo first:** `AGENTS.md`, `GLOSSARY.md`, `docs/design.md`, `docs/v1-plan.md`, `client/telegraph-hook.sh` and `client/README.md`, and the server's `/v1/hooks/*` handlers and its store. Check the outline against them: what the hook already sends and how it parses JSON, how sessions and "online" are stored, how the mail frame is worded, and whether 132 has changed the `SessionStart` hook yet. Fill in details, and drop or narrow whatever the code makes unnecessary or harder than the outline assumes.
