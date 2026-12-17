@@ -11,7 +11,7 @@ Config:     C:\Program Files\Sunshine\config\sunshine.conf and apps.json; C:\Vir
 Depends on: Tailscale (unattended, owned by alice); the Virtual Display Driver (ROOT\DISPLAY\0000);
             QuickSync on the Iris Xe; ViGEmBus (the virtual Xbox 360 pad); AntiMicroX (its mapping);
             VoidLink - Extreme on phone (client)
-Verified:   2026-12-15 (the gamepad); 2026-11-29 (the rest)
+Verified:   2026-12-17 (cover art); 2026-12-15 (the gamepad); 2026-11-29 (the rest)
 ```
 
 ## What it's for
@@ -216,12 +216,12 @@ Since 2026-11-29 (follow-up 85 (h)), each wrapped VN has its own entry in `apps.
 **What the sync does:**
 - **Entries come from the shortcuts:** an entry is made for each Desktop shortcut that runs `ludusavi.exe wrap --name "<Title>" … -- "<exe>"`. It uses the shortcut's name, its exact command, and its Start in folder.
 - **Settings:** Elevated off, `auto-detach` and `wait-all` on, and `exit-timeout` 5.
-- **Cover art** (added to the repo's copy 2026-12-17; not yet installed on either laptop, follow-up 130):
-  - **What it uses:** a `cover.png` in the entry's folder (the shortcut's Start in) becomes the entry's `image-path`, the tile VoidLink shows. Use portrait art, 600×800.
-  - **PNG only:** the file must really be a PNG, checked by its first bytes. Anything else is reported and left out, because Sunshine shows only PNGs.
-  - **Changes:** adding, replacing or deleting `cover.png` shows up as an `update` on the next run.
-  - **Images set elsewhere:** an `image-path` that doesn't end in `cover.png`, such as one set by the web UI's **Find Cover**, is never touched.
-  - Whether VoidLink shows the art, and whether it caches the old tile, is Unverified.
+- **Cover art** (since 2026-12-17, follow-up 130; on the Surface, and on the Omen once 95's copy is done):
+  - **What it uses:** a `cover.png` in the entry's folder (the shortcut's Start in) becomes the entry's `image-path`, the tile VoidLink shows. Use portrait art, such as 600×900 grids from SteamGridDB.
+  - **PNG only:** the file must really be a PNG, checked by its first bytes. Anything else is reported and left out, because Sunshine shows only PNGs. A JPEG can be converted with `System.Drawing` (`[System.Drawing.Image]::FromFile(<jpg>).Save(<png>, [System.Drawing.Imaging.ImageFormat]::Png)`), as Monkeys' was.
+  - **Changes:** adding, replacing or deleting `cover.png` shows up as an `update` on the next run. Run the sync with `-Apply` after adding one: `addgame` only runs it for new shortcuts.
+  - **Images set elsewhere:** an `image-path` that doesn't end in `cover.png`, such as one set by the web UI's **Find Cover**, is never touched. Desktop and Steam Big Picture keep their stock images.
+  - **Installed 2026-12-17:** all six VNs (9-nine-Episode 1, Eternum, Monkeys, Symphonic Rain, Tsukihime, Your Turn To Die) got a 600×900 `cover.png`. The sync's backup is `apps.json.bak-20261217-143535`, and the script before it is `C:\Tools\ludusavi\sunshine-sync-apps.ps1.bak-20261217`. All six covers showed in VoidLink (user). Whether VoidLink needs a force-quit to drop a cached tile wasn't noted.
 - **Matching:** entries are matched by the Ludusavi title in their command, so an entry renamed in the web UI still matches. Entries that don't run `ludusavi wrap` are never touched.
 - **Changes:** a changed shortcut updates its entry. An entry whose shortcut is gone is listed as an orphan, and `-Prune` removes it.
 - **One game's entry:** `-Remove "<title>"` removes only the entries of that Ludusavi title, once no Desktop shortcut runs it, and adds or updates nothing. `removegame` uses it ([Syncthing § On the laptops](syncthing.md#on-the-laptops); added 2026-11-29). On 2026-11-30 it removed Hentai Prison's entry alone, with the backup `apps.json.bak-20261130-000739`.
