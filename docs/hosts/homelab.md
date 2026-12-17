@@ -179,6 +179,19 @@ Outside Docker, since 2026-11-13 (details on the [Kavita page](../services/kavit
 - **The repo's tools** (`make-cbz` and `epub-drop-sets` since 2026-11-23) are copied into `~/tools/` and linked into `~/.local/bin`.
 - **`mkvtoolnix`** (Debian's package, since 2026-11-22): `mkvmerge` and `mkvextract`, used to join a two-part episode and to read MKV subtitle headers.
 
+### Block output: `~/paste-out/`
+
+Since 2026-12-17 (follow-up 131), paste blocks write their output to `~/paste-out/`. All earlier output is there too:
+- **The 15 loose `*.txt` in `~`** (`fu123-*`, `gitea-runner-*`), listed in `paste-out/moved-from-home.txt`.
+- **All 387 files from `~/scripts-outputs/`.** The user had made that folder by hand and filed older output there (user, 2026-12-17). It's listed in `paste-out/moved-from-scripts-outputs.txt`, and the emptied folder was removed.
+
+So the output files (`fu*.txt`, `*-precheck.txt`, the `.bak-*`, `.tsv` and `.json` records…) that pages name as `~/…`, or that were in `~/scripts-outputs/`, are in `~/paste-out/` now. That includes the records follow-up 102 deletes, and the manifests that some undos read. The one other loose file, `gitea-runner-config-default.yaml`, went to `~/docker/gitea-runner/config-default.yaml` ([Gitea runner](../services/gitea-runner.md)), so `~` holds only folders. Verified 2026-12-17.
+
+Undo:
+- the loose files: `while IFS= read -r b; do mv -n -- "$HOME/paste-out/$b" ~/; done < ~/paste-out/moved-from-home.txt`
+- `scripts-outputs`: `mkdir -p ~/scripts-outputs; while IFS= read -r b; do mv -n -- "$HOME/paste-out/$b" ~/scripts-outputs/; done < ~/paste-out/moved-from-scripts-outputs.txt`
+- the runner's example config: `mv -n -- ~/docker/gitea-runner/config-default.yaml ~/gitea-runner-config-default.yaml`
+
 ## Gaps
 
 - Docker log rotation has been configured since 2026-10-28: `/etc/docker/daemon.json` sets `json-file` with `max-size 10m` and `max-file 3`. It applies only to containers created after it. The last uncapped ones (22) were recreated on 2026-11-15 (follow-up 15), and `docs/runbooks/loki-storage-check.sh` lists any that are left: none, verified 2026-11-15. The trigger was Loki's own debug log reaching 38 GB ([incident](../incidents/2026-10-28-loki-debug-logging-filled-disk.md)).

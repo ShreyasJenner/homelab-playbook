@@ -126,7 +126,7 @@ file -b "$d/cover.jpg"
 ```
 Then Quick scan in Navidrome. The folder name uses curly quotes and a non-ASCII hyphen: if `ls "$d"` fails, use `find /mnt/hdd-4tb/media/music/"A Silver Mt. Zion" -maxdepth 1 -type d`. The cleanup, once nothing is missed:
 ```bash
-rm -r ~/navidrome-fix-20261205; rm ~/covers-before-20261205.txt ~/covers-after-20261205.txt ~/cover-sizes-20261205.txt ~/audio-touched-20261205.txt
+rm -r ~/navidrome-fix-20261205; rm ~/paste-out/covers-before-20261205.txt ~/paste-out/covers-after-20261205.txt ~/paste-out/cover-sizes-20261205.txt ~/paste-out/audio-touched-20261205.txt
 ```
 
 **118. The wait script's lock on the Omen** (the Surface is done; as `alice`, not elevated). Push this repo and pull the Omen's clone first. Fill in the clone's path. The first output line also answers 121:
@@ -388,7 +388,7 @@ mkdir -p ~/paste-out; { sudo docker exec navidrome /app/navidrome --version; } 2
 ```
 Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_file.lyrics` is `[]`) and open the lyrics. If they show, mark 51 done and set the incident to resolved. No change, so no undo.
 
-**131. Block output into `paste-out`.** The Surface is done (both accounts, and the scripts recopied); the Omen gets the scripts with 95's copy.
+**131. Block output into `paste-out`.** The Surface is done (both accounts, and the scripts recopied), and so is homelab (`docs/hosts/homelab.md` § Block output). The Omen gets the scripts with 95's copy.
 
 1. **List, in each of the Omen's accounts** (`alice` and `guest`; not elevated, read-only apart from making the folder). It prints names, never contents:
    ```powershell
@@ -401,20 +401,16 @@ Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_
      Get-ChildItem -LiteralPath $HOME -File -Force | Where-Object { $move.FullName -notcontains $_.FullName -and $_.Name -notlike 'ntuser*' } | ForEach-Object { $_.Name }
    } 2>&1 | Tee-Object "$HOME\paste-out\fu131-2-list.txt"
    ```
-   And on each Linux host (homelab, `laptop-1`; on `laptop-1`, type `bash` first: the block passes `bash -n` and `dash -n`, but `zsh -n` wasn't run). The `KEEP` names are homelab's backup records that 100 and 102 delete by name:
+   And on `laptop-1` (type `bash` first: the block passes `bash -n` and `dash -n`, but `zsh -n` wasn't run):
    ```bash
    mkdir -p ~/paste-out; {
    echo "== $(whoami) on $(hostname)"
-   KEEP=' covers-before-20261205.txt covers-after-20261205.txt cover-sizes-20261205.txt audio-touched-20261205.txt '
-   find ~ -maxdepth 1 -type f -name '*.txt' ! -name '*.bak*' | sort | while IFS= read -r f; do
-     b=${f##*/}
-     case "$KEEP" in *" $b "*) echo "keep  $b" ;; *) echo "move  $b" ;; esac
-   done
+   find ~ -maxdepth 1 -type f -name '*.txt' ! -name '*.bak*' | sort | sed 's#.*/#move  #'
    echo '== staying: other loose files'
    find ~ -maxdepth 1 -type f ! -name '.*' \( ! -name '*.txt' -o -name '*.bak*' \) | sort | sed 's#.*/##'
    } 2>&1 | tee ~/paste-out/fu131-2-list.txt
    ```
-   Read the list before the move. Anything in "to move" (or `move`) that a page or a follow-up still needs in `~`: leave this account for now, and add its name to `KEEP` (Linux) or to a `-notlike` (Windows).
+   Read the list before the move. Anything in "to move" (or `move`) that a page or a follow-up still needs in `~`: leave this account for now, and add a `! -name` (Linux) or a `-notlike` (Windows) for it. A folder of older output made by hand, like homelab's `~/scripts-outputs/`, goes into `paste-out` too (the user wants one folder): list it, then move it as `docs/hosts/homelab.md` § Block output records.
 
 2. **Move** (same accounts and hosts). A file already in `paste-out` under the same name is skipped and named. Windows:
    ```powershell
@@ -433,12 +429,10 @@ Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_
    Linux:
    ```bash
    mkdir -p ~/paste-out; {
-   KEEP=' covers-before-20261205.txt covers-after-20261205.txt cover-sizes-20261205.txt audio-touched-20261205.txt '
    M="$HOME/paste-out/moved-from-home.txt"; C="$HOME/paste-out/.fu131-candidates"; n=0
    find ~ -maxdepth 1 -type f -name '*.txt' ! -name '*.bak*' | sort > "$C"
    while IFS= read -r f; do
      b=${f##*/}
-     case "$KEEP" in *" $b "*) continue ;; esac
      if [ -e "$HOME/paste-out/$b" ]; then echo "skipped, already in paste-out: $b"; continue; fi
      mv -n -- "$f" "$HOME/paste-out/" && echo "$b" >> "$M" && n=$((n + 1))
    done < "$C"
@@ -448,7 +442,7 @@ Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_
    ```
    Undo: `while IFS= read -r b; do mv -n -- "$HOME/paste-out/$b" ~/; done < ~/paste-out/moved-from-home.txt`
 
-   Want: "loose left" counts only the `*.bak*` text files (such as `ShreyasJenner`'s `user-path.bak-*.txt`), plus, on homelab, the six `KEEP` files. Record each machine on its host page, as `docs/hosts/surface.md` § alice's home folder does, then mark 131 done.
+   Want: "loose left" counts only the `*.bak*` text files (such as `ShreyasJenner`'s `user-path.bak-*.txt`). Record each machine on its host page, as `docs/hosts/surface.md` § alice's home folder does, then mark 131 done.
 
 ## 4. Side projects
 
