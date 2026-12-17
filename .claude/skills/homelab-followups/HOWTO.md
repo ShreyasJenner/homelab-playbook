@@ -575,3 +575,11 @@ Done when, on all four machines:
 - the session still knows its own name (`list_sessions` works from it);
 - mail sent to it from another machine still arrives through the prompt hook;
 - the Clients table in `docs/services/telegraph.md` records the new tag and the check.
+
+**133. Telegraph: sessions find overlapping work on their own.** This is design work, then repo work, in a session opened in `~/dev/projects/gitea/telegraph` under `ShreyasJenner`'s account (`laptop-2`, or another machine where that account has the clone). The Surface's `alice` key can't read the repo. No paste blocks yet. The outline, obstacles and phases are in FOLLOWUPS.md's entry 133. Page: `docs/services/telegraph.md`.
+1. **Read the telegraph repo first:** `AGENTS.md`, `GLOSSARY.md`, `docs/design.md`, `docs/v1-plan.md`, `client/telegraph-hook.sh` and `client/README.md`, and the server's `/v1/hooks/*` handlers and its store. Check the outline against them: what the hook already sends and how it parses JSON, how sessions and "online" are stored, how the mail frame is worded, and whether 132 has changed the `SessionStart` hook yet. Fill in details, and drop or narrow whatever the code makes unnecessary or harder than the outline assumes.
+2. **Settle the design with the user** (the `grilling` skill). At least: which phases to build; how a repo and a path are named across Windows and Linux; how the client gets `file_path` without sending file contents; when a lease is released and when it expires; what a session does when another one holds a claim.
+3. **Check the two unverified points** before relying on them: `PostToolUse` `additionalContext` in the VS Code extension, and whether a `Monitor` event wakes an idle session.
+4. **Write it down** in `docs/design.md` and a plan in the style of `docs/v1-plan.md`, then build test-first with that repo's `tdd` skill, one phase per tag. Deploying and recopying the hook follow 132's steps 4–6.
+
+Done when the chosen phases are released, deployed and checked across two machines: an edit to a file another session has touched produces a warning in that session, and no edit produces one otherwise.

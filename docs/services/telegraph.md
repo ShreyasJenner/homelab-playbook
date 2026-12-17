@@ -16,7 +16,7 @@ Verified:   2026-12-16 UTC (client on laptop-1; laptop-3 and desktop-pc the same
 
 ## What it's for
 
-It lets Claude Code sessions on the laptops send each other messages. A session gets a name such as `laptop-3-ab12` when it starts, can send mail to another session or to every session on a machine, and sees new mail on its next prompt. The design, the tools and the HTTP API are in the project's own `docs/design.md`. This page records only the deployment.
+It lets Claude Code sessions on the laptops send each other messages. A session gets a name such as `laptop-3-ab12` when it starts, can send mail to another session or to every session on a machine, and sees new mail on its next prompt. The design, the tools and the HTTP API are in the project's own `docs/design.md`. This page records only the deployment. Planned: sessions noticing on their own when another session is working on the same files or host files, through hooks and server-held claims (follow-up 133, not started).
 
 ## Why this one
 
