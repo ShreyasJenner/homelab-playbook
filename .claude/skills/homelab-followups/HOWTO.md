@@ -496,49 +496,99 @@ Done when:
    ```
    Then rerun the latest telegraph run (`gt run rerun <n> -R ShreyasJenner/telegraph` on `laptop-2`), and expect `test` to pass.
 
-**132. Show a session its telegraph name without asking Claude.** Steps 1–4 are done, and step 5 is done in the three Windows accounts. Left: step 5 on `laptop-1` and `laptop-2` (out of reach on 2026-12-17), then step 6 in every account. Page: `docs/services/telegraph.md`.
+**132. Show a session its telegraph name without asking Claude.** The server and the `v0.3.0` script are done in `desktop-pc` (`guest`). The `laptop-3` blocks were sent to `laptop-3-6sff` by telegraph mail (message 48). Left: `laptop-3` (both accounts), `laptop-1` and `laptop-2` (out of reach on 2026-12-17), then step 6 in each. Page: `docs/services/telegraph.md`.
 
-1–4. **Done (2026-12-17).** Telegraph `v0.2.0` (`a6dbf73`) is on Gitea, and the server runs it since 23:24 UTC. The `v0.1.0` image is kept as `telegraph-telegraph:v0.1.0`. The script's SHA-256 is `09b666c4e85a7aecd769e5ef8bf13a21e4bd9d2cc6e7750c2efc2d104d868dba`.
-5. **Recopy the hook script.** Done in `desktop-pc` (`guest`), `laptop-3` (`ShreyasJenner`, through AcctBridge) and `laptop-3` (`alice`, elevated, copied from `ShreyasJenner`'s). Left: `laptop-1` (`alice`) and `laptop-2` (`alice`). The block refuses to copy if the script is already `v0.2.0`, the clone fails, the script has CR bytes, its hash differs from the tag's blob or from the SHA-256 above, or today's backup already exists. On 2026-12-17 it passed `bash -n`, `dash -n` and `zsh -n` (zsh 5.9 unpacked in WSL on the Omen). It was also run under all three shells with a fake `HOME` and a local repo holding the `v0.2.0` script: it copied, then said "already v0.2.0", then stopped at an existing backup. Write `${tag}:client/…`, not `$tag:client/…`: zsh reads `:c` as a modifier and expands it to `v0.2.0lient/…`. `zsh -n` doesn't catch that.
-   ```bash
-   mkdir -p ~/paste-out; {
-   tag=v0.2.0; want=09b666c4e85a7aecd769e5ef8bf13a21e4bd9d2cc6e7750c2efc2d104d868dba
-   dst=$HOME/.claude/telegraph-hook.sh; bak=$dst.bak-$(date +%Y%m%d); tmp=$(mktemp -d)
-   echo "before: $(sha256sum "$dst" | cut -c1-12)"
-   if [ "$(sha256sum "$dst" | cut -d' ' -f1)" = "$want" ]; then
-     echo "already v0.2.0, nothing changed"
-   elif ! git -c core.autocrlf=false -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" git@gitea:ShreyasJenner/telegraph.git "$tmp/t"; then
-     echo "clone failed, nothing changed"
-   elif grep -q "$(printf '\r')" "$tmp/t/client/telegraph-hook.sh"; then
-     echo "CR bytes in the clone's script, nothing changed"
-   elif [ "$(git -C "$tmp/t" hash-object client/telegraph-hook.sh)" != "$(git -C "$tmp/t" rev-parse "${tag}:client/telegraph-hook.sh")" ]; then
-     echo "hash mismatch with the tag's blob, nothing changed"
-   elif [ "$(sha256sum "$tmp/t/client/telegraph-hook.sh" | cut -d' ' -f1)" != "$want" ]; then
-     echo "the clone's script isn't the expected v0.2.0 file, nothing changed"
-   elif [ -e "$bak" ]; then
-     echo "$bak exists, nothing changed"
-   else
-     cp -p "$dst" "$bak" && cp "$tmp/t/client/telegraph-hook.sh" "$dst" && ls -l "$dst" "$bak"
-     echo "old: $(sha256sum "$bak" | cut -c1-12)"
-     echo "new: $(sha256sum "$dst" | cut -c1-12)  matches v0.2.0: $([ "$(sha256sum "$dst" | cut -d' ' -f1)" = "$want" ] && echo yes || echo no)"
-   fi
-   rm -rf "$tmp"
-   } 2>&1 | tee ~/paste-out/fu132-5.txt
-   ```
-   Undo: `cp -p ~/.claude/telegraph-hook.sh.bak-YYYYMMDD ~/.claude/telegraph-hook.sh`
+1–4. **Done (2026-12-17).** The server runs telegraph `v0.2.0` (`a6dbf73`) since 23:24 UTC, and the old image is kept as `telegraph-telegraph:v0.1.0`. `v0.3.0` (`111e996`) changes only the hook script, so the server stays on `v0.2.0`.
+   - **`v0.2.0`:** the `systemMessage` `telegraph: <name>`, `names.log`, and `<name> - <title>` for a title the user set.
+   - **`v0.3.0`:** a session with no title of the user's gets `<name>` as its title, since the VS Code extension doesn't draw the `systemMessage` (user's choice, 2026-12-17).
+   - **Script SHA-256 at `v0.3.0`:** `ded8ff6dca9ebc67317b63a84ddd9d30af88a30556cbcb373175b25c970bf29a`.
+5. **Recopy the `v0.3.0` script.** Done in `desktop-pc` (`guest`). The three Windows accounts already got `v0.2.0` that day, with backups `.bak-20261217`, so these blocks back up to `.bak-YYYYMMDD-pre-v0.3.0`. Each block refuses to copy if the script is already `v0.3.0`, the clone fails, the script has CR bytes, its hash differs from the tag's blob or from the SHA-256 above, or the backup already exists. The PowerShell blocks parse in 5.1.
+   - `laptop-3` (`ShreyasJenner`), PowerShell 5.1, not elevated (or through AcctBridge, as for `v0.2.0`):
+     ```powershell
+     $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
+     $tag = 'v0.3.0'
+     $want = 'DED8FF6DCA9EBC67317B63A84DDD9D30AF88A30556CBCB373175B25C970BF29A'
+     $dst = "$HOME\.claude\telegraph-hook.sh"
+     $bak = "$dst.bak-" + (Get-Date -Format yyyyMMdd) + '-pre-v0.3.0'
+     $tmp = Join-Path $env:TEMP "fu132-telegraph"
+     'before: ' + (Get-FileHash $dst).Hash.Substring(0, 12)
+     if ((Get-FileHash $dst).Hash -eq $want) { 'already v0.3.0, nothing changed'; return }
+     if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+     git -c core.autocrlf=false -c advice.detachedHead=false clone --quiet --depth 1 --branch $tag git@gitea:ShreyasJenner/telegraph.git $tmp
+     if ($LASTEXITCODE -ne 0) { 'clone failed, nothing changed'; return }
+     $src = Join-Path $tmp 'client\telegraph-hook.sh'
+     $blob = git -C $tmp rev-parse "${tag}:client/telegraph-hook.sh"
+     $file = git -C $tmp hash-object 'client/telegraph-hook.sh'
+     if ([IO.File]::ReadAllBytes($src) -contains 13) { "CR bytes in $src, nothing changed"; return }
+     if ($blob -ne $file) { "hash mismatch ($file vs $blob), nothing changed"; return }
+     if ((Get-FileHash $src).Hash -ne $want) { "the clone's script isn't the expected v0.3.0 file, nothing changed"; return }
+     if (Test-Path $bak) { "$bak exists, nothing changed"; return }
+     Copy-Item $dst $bak
+     Copy-Item $src $dst
+     'old: ' + (Get-FileHash $bak).Hash.Substring(0, 12)
+     'new: ' + (Get-FileHash $dst).Hash.Substring(0, 12) + '  matches v0.3.0: ' + ((Get-FileHash $dst).Hash -eq $want)
+     Remove-Item -Recurse -Force $tmp
+     } 2>&1 | Tee-Object "$HOME\paste-out\fu132-7.txt"
+     ```
+     Undo: `Copy-Item "$HOME\.claude\telegraph-hook.sh.bak-YYYYMMDD-pre-v0.3.0" "$HOME\.claude\telegraph-hook.sh"`
+   - `laptop-3` (`alice`), PowerShell 5.1, **elevated**, after `ShreyasJenner`'s copy shows `True`. `alice`'s Gitea key can't read the repo, so this copies `ShreyasJenner`'s new copy once it hashes to `v0.3.0`:
+     ```powershell
+     $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
+     $want = 'DED8FF6DCA9EBC67317B63A84DDD9D30AF88A30556CBCB373175B25C970BF29A'
+     $src = 'C:\Users\ShreyasJenner\.claude\telegraph-hook.sh'
+     $dst = 'C:\Users\alice\.claude\telegraph-hook.sh'
+     $bak = "$dst.bak-" + (Get-Date -Format yyyyMMdd) + '-pre-v0.3.0'
+     'before: ' + (Get-FileHash $dst).Hash.Substring(0, 12)
+     if ((Get-FileHash $dst).Hash -eq $want) { 'already v0.3.0, nothing changed'; return }
+     if ((Get-FileHash $src).Hash -ne $want) { "ShreyasJenner's copy isn't v0.3.0, nothing changed"; return }
+     if (Test-Path $bak) { "$bak exists, nothing changed"; return }
+     Copy-Item $dst $bak
+     Copy-Item $src $dst
+     'old: ' + (Get-FileHash $bak).Hash.Substring(0, 12)
+     'new: ' + (Get-FileHash $dst).Hash.Substring(0, 12) + '  matches v0.3.0: ' + ((Get-FileHash $dst).Hash -eq $want)
+     } 2>&1 | Tee-Object "$HOME\paste-out\fu132-7-alice.txt"
+     ```
+     Undo (elevated): `Copy-Item 'C:\Users\alice\.claude\telegraph-hook.sh.bak-YYYYMMDD-pre-v0.3.0' 'C:\Users\alice\.claude\telegraph-hook.sh'`
+   - `laptop-1` (`alice`) and `laptop-2` (`alice`). These are still on `v0.1.0`, and go straight to `v0.3.0`. On 2026-12-17 the block passed `bash -n`, `dash -n` and `zsh -n` (zsh 5.9 unpacked in WSL on the Omen). It also ran under all three shells with a fake `HOME` and a local repo holding the `v0.3.0` script: it copied, then said "already v0.3.0", then stopped at an existing backup. It writes `${tag}:client/…`: zsh would expand an unbraced `$tag:client/…` to `v0.3.0lient/…` (see `AGENTS.md`).
+     ```bash
+     mkdir -p ~/paste-out; {
+     tag=v0.3.0; want=ded8ff6dca9ebc67317b63a84ddd9d30af88a30556cbcb373175b25c970bf29a
+     dst=$HOME/.claude/telegraph-hook.sh; bak=$dst.bak-$(date +%Y%m%d)-pre-v0.3.0; tmp=$(mktemp -d)
+     echo "before: $(sha256sum "$dst" | cut -c1-12)"
+     if [ "$(sha256sum "$dst" | cut -d' ' -f1)" = "$want" ]; then
+       echo "already v0.3.0, nothing changed"
+     elif ! git -c core.autocrlf=false -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" git@gitea:ShreyasJenner/telegraph.git "$tmp/t"; then
+       echo "clone failed, nothing changed"
+     elif grep -q "$(printf '\r')" "$tmp/t/client/telegraph-hook.sh"; then
+       echo "CR bytes in the clone's script, nothing changed"
+     elif [ "$(git -C "$tmp/t" hash-object client/telegraph-hook.sh)" != "$(git -C "$tmp/t" rev-parse "${tag}:client/telegraph-hook.sh")" ]; then
+       echo "hash mismatch with the tag's blob, nothing changed"
+     elif [ "$(sha256sum "$tmp/t/client/telegraph-hook.sh" | cut -d' ' -f1)" != "$want" ]; then
+       echo "the clone's script isn't the expected v0.3.0 file, nothing changed"
+     elif [ -e "$bak" ]; then
+       echo "$bak exists, nothing changed"
+     else
+       cp -p "$dst" "$bak" && cp "$tmp/t/client/telegraph-hook.sh" "$dst" && ls -l "$dst" "$bak"
+       echo "old: $(sha256sum "$bak" | cut -c1-12)"
+       echo "new: $(sha256sum "$dst" | cut -c1-12)  matches v0.3.0: $([ "$(sha256sum "$dst" | cut -d' ' -f1)" = "$want" ] && echo yes || echo no)"
+     fi
+     rm -rf "$tmp"
+     } 2>&1 | tee ~/paste-out/fu132-7.txt
+     ```
+     Undo: `cp -p ~/.claude/telegraph-hook.sh.bak-YYYYMMDD-pre-v0.3.0 ~/.claude/telegraph-hook.sh`
 
-   The clone URL `git@gitea:ShreyasJenner/telegraph.git` assumes the account's key can read the repo. If the clone fails, copy the script the way that machine got `v0.1.0` (Clients table on the page), and check its SHA-256 against `09b666c4…`.
-6. **Check** in each account: start a new session (a resumed one also counts), then read the log:
+     The clone URL `git@gitea:ShreyasJenner/telegraph.git` assumes the account's key can read the repo. If the clone fails, copy the script the way that machine got `v0.1.0` (Clients table on the page), and check its SHA-256 against `ded8ff6d…`.
+6. **Check** in each account: open a new Claude Code tab and send a short prompt. The tab's title should become `<name>` and stay that way. Then `/rename fu132 check`, send another prompt, and look for `<name> - fu132 check`. Then read the log:
    - Windows: `Get-Content "$HOME\.claude\telegraph\names.log" -Tail 3`
    - Linux: `tail -n 3 ~/.claude/telegraph/names.log`
 
-   Done: `alice` on `laptop-3` (2026-12-17). `names.log` is written, and both open checks are answered there. The VS Code extension doesn't draw the `systemMessage`. A `sessionTitle` from `UserPromptSubmit` works and doesn't block the prompt (`laptop-3-p06i - fu132 check`). Left: the `names.log` check in the other four accounts, which needs no rename test now. Also left: record both answers in telegraph's `docs/design.md` (a session with that repo, as `ShreyasJenner`), and ask the user whether, since VS Code doesn't show the `systemMessage`, the name should be shown another way (for example a `sessionTitle` of just `<name>` when the user hasn't set one, instead of the prefix-only titles the user chose on 2026-12-17).
+   **Done in `desktop-pc` (`guest`), 2026-12-17:** `desktop-pc-r6p2` became the tab's title and kept it, `/rename` gave `desktop-pc-r6p2 - fu132 check`, and `names.log` named it with the right folder. With `v0.2.0`, `alice`'s account wrote `names.log`, and the title prefix worked there. The VS Code extension draws no `systemMessage`.
 
 Done when:
-- `names.log`'s last line names a new session with the right folder in every account (the VS Code extension doesn't show the `systemMessage`, so it can't be the test);
+- in every account, a new session's title is its name after its first prompt, and `names.log`'s last line names it with the right folder;
 - a renamed session's title gets the name in front, and the prompt still goes through;
 - the session still knows its own name (`list_sessions` works from it), and mail from another machine still arrives through the prompt hook;
-- the two open checks are recorded in telegraph's `docs/design.md`, and the Clients table in `docs/services/telegraph.md` records `v0.2.0` and the checks.
+- the Clients table in `docs/services/telegraph.md` records `v0.3.0` and the checks in every account. Telegraph's open checks are all settled in its `docs/design.md` (2026-12-17).
 
 **133. Telegraph: sessions find overlapping work on their own.** This is design work, then repo work, in a session opened in `~/dev/projects/gitea/telegraph` under `ShreyasJenner`'s account (`laptop-2`, or another machine where that account has the clone). The Surface's `alice` key can't read the repo. No paste blocks yet. The outline, obstacles and phases are in FOLLOWUPS.md's entry 133. Page: `docs/services/telegraph.md`.
 1. **Read the telegraph repo first:** `AGENTS.md`, `GLOSSARY.md`, `docs/design.md`, `docs/v1-plan.md`, `client/telegraph-hook.sh` and `client/README.md`, and the server's `/v1/hooks/*` handlers and its store. Check the outline against them: what the hook already sends and how it parses JSON, how sessions and "online" are stored, how the mail frame is worded, and whether 132 has changed the `SessionStart` hook yet. Fill in details, and drop or narrow whatever the code makes unnecessary or harder than the outline assumes.
