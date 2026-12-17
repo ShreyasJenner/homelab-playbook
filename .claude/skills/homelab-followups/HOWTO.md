@@ -388,30 +388,9 @@ mkdir -p ~/paste-out; { sudo docker exec navidrome /app/navidrome --version; } 2
 ```
 Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_file.lyrics` is `[]`) and open the lyrics. If they show, mark 51 done and set the incident to resolved. No change, so no undo.
 
-**131. Block output into `paste-out`.** Pull the Surface's clone first.
+**131. Block output into `paste-out`.** The Surface is done (both accounts, and the scripts recopied); the Omen gets the scripts with 95's copy.
 
-1. **Recopy `addgame` and `removegame` on the Surface** (as `alice`, not elevated). It backs up each installed script to `.bak-<date>`, copies the clone's over it, and dry-runs both on Tsukihime to show where their transcripts land now:
-   ```powershell
-   $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
-     $repo = "$HOME\Desktop\dev\gitea\homeserver-repo\tools"
-     $t = 'C:\Tools\ludusavi'
-     foreach ($f in 'ludusavi-setup-games.ps1', 'ludusavi-remove-game.ps1') {
-       if (-not (Select-String -LiteralPath "$repo\$f" -SimpleMatch "'paste-out'" -Quiet)) { "STOPPED: $f in the clone has no paste-out yet: pull it first"; return }
-       $dst = "$t\$f"; $bak = "$dst.bak-$(Get-Date -Format yyyyMMdd)"
-       if (-not (Test-Path -LiteralPath $bak)) { Copy-Item -LiteralPath $dst -Destination $bak }
-       Copy-Item -LiteralPath "$repo\$f" -Destination $dst -Force
-       $r = (Get-FileHash -LiteralPath "$repo\$f").Hash; $i = (Get-FileHash -LiteralPath $dst).Hash
-       '{0}  installed {1}  repo {2}  match={3}' -f $f, $i.Substring(0, 12), $r.Substring(0, 12), ($r -eq $i)
-     }
-     '--- check: dry runs on Tsukihime, then the newest transcripts in paste-out'
-     powershell -NoProfile -ExecutionPolicy Bypass -File "$t\ludusavi-remove-game.ps1" "$HOME\Desktop\Tsukihime.lnk" 2>&1 | Select-String 'Title:' | ForEach-Object { $_.Line }
-     powershell -NoProfile -ExecutionPolicy Bypass -File "$t\ludusavi-setup-games.ps1" tsukiweb-public 2>&1 | Select-String 'Already set up' | ForEach-Object { $_.Line }
-     Get-ChildItem "$HOME\paste-out\removegame-*.txt", "$HOME\paste-out\ludusavi-setup-*.txt" | Sort-Object LastWriteTime | Select-Object -Last 2 | ForEach-Object { "$($_.LastWriteTime.ToString('s'))  $($_.Name)" }
-   } 2>&1 | Tee-Object "$HOME\paste-out\fu131-1-recopy.txt"
-   ```
-   Want: `match=True` twice, and one `removegame-…` and one `ludusavi-setup-…` transcript from just now. Undo: copy each `.bak-<date>` back over its script. The Omen gets the new copies with 95's block.
-
-2. **List, in each Windows account** (the Surface's `alice` and `ShreyasJenner`, the Omen's `alice` and `guest`; not elevated, read-only apart from making the folder). It prints names, never contents:
+1. **List, in each of the Omen's accounts** (`alice` and `guest`; not elevated, read-only apart from making the folder). It prints names, never contents:
    ```powershell
    $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
      "== $(whoami) on $env:COMPUTERNAME"
@@ -437,7 +416,7 @@ Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_
    ```
    Read the list before the move. Anything in "to move" (or `move`) that a page or a follow-up still needs in `~`: leave this account for now, and add its name to `KEEP` (Linux) or to a `-notlike` (Windows).
 
-3. **Move** (same accounts and hosts). A file already in `paste-out` under the same name is skipped and named. Windows:
+2. **Move** (same accounts and hosts). A file already in `paste-out` under the same name is skipped and named. Windows:
    ```powershell
    $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
      $d = "$HOME\paste-out"; $m = "$d\moved-from-home.txt"; $n = 0
@@ -469,7 +448,7 @@ Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_
    ```
    Undo: `while IFS= read -r b; do mv -n -- "$HOME/paste-out/$b" ~/; done < ~/paste-out/moved-from-home.txt`
 
-   Want: "loose left" counts only the `*.bak*` text files (such as `ShreyasJenner`'s `user-path.bak-*.txt`), plus, on homelab, the six `KEEP` files. Once every account is done, update `docs/hosts/surface.md` § alice's home folder (the `fu*.txt` it names are in `paste-out` now), and mark 131 done.
+   Want: "loose left" counts only the `*.bak*` text files (such as `ShreyasJenner`'s `user-path.bak-*.txt`), plus, on homelab, the six `KEEP` files. Record each machine on its host page, as `docs/hosts/surface.md` § alice's home folder does, then mark 131 done.
 
 ## 4. Side projects
 
