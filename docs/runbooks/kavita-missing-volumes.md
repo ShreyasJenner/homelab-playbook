@@ -11,7 +11,7 @@
 Run on homelab. Replace `<lib>` with the library's folder in the container (`/manga`, `/lns`, `/books`, `/wns`), `<host dir>` with the same folder on the host, `<library>` with its name in Kavita (`Classics`), and `<title>` with a word from the series.
 
 ```bash
-{
+mkdir -p ~/paste-out; {
 echo '--- files on the host and in the container'
 find '<host dir>' -type f -ipath '*<title>*' | wc -l
 sudo docker exec kavita find '<lib>' -type f -ipath '*<title>*' | wc -l
@@ -30,7 +30,7 @@ echo '--- scanner: a series bound to one folder, volumes removed'
 sudo sh -c "grep -h -E 'Volume cleanup|FolderPath to' $HOME/docker/kavita/config/logs/kavita*.log" | tail -20
 echo '--- EPUBs: collections left (book libraries)'
 epub-drop-sets --dry-run '<host dir>'
-} 2>&1 | tee ~/kavita-missing-check.txt
+} 2>&1 | tee ~/paste-out/kavita-missing-check.txt
 ```
 
 ## Likely causes

@@ -21,7 +21,7 @@ A procedure rather than a fix. Containers are updated with `~/docker/stacks.sh`,
 Versions and digests, read-only:
 
 ```bash
-{
+mkdir -p ~/paste-out; {
 for c in $(sudo docker ps --format '{{.Names}}'); do
   img=$(sudo docker inspect -f '{{.Image}}' "$c")
   echo "$c  $(sudo docker inspect -f '{{.Config.Image}}  {{index .Config.Labels "org.opencontainers.image.version"}}' "$c")  $(sudo docker image inspect -f '{{.Created}}' "$img" | cut -c1-10)"
@@ -29,7 +29,7 @@ done | sort | column -t
 for c in $(sudo docker ps --format '{{.Names}}'); do
   echo "$c  $(sudo docker inspect -f '{{.Config.Image}}' "$c")  $(sudo docker image inspect -f '{{join .RepoDigests " "}}' "$(sudo docker inspect -f '{{.Image}}' "$c")")"
 done | sort > ~/update-digests-before-$(date +%Y%m%d).txt
-} 2>&1 | tee ~/update-versions-$(date +%Y%m%d).txt
+} 2>&1 | tee ~/paste-out/update-versions-$(date +%Y%m%d).txt
 ```
 
 ## Run

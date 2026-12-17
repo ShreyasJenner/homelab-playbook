@@ -10,7 +10,7 @@ On the laptop, in the account the block was for (not elevated, read-only):
 
 ```powershell
 & {
-  Get-ChildItem "$HOME\<task>-*.txt" | Select-Object Name, Length, LastWriteTime
+  Get-ChildItem "$HOME\paste-out\<task>-*.txt", "$HOME\<task>-*.txt" -ErrorAction SilentlyContinue | Select-Object FullName, Length, LastWriteTime
   Get-ChildItem C:\ProgramData\AcctBridge\*\in\step.ps1, C:\ProgramData\AcctBridge\*\out\done.txt -ErrorAction SilentlyContinue | Select-Object FullName, LastWriteTime
 }
 ```
@@ -22,6 +22,7 @@ Then look at what the console printed when the block was pasted: the first red l
 1. **The block didn't parse.** PowerShell parses the whole `& { … }` before running any of it, so one error runs nothing. The console shows `Missing closing ')'`, `The string is missing the terminator: '@.` or similar. It happens with strings nested inside `"$( … )"` ([2026-12-10](../incidents/2026-12-10-paste-block-parse-error-ran-nothing.md)), and with a here-string whose closing `'@` or `"@` doesn't start its line after pasting ([2026-12-10](../incidents/2026-12-10-pasted-block-with-here-string-ran-nothing.md), not confirmed).
 2. **It ran in another account, or elevated as another account.** `$HOME` then points at that account's profile, and the file is there.
 3. **It's still running.** A block that calls `acctbridge-run.ps1` waits for the step, which can take minutes. The file exists, but it's still growing.
+4. **It's an older block.** Blocks written before 2026-12-17 write straight into `$HOME`, not `$HOME\paste-out`. The Check looks in both.
 
 ## Fix
 

@@ -40,7 +40,7 @@
            point at the old paths, and the folder is deleted anyway;
          - deletes the game folder for good, with rmdir (which doesn't follow junctions). This can't be
            undone: keep the installer or archive if you'll want the game again.
-  It writes a transcript to ~\removegame-<timestamp>.txt and prints undo lines for every step but the
+  It writes a transcript to ~\paste-out\removegame-<timestamp>.txt and prints undo lines for every step but the
   folder. Start menu folders an installer made are left behind, empty.
 
 .EXAMPLE
@@ -339,7 +339,9 @@ function Wait-SyncthingPush {
 
 # ---------- start ----------
 
-$log = Join-Path $HOME "removegame-$stamp.txt"
+$outDir = Join-Path $HOME 'paste-out'
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+$log = Join-Path $outDir "removegame-$stamp.txt"
 Start-Transcript -Path $log | Out-Null
 try {
   Write-Host ("Mode: " + $(if ($Apply) { 'APPLY (asks you to type delete before removing anything)' } else { 'dry run (no changes; add -Apply to make them)' }))

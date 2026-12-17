@@ -12,7 +12,7 @@ This is usually an album put together from several copies with different tags.
 On homelab, read-only. Set `A` to a word from the album and `R` to a word from its artist:
 
 ```bash
-{
+mkdir -p ~/paste-out; {
 A='take care'; R='drake'
 echo '--- navidrome version and grouping overrides'
 sudo docker exec navidrome /app/navidrome --version
@@ -21,7 +21,7 @@ echo '--- tags per file'
 sudo docker exec -e A="$A" -e R="$R" navidrome sh -c 'find /music -type f -ipath "*$R*$A*" \( -iname "*.flac" -o -iname "*.mp3" -o -iname "*.m4a" -o -iname "*.opus" \) | sort | while IFS= read -r f; do echo "== $f"; ffprobe -v error -show_entries format_tags -of flat "$f" | grep -iE "\.(album|album_?artist|disc|discnumber|track|date|musicbrainz_album_?id)="; done'
 echo '--- what navidrome grouped'
 sudo docker exec navidrome sqlite3 -readonly /data/navidrome.db "select album_id, disc_number, track_number, mbz_album_id, path from media_file where album like '%$A%' and album_artist like '%$R%' and missing=0 order by album_id, disc_number, track_number;"
-} 2>&1 | tee ~/navidrome-album-check.txt
+} 2>&1 | tee ~/paste-out/navidrome-album-check.txt
 ```
 
 To find every affected album in the library:

@@ -20,7 +20,7 @@ How Ludusavi decides (v0.31.0 `src/scan/preview.rs`, read 2026-12-02):
 On the laptop, as the account that plays the game, with the game closed. Answer the dialog first. Normal PowerShell, not elevated, read-only:
 
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   $l = 'C:\Tools\ludusavi\ludusavi.exe'; $g = '<Game>'
   'now UTC: ' + (Get-Date).ToUniversalTime().ToString('s')
   '--- newest backups'
@@ -31,7 +31,7 @@ On the laptop, as the account that plays the game, with the game closed. Answer 
     $t = try { (Get-Item -LiteralPath $_.Name -ErrorAction Stop).LastWriteTimeUtc.ToString('s') } catch { 'missing            ' }
     '{0}  {1,-9}  {2}{3}' -f $t, $_.Value.change, $_.Name, $(if ($_.Value.redirectedPath) { '  [redirected]' })
   } | Sort-Object -Descending
-} 2>&1 | Tee-Object "$HOME\ludusavi-prompt-check.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\ludusavi-prompt-check.txt"
 ```
 
 `<Game>` is the `--name` in the game's shortcut. Compare the newest live file's time with the newest backup's `when`. A live file newer than every backup is a session that was never backed up. `[redirected]` marks a game played from a second account ([Two accounts on a laptop](../services/syncthing.md#two-accounts-on-a-laptop)).

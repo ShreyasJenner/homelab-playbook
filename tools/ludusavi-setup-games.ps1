@@ -39,7 +39,7 @@
            played on one laptop: its backup at quit doesn't ask, so it can't warn that the other laptop's is newer.
 
   It warns about shortcuts that launch an exe of the same name from outside C:\Games (maybe an old copy).
-  It writes a transcript to ~\ludusavi-setup-<timestamp>.txt and prints undo lines at the end.
+  It writes a transcript to ~\paste-out\ludusavi-setup-<timestamp>.txt and prints undo lines at the end.
 
 .EXAMPLE
   addgame RimWorld
@@ -432,7 +432,9 @@ function Resolve-GameArgs([string[]]$Items) {
 
 # ---------- start ----------
 
-$log = Join-Path $HOME "ludusavi-setup-$stamp.txt"
+$outDir = Join-Path $HOME 'paste-out'
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+$log = Join-Path $outDir "ludusavi-setup-$stamp.txt"
 Start-Transcript -Path $log | Out-Null
 try {
   Write-Host ("Mode: " + $(if ($Apply) { 'APPLY (makes changes)' } else { 'dry run (no changes; add -Apply to make them)' }))

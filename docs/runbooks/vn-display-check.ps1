@@ -3,7 +3,7 @@
 # Run in Windows PowerShell 5.1 as the account that plays the game (alice), not elevated,
 # with the game closed:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File <this file> -Exe "C:\Games\<Title>\<game>.exe" |
-#     Tee-Object "$HOME\vn-display-check.txt"
+#     Tee-Object "$HOME\paste-out\vn-display-check.txt"   (the runbook's block creates the folder)
 # Then start the game from its wrapped Desktop shortcut, reproduce the problem (switch to full
 # screen, say), and quit from inside the game. The log stops when the game closes, or after -Minutes.
 # Keep this file ASCII: PowerShell 5.1 reads BOM-less UTF-8 as code page 932 on this laptop.

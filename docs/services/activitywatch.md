@@ -92,14 +92,14 @@ date,host,exe,vn,minutes
 **A VN's total from both laptops' files**, for a VNDB vote. Read-only, as alice. Set `$vn` to the `vn` column's value, and narrow `$from` and `$to` to one playthrough. Tested 2026-12-15: `A Clockwork Ley-Line The Borderline of Dusk: 0h 36m on 3 days, 2026-12-13 to 2026-12-15, from laptop-3`.
 
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   $vn = 'Symphonic Rain'; $from = '2026-11-01'; $to = '2099-12-31'
   $rows = @(Get-ChildItem "$HOME\playtime\totals-*.csv" | ForEach-Object { Import-Csv -LiteralPath $_.FullName } | Where-Object { $_.vn -eq $vn -and $_.date -ge $from -and $_.date -le $to })
   if ($rows.Count -eq 0) { "no rows for $vn"; return }
   $t = [int][math]::Round(($rows | ForEach-Object { [double]::Parse($_.minutes, [Globalization.CultureInfo]::InvariantCulture) } | Measure-Object -Sum).Sum)
   $d = @($rows | ForEach-Object { $_.date } | Sort-Object -Unique)
   '{0}: {1}h {2:00}m on {3} days, {4} to {5}, from {6}' -f $vn, [math]::Floor($t / 60), ($t % 60), $d.Count, $d[0], $d[-1], ((@($rows | ForEach-Object { $_.host }) | Sort-Object -Unique) -join ' + ')
-} 2>&1 | Tee-Object "$HOME\playtime-total.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\playtime-total.txt"
 ```
 
 ### `playtime`: the games and their time, both laptops
@@ -152,7 +152,7 @@ It changes nothing else. The tool lives in `C:\Tools\ludusavi`, like `removegame
 The dashboard at `http://localhost:5600` shows them. The block below prints today's active minutes per program, plus Firefox windows whose title matches `tsuki` or `localhost`: since the title filter that's the `Tsukihime` label, and before it the real titles. Read-only, as alice. For another period, change `$s` and `$e`.
 
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   $s = (Get-Date).Date.ToString('yyyy-MM-ddTHH:mm:sszzz'); $e = (Get-Date).Date.AddDays(1).ToString('yyyy-MM-ddTHH:mm:sszzz')
   function Get-AwTotals([string]$keys) {
     $q = @(
@@ -169,7 +169,7 @@ The dashboard at `http://localhost:5600` shows them. The block below prints toda
   Get-AwTotals '"app"' | Select-Object -First 15 | ForEach-Object { '{0,7:N1}  {1}' -f ($_.duration/60), $_.data.app }
   "== Firefox windows matching tsuki/localhost =="
   Get-AwTotals '"app", "title"' | Where-Object { $_.data.app -match 'firefox' -and $_.data.title -match 'tsuki|localhost' } | ForEach-Object { '{0,7:N1}  {1}' -f ($_.duration/60), $_.data.title }
-} 2>&1 | Tee-Object "$HOME\aw-totals.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\aw-totals.txt"
 ```
 
 ### One VN's lifetime total (for VNDB)
@@ -177,7 +177,7 @@ The dashboard at `http://localhost:5600` shows them. The block below prints toda
 Active time for one exe since the install, with the number of days played and the first and last day. Read-only, as alice. Set `$app` to the VN's exe, as in the totals above. To vote on a single run, narrow `$s` and `$e` to that run, so rereads aren't counted. Tested 2026-11-30: `SR_En.exe: 0h 06m active, on 1 days, 2026-11-30 to 2026-11-30`.
 
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   $app = 'SR_En.exe'
   $s = '2026-11-01T00:00:00+00:00'; $e = (Get-Date).AddDays(1).ToString('yyyy-MM-ddTHH:mm:sszzz')
   function Invoke-AwQuery([string[]]$q) {
@@ -195,7 +195,7 @@ Active time for one exe since the install, with the number of days played and th
   $t = [int][math]::Round(($ev | Measure-Object duration -Sum).Sum / 60)
   $days = @($ev | ForEach-Object { [DateTimeOffset]::Parse($_.timestamp).LocalDateTime.Date } | Sort-Object -Unique)
   "{0}: {1}h {2:00}m active, on {3} days, {4:yyyy-MM-dd} to {5:yyyy-MM-dd}" -f $app, [math]::Floor($t / 60), ($t % 60), $days.Count, $days[0], $days[-1]
-} 2>&1 | Tee-Object "$HOME\aw-vn-total.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\aw-vn-total.txt"
 ```
 
 What can make the number wrong:

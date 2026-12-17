@@ -13,7 +13,7 @@ Subtitles that are always a fixed amount early or late are a different problem: 
 Run on homelab right after reproducing it. Set `F` to the file's path on the host.
 
 ```bash
-{
+mkdir -p ~/paste-out; {
 F='<path to the video on the host>'
 D=~/docker/jellyfin/config
 L=$(ls -t $D/log/log_*.log | head -1)
@@ -29,7 +29,7 @@ echo '--- disk read of the file (page cache bypassed)'
 sudo dd if="$F" of=/dev/null bs=4M iflag=direct 2>&1 | tail -1
 echo '--- Subtitle Extract installed?'; ls $D/plugins
 echo "cached items: $(sudo find $D/data/subtitles -mindepth 2 -maxdepth 2 -type d | wc -l)"
-} 2>&1 | tee ~/subs-late-check.txt
+} 2>&1 | tee ~/paste-out/subs-late-check.txt
 ```
 
 - If the time from the playback start to `extraction completed` roughly equals the `dd` time, the subtitles waited for extraction (cause 1).

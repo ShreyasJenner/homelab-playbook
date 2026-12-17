@@ -12,7 +12,7 @@ Check each stack: its Caddy URL loads and its Kuma monitor stays green. When eve
 
 **112. Grants to groups and owners in the other laptop profiles.** Follow-up 111 found two kinds of opening in guest's profile on the Omen that an SID count misses: an entry of its own for `BUILTIN\Users` (Desktop had Modify), and objects owned by the other account, whose owner can rewrite their ACLs (incident `docs/incidents/2026-12-10-guest-desktop-open-to-alice.md`). Follow-up 55 checked only `guest`'s SID in `alice`'s profile. Scan three profiles: `alice`'s on the Omen (other account `guest`), and on the Surface both `alice`'s (other `ShreyasJenner`) and `ShreyasJenner`'s (other `alice`). Run the scan in each account on its own profile, unelevated, with `$other` set. It's read-only and prints only paths and entries. Save it as a `.ps1` file and run it with `& '<path>'`: pasting can break a long block (runbook `docs/runbooks/paste-block-ran-nothing.md`).
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   $other = '<other account>'
   "== $(whoami) on $env:COMPUTERNAME, profile $env:USERPROFILE, other account $other"
   $os = (New-Object Security.Principal.NTAccount $other).Translate([Security.Principal.SecurityIdentifier]).Value
@@ -42,7 +42,7 @@ Check each stack: its Caddy URL loads and its Kuma monitor stays green. When eve
     elseif ($_ -match ('\\' + [regex]::Escape($other) + '\s+(.+)$') -and $Matches[1] -ne '..') { $n++; if ($n -le 25) { "$cur | $($Matches[1])" } }
   }
   "owned by ${other}: $n"
-} 2>&1 | Tee-Object "$HOME\fu112-1-scan.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\fu112-1-scan.txt"
 ```
 Expected noise, left alone in 111: `AU`/`WD` on `AppData\Local\Packages\*\AC\…` (app containers), `BU` read on `AppData\Local\Microsoft\Windows\SFAP` and on a per-user VS Code install, and `WD` read on `.ssh\*.pub`. Anything else with write rights (`M`, `F`, `FA`, `GA`, `0x1301bf`), any entry for `$other`, and any object `$other` owns is an opening. The change is follow-up 111's block 6: elevated, `icacls <path> /save` backups of each folder plus a list of the owned paths, then `icacls <path> /remove:g *S-1-5-32-545` (Users), `*S-1-5-11` (Authenticated Users), `*S-1-1-0` (Everyone) or `*S-1-5-4` (INTERACTIVE), and `icacls <path> /setowner <account> /q` for each owned path. Ask before changing an app's own folder (Riot, Cheat Engine and the like). Check: as `$other`, unelevated, through AcctBridge or signed in, each path is "Access is denied", and the owner of the profile still reads it. Undo: `icacls <parent> /restore <backup> /c` from the folder's parent, and `/setowner <other account>` from the list.
 
@@ -80,7 +80,7 @@ Then, if the runner runs every script in `/etc/smartmontools/run.d/`, add one th
 
 **95. The fixed `addgame`, `removegame` and `sunshine-sync-apps.ps1` on the Omen** (the Surface is done; as `alice`, not elevated). Push this repo and pull the Omen's clone first. Fill in the clone's path. It backs up each installed script to `.bak-<date>`, copies the clone's over it, and dry-runs both tools on Tsukihime's shortcut:
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   $repo = "$HOME\<path to the clone>\homeserver-repo\tools"
   $t = 'C:\Tools\ludusavi'
   if (-not (Test-Path -LiteralPath "$repo\ludusavi-setup-games.ps1")) { "STOPPED: not found: $repo"; return }
@@ -96,13 +96,13 @@ Then, if the runner runs every script in `/etc/smartmontools/run.d/`, add one th
   '--- check: dry runs on Tsukihime (wraps its own script)'
   powershell -NoProfile -ExecutionPolicy Bypass -File "$t\ludusavi-remove-game.ps1" "$HOME\Desktop\Tsukihime.lnk" 2>&1 | Select-String 'Title:|isn''t in' | ForEach-Object { $_.Line }
   powershell -NoProfile -ExecutionPolicy Bypass -File "$t\ludusavi-setup-games.ps1" tsukiweb-public 2>&1 | Select-String 'Title:|Already set up|Create:' | ForEach-Object { $_.Line }
-} 2>&1 | Tee-Object "$HOME\fu95-5-omen.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\fu95-5-omen.txt"
 ```
 Want: `match=True` for each installed script, `Title:    tsukiweb-public (from the wrapped shortcut)` from `removegame`, and `Already set up` from `addgame`. Undo: copy each `.bak-<date>` back over its script. The new `sunshine-sync-apps.ps1` also brings cover art (130): afterwards, put a 600×900 `cover.png` in each VN's folder and run the sync with `-Apply` (`docs/services/sunshine.md` § One app per VN). `guest`'s RimWorld shortcut can only be checked from that account, because the Omen's AcctBridge runs the other way (`guest` → `alice`): there, `removegame` dry-run on `$HOME\Desktop\RimWorld.lnk` should say `RimWorld (from the wrapped shortcut)`.
 
 **96. Ludusavi upstream report.** Check first whether a release after v0.31.0 changed `is_downgraded_backup` (`src/scan/preview.rs`) or `ScannedFile::effective` (`src/scan/saves.rs`), and search the issues for "redirect downgrade". Repro, without touching real backups (any account, PowerShell):
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   $t = "$env:TEMP\ludusavi-repro"; New-Item -ItemType Directory -Force "$t\cfg", "$t\backup", "$t\game\Saves" | Out-Null
   # config.yaml in $t\cfg: backup.path and restore.path = $t\backup; a customGames entry "ReproGame" with file "$t/game/Saves/*";
   # a redirect, kind bidirectional, source "$t/game", target "C:/DoesNotExist/game"
@@ -110,19 +110,19 @@ Want: `match=True` for each installed script, `Title:    tsukiweb-public (from t
   C:\Tools\ludusavi\ludusavi.exe --config "$t\cfg" backup --force ReproGame
   Start-Sleep 2; Set-Content "$t\game\Saves\a.sav" 2
   C:\Tools\ludusavi\ludusavi.exe --config "$t\cfg" backup --ask-downgrade ReproGame   # expect: asks "backup is newer", though a.sav is newer
-} 2>&1 | Tee-Object "$HOME\fu95-repro.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\fu95-repro.txt"
 ```
 File it with the output, the version, and the two functions quoted. Delete `$env:TEMP\ludusavi-repro` afterwards.
 
 **102. A hand-found cover** (homelab, change). Upload the image to the server first (for example `scp cover.jpg homelab:~/`), then:
 ```bash
-{
+mkdir -p ~/paste-out; {
 d="/mnt/hdd-4tb/media/music/A Silver Mt. Zion/“This Is Our Punk‐Rock,” Thee Rusted Satellites Gather + Sing, (2003)"
 ls "$d" | grep -iE '^(cover|folder|front)\.' && echo 'STOP: a cover file already exists'
 file -b ~/cover.jpg | grep -q JPEG && install -m 644 ~/cover.jpg "$d/cover.jpg"
 file -b "$d/cover.jpg"
 # Undo: rm "$d/cover.jpg"
-} 2>&1 | tee ~/fu102-cover.txt
+} 2>&1 | tee ~/paste-out/fu102-cover.txt
 ```
 Then Quick scan in Navidrome. The folder name uses curly quotes and a non-ASCII hyphen: if `ls "$d"` fails, use `find /mnt/hdd-4tb/media/music/"A Silver Mt. Zion" -maxdepth 1 -type d`. The cleanup, once nothing is missed:
 ```bash
@@ -131,7 +131,7 @@ rm -r ~/navidrome-fix-20261205; rm ~/covers-before-20261205.txt ~/covers-after-2
 
 **118. The wait script's lock on the Omen** (the Surface is done; as `alice`, not elevated). Push this repo and pull the Omen's clone first. Fill in the clone's path. The first output line also answers 121:
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   $src = "$HOME\<path to the clone>\homeserver-repo\tools\ludusavi-wait-game.ps1"
   $dst = 'C:\Tools\ludusavi\ludusavi-wait-game.ps1'
   $bak = "$dst.bak-$(Get-Date -Format yyyyMMdd)"
@@ -143,7 +143,7 @@ rm -r ~/navidrome-fix-20261205; rm ~/covers-before-20261205.txt ~/covers-after-2
   "repo:      $((Get-FileHash -LiteralPath $src).Hash)"
   "installed: $((Get-FileHash -LiteralPath $dst).Hash)"
   "lock lines in the installed copy: $(@(Select-String -LiteralPath $dst -Pattern 'New-Object System.Threading.Mutex').Count)"
-} 2>&1 | Tee-Object "$HOME\fu118-5-omen.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\fu118-5-omen.txt"
 ```
 Want: the two hashes match, and 1 lock line. Undo: copy the `.bak-<date>` back over `ludusavi-wait-game.ps1`.
 
@@ -151,10 +151,10 @@ Then one real double launch, on either laptop, next time RimWorld is played (`Sh
 
 **121. Smart App Control on the Omen** (read-only, as `alice`, not elevated):
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   "state: $((Get-MpComputerStatus).SmartAppControlState)"
   Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-CodeIntegrity/Operational'; Id = 3076, 3077 } -MaxEvents 200 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match '\\Games\\' } | Select-Object -First 10 | ForEach-Object { "$($_.TimeCreated.ToString('s')) $($_.Id) $($_.Message)" }
-} 2>&1 | Tee-Object "$HOME\fu121-1-check.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\fu121-1-check.txt"
 ```
 `3077` is a block, and `3076` is one that Evaluation would have made. `Off`: nothing to do. `On` or `Eval`: the user decides whether to turn it off, in Windows Security → App & browser control → Smart App Control settings. Turning it back on is reported to work since the April 2026 updates, but wasn't tried.
 
@@ -162,16 +162,16 @@ Then one real double launch, on either laptop, next time RimWorld is played (`Sh
 
 **74. The Omen's Tailscale in unattended mode.** As `guest`, which owns tailscaled now:
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   & 'C:\Program Files\Tailscale\tailscale.exe' set --unattended
   & 'C:\Program Files\Tailscale\tailscale.exe' debug prefs | Select-String ForceDaemon
-} 2>&1 | Tee-Object "$HOME\fu74-unattended.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\fu74-unattended.txt"
 ```
 Pass: `"ForceDaemon": true`, and `ssh homelab true` works from both accounts with `guest` signed out (sign in only as `alice` after a restart). Don't expect `alice`'s `tailscale status` to work: on the Surface, unattended mode still answers a non-owner's CLI with `401 … server mode` (2026-11-26, `docs/services/tailscale.md`). Undo: `tailscale set --unattended=false`.
 
 **75. The 4 TB disk's read speed.** Read-only. Run it when the disk is otherwise idle. It reads 1 GiB at five offsets and at S02E01's own first block, and prints the SMART attributes that show wear. `smartctl` needs `smartmontools`, and USB enclosures need `-d sat`.
 ```bash
-{
+mkdir -p ~/paste-out; {
 DEV=$(findmnt -no SOURCE /mnt/hdd-4tb)
 SZ=$(( $(sudo blockdev --getsize64 "$DEV") / 4194304 ))   # size in 4 MiB blocks
 for pc in 1 25 50 75 95; do echo "$pc%: $(sudo dd if="$DEV" of=/dev/null bs=4M count=256 skip=$(( SZ * pc / 100 )) iflag=direct 2>&1 | tail -1)"; done
@@ -179,43 +179,43 @@ F=$(find /mnt/hdd-4tb/media/anime -path '*Ranma*' -name '*S02E01*' -type f | hea
 B=$(sudo filefrag -v -b4194304 "$F" | awk '$1=="0:"{gsub(/\.\./," ");print $4}')   # first physical 4 MiB block
 echo "file offset: $(sudo dd if="$DEV" of=/dev/null bs=4M count=256 skip="$B" iflag=direct 2>&1 | tail -1)"
 sudo smartctl -a -d sat /dev/$(lsblk -no PKNAME "$DEV") | grep -iE 'Model|Reallocated|Pending|Uncorrect|CRC|Power_On|Load_Cycle'
-} 2>&1 | tee ~/fu75-disk-speed.txt
+} 2>&1 | tee ~/paste-out/fu75-disk-speed.txt
 ```
 Pass: the outer offsets read at 75 MB/s or more, falling smoothly towards the inner ones, and the SMART counters (Reallocated, Pending, Uncorrectable) are 0. If the file's offset reads like its zone, it's geometry and nothing needs doing.
 
 **76. Jellyfin hardware transcoding.** Check first (read-only):
 ```bash
-{
+mkdir -p ~/paste-out; {
 sudo docker inspect jellyfin --format 'user={{.Config.User}}'
 grep -E '^(UID|GID)=' ~/docker/jellyfin/.env
 stat -c '%u:%g %n' ~/docker/jellyfin/config/data/subtitles ~/docker/jellyfin/config/log
 getent group render video
 sudo docker exec jellyfin /usr/lib/jellyfin-ffmpeg/vainfo --display drm --device /dev/dri/renderD128 2>&1 | head -3
-} 2>&1 | tee ~/fu76-1-check.txt
+} 2>&1 | tee ~/paste-out/fu76-1-check.txt
 ```
 `vainfo` should fail now, since the device isn't in the container. Then the change, after `cp -p docker-compose.yml docker-compose.yml.bak-YYYYMMDD`: add `devices: ["/dev/dri/renderD128:/dev/dri/renderD128"]` and `group_add: ["<render GID>"]` to the service, then `sudo docker compose up -d`. Run `vainfo` again (it should list the iHD driver), then select Intel QuickSync (QSV) in Dashboard → Playback → Transcoding with the codecs `vainfo` lists. Test: play something with burned-in subtitles in the browser and check that the new `FFmpeg.Transcode-*` log has `-hwaccel qsv` (or `vaapi`). Undo: restore the compose backup, `up -d`, and set acceleration back to None.
 
 **77. Re-link `bob-jellyfin`'s AniList account in Ani-Sync.** In the browser, as admin: Dashboard → Plugins → Ani-Sync. Pick the User, and set the provider dropdown to **AniList** (it starts on MyAnimeList). Press **Authorize** and open the link on a device with Tailscale connected. The link must start with `https://anilist.co/`. The person signs in with their own AniList account and approves the client. Ignore the "Success!" page, which shows even when linking fails, and press **Test Authentication**, which should show the AniList user name. Not around 02:30: the backup restart drops links not yet used. Afterwards, check that the User has an AniList token without printing it:
 ```bash
-{
+mkdir -p ~/paste-out; {
 sudo cat ~/docker/jellyfin/config/plugins/configurations/jellyfin-ani-sync.xml | sed 's/></>\n</g' | grep -o -E '<(UserId|Name)>[^<]*<|<AccessToken>[^<]*<' | sed -E 's/<AccessToken>([^<]*)</AccessToken: \1/' | awk '/^AccessToken: /{print "AccessToken: <hidden, " length($0)-13 " chars>"; next} {print}'
 sudo docker logs --since 1h jellyfin 2>&1 | grep -c 're-authenticate'
-} 2>&1 | tee ~/fu77-1-check.txt
+} 2>&1 | tee ~/paste-out/fu77-1-check.txt
 ```
 Each `UserId` should be followed by an `AniList` name and a token of about 1,000 characters. The count of `re-authenticate` lines should be 0 after a sync. Then add the next re-link date, a year on less a month, as a new follow-up.
 
 **83. Alert on failed subtitle extraction.** Manual check until the alert exists (read-only, last two days of logs):
 ```bash
-{
+mkdir -p ~/paste-out; {
 L=$(ls -t ~/docker/jellyfin/config/log/log_*.log | head -2)
 grep -h 'ffmpeg subtitle extraction failed' $L | grep -oE '/mnt/[^"\\]*\.(mkv|mp4|avi|m4v)' | sort -u | sed 's#^/mnt/hdd-4tb/media/##'
-} 2>&1 | tee ~/fu83-check.txt
+} 2>&1 | tee ~/paste-out/fu83-check.txt
 ```
 Each file listed: run the runbook's Check block (`docs/runbooks/subtitles-appear-late.md`) and look for cause 5. For the alert, follow 79's route (`docs/services/jellyfin.md`, Ani-Sync failure alert): first check that `sudo docker logs jellyfin 2>&1 | grep -c 'ffmpeg subtitle extraction failed'` finds the line in the container log, not only in `config/log/`. If it does, add a second check for it to `/usr/local/sbin/anisync-alert.sh` (it isn't a `jellyfin_ani_sync` line, so it needs its own `awk` rule before `!/jellyfin_ani_sync/`), or make a copy with its own state file. Update the repo copy, `docs/runbooks/anisync-alert.sh`, too.
 
 **86. Sunshine on the Omen.** Do follow-up 74 first if any away-from-home test is planned. Read-only hardware check, as `alice` on the Omen. Note that `ProductName` says "Windows 10" on Windows 11, so read `EditionID` and the build:
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
   "$($cv.EditionID) $($cv.DisplayVersion) build $($cv.CurrentBuild).$($cv.UBR)"
   Get-WinSystemLocale | Select-Object Name, LCID | Out-String
@@ -223,7 +223,7 @@ Each file listed: run the runbook's Check block (`docs/runbooks/subtitles-appear
   Get-PnpDevice -Class Monitor -PresentOnly | Select-Object FriendlyName, Status | Out-String
   pnputil /enum-devices /class Display
   winget list --accept-source-agreements | Select-String -Pattern 'Sunshine|Apollo|Vibepollo|Parsec|RustDesk|Virtual.?Display'
-} 2>&1 | Tee-Object "$HOME\fu86-1-hardware.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\fu86-1-hardware.txt"
 ```
 Then follow the Surface's steps on `docs/services/sunshine.md`:
 - **Install:** the MSI, with the hash checked against GitHub's asset digest.
@@ -237,10 +237,10 @@ Then check that ActivityWatch counts a streamed session (left over from follow-u
 
 **128. The last check: AntiMicroX after a restart** (the Surface, as `alice`). Use Start → Power → Restart, not Shut down or sleep, then sign in. AntiMicroX should be in the tray without being started by hand. Then, read-only and not elevated:
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   "Booted:     $((Get-CimInstance Win32_OperatingSystem).LastBootUpTime)"
   Get-Process antimicrox -ErrorAction SilentlyContinue | ForEach-Object { "AntiMicroX: started $($_.StartTime), $($_.Path)" }
-} 2>&1 | Tee-Object "$HOME\fu128-9-restart.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\fu128-9-restart.txt"
 ```
 AntiMicroX's start time should be within a minute or two of the sign-in, after the boot time. Then mark 128 done in `FOLLOWUPS.md`, and in `docs/services/sunshine.md` § AntiMicroX replace "untested after a restart" with the date.
 
@@ -295,10 +295,10 @@ sudo ./stacks.sh update nextcloud
 ```
 Then check:
 ```bash
-{
+mkdir -p ~/paste-out; {
 sudo docker exec -u www-data nextcloud_app php occ status | grep -E 'versionstring|maintenance|needsDbUpgrade'
 sudo docker exec nextcloud_app cat /etc/apache2/conf-enabled/zz-reqtimeout.conf
-} 2>&1 | tee ~/fu122-check.txt
+} 2>&1 | tee ~/paste-out/fu122-check.txt
 ```
 Check: `versionstring: 35.0.4` or later, both flags `false`, and `body=0` in the Apache line. Then run check 2 of `docs/runbooks/nextcloud-browser-upload-stops.md` (`none within 25s`), and upload a small folder while opening another one: everything lands in the first. Undo: Nextcloud can't be downgraded, so going back means restoring the stack from the nightly backup.
 
@@ -384,9 +384,92 @@ Run it from `navidrome-tag-audit.service` (`Type=oneshot`) and `navidrome-tag-au
 
 **51. Web-player lyrics from `.lrc`.** Nothing to run until upstream ships it. After a Navidrome update, check the version, then read that release's notes on [GitHub releases](https://github.com/navidrome/navidrome/releases) for "lyrics" (and whether PR #5733 is merged):
 ```bash
-{ sudo docker exec navidrome /app/navidrome --version; } 2>&1 | tee ~/nd-lyrics-51.txt
+mkdir -p ~/paste-out; { sudo docker exec navidrome /app/navidrome --version; } 2>&1 | tee ~/paste-out/nd-lyrics-51.txt
 ```
 Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_file.lyrics` is `[]`) and open the lyrics. If they show, mark 51 done and set the incident to resolved. No change, so no undo.
+
+**131. Block output into `paste-out`.** Pull the Surface's clone first.
+
+1. **Recopy `addgame` and `removegame` on the Surface** (as `alice`, not elevated). It backs up each installed script to `.bak-<date>`, copies the clone's over it, and dry-runs both on Tsukihime to show where their transcripts land now:
+   ```powershell
+   $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
+     $repo = "$HOME\Desktop\dev\gitea\homeserver-repo\tools"
+     $t = 'C:\Tools\ludusavi'
+     foreach ($f in 'ludusavi-setup-games.ps1', 'ludusavi-remove-game.ps1') {
+       if (-not (Select-String -LiteralPath "$repo\$f" -SimpleMatch "'paste-out'" -Quiet)) { "STOPPED: $f in the clone has no paste-out yet: pull it first"; return }
+       $dst = "$t\$f"; $bak = "$dst.bak-$(Get-Date -Format yyyyMMdd)"
+       if (-not (Test-Path -LiteralPath $bak)) { Copy-Item -LiteralPath $dst -Destination $bak }
+       Copy-Item -LiteralPath "$repo\$f" -Destination $dst -Force
+       $r = (Get-FileHash -LiteralPath "$repo\$f").Hash; $i = (Get-FileHash -LiteralPath $dst).Hash
+       '{0}  installed {1}  repo {2}  match={3}' -f $f, $i.Substring(0, 12), $r.Substring(0, 12), ($r -eq $i)
+     }
+     '--- check: dry runs on Tsukihime, then the newest transcripts in paste-out'
+     powershell -NoProfile -ExecutionPolicy Bypass -File "$t\ludusavi-remove-game.ps1" "$HOME\Desktop\Tsukihime.lnk" 2>&1 | Select-String 'Title:' | ForEach-Object { $_.Line }
+     powershell -NoProfile -ExecutionPolicy Bypass -File "$t\ludusavi-setup-games.ps1" tsukiweb-public 2>&1 | Select-String 'Already set up' | ForEach-Object { $_.Line }
+     Get-ChildItem "$HOME\paste-out\removegame-*.txt", "$HOME\paste-out\ludusavi-setup-*.txt" | Sort-Object LastWriteTime | Select-Object -Last 2 | ForEach-Object { "$($_.LastWriteTime.ToString('s'))  $($_.Name)" }
+   } 2>&1 | Tee-Object "$HOME\paste-out\fu131-1-recopy.txt"
+   ```
+   Want: `match=True` twice, and one `removegame-…` and one `ludusavi-setup-…` transcript from just now. Undo: copy each `.bak-<date>` back over its script. The Omen gets the new copies with 95's block.
+
+2. **List, in each Windows account** (the Surface's `alice` and `ShreyasJenner`, the Omen's `alice` and `guest`; not elevated, read-only apart from making the folder). It prints names, never contents:
+   ```powershell
+   $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
+     "== $(whoami) on $env:COMPUTERNAME"
+     $move = @(Get-ChildItem -LiteralPath $HOME -File -Filter *.txt | Where-Object { $_.Extension -eq '.txt' -and $_.Name -notlike '*.bak*' })
+     "== to move: $($move.Count)"
+     $move | Sort-Object Name | ForEach-Object { '{0,9}  {1:yyyy-MM-dd}  {2}' -f $_.Length, $_.LastWriteTime, $_.Name }
+     '== staying (other loose files; the registry hive left out)'
+     Get-ChildItem -LiteralPath $HOME -File -Force | Where-Object { $move.FullName -notcontains $_.FullName -and $_.Name -notlike 'ntuser*' } | ForEach-Object { $_.Name }
+   } 2>&1 | Tee-Object "$HOME\paste-out\fu131-2-list.txt"
+   ```
+   And on each Linux host (homelab, `laptop-1`; on `laptop-1`, type `bash` first: the block passes `bash -n` and `dash -n`, but `zsh -n` wasn't run). The `KEEP` names are homelab's backup records that 100 and 102 delete by name:
+   ```bash
+   mkdir -p ~/paste-out; {
+   echo "== $(whoami) on $(hostname)"
+   KEEP=' covers-before-20261205.txt covers-after-20261205.txt cover-sizes-20261205.txt audio-touched-20261205.txt '
+   find ~ -maxdepth 1 -type f -name '*.txt' ! -name '*.bak*' | sort | while IFS= read -r f; do
+     b=${f##*/}
+     case "$KEEP" in *" $b "*) echo "keep  $b" ;; *) echo "move  $b" ;; esac
+   done
+   echo '== staying: other loose files'
+   find ~ -maxdepth 1 -type f ! -name '.*' \( ! -name '*.txt' -o -name '*.bak*' \) | sort | sed 's#.*/##'
+   } 2>&1 | tee ~/paste-out/fu131-2-list.txt
+   ```
+   Read the list before the move. Anything in "to move" (or `move`) that a page or a follow-up still needs in `~`: leave this account for now, and add its name to `KEEP` (Linux) or to a `-notlike` (Windows).
+
+3. **Move** (same accounts and hosts). A file already in `paste-out` under the same name is skipped and named. Windows:
+   ```powershell
+   $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
+     $d = "$HOME\paste-out"; $m = "$d\moved-from-home.txt"; $n = 0
+     foreach ($f in @(Get-ChildItem -LiteralPath $HOME -File -Filter *.txt | Where-Object { $_.Extension -eq '.txt' -and $_.Name -notlike '*.bak*' })) {
+       if (Test-Path -LiteralPath "$d\$($f.Name)") { "skipped, already in paste-out: $($f.Name)"; continue }
+       Move-Item -LiteralPath $f.FullName -Destination $d
+       Add-Content -LiteralPath $m -Value $f.Name; $n++
+     }
+     "moved: $n; loose *.txt left in ${HOME}: $(@(Get-ChildItem -LiteralPath $HOME -File -Filter *.txt | Where-Object { $_.Extension -eq '.txt' }).Count)"
+   } 2>&1 | Tee-Object "$HOME\paste-out\fu131-3-move.txt"
+   ```
+   Undo: `Get-Content "$HOME\paste-out\moved-from-home.txt" | ForEach-Object { Move-Item -LiteralPath "$HOME\paste-out\$_" -Destination $HOME }`
+
+   Linux:
+   ```bash
+   mkdir -p ~/paste-out; {
+   KEEP=' covers-before-20261205.txt covers-after-20261205.txt cover-sizes-20261205.txt audio-touched-20261205.txt '
+   M="$HOME/paste-out/moved-from-home.txt"; C="$HOME/paste-out/.fu131-candidates"; n=0
+   find ~ -maxdepth 1 -type f -name '*.txt' ! -name '*.bak*' | sort > "$C"
+   while IFS= read -r f; do
+     b=${f##*/}
+     case "$KEEP" in *" $b "*) continue ;; esac
+     if [ -e "$HOME/paste-out/$b" ]; then echo "skipped, already in paste-out: $b"; continue; fi
+     mv -n -- "$f" "$HOME/paste-out/" && echo "$b" >> "$M" && n=$((n + 1))
+   done < "$C"
+   rm -f "$C"
+   echo "moved: $n; loose *.txt left: $(find ~ -maxdepth 1 -type f -name '*.txt' | wc -l)"
+   } 2>&1 | tee ~/paste-out/fu131-3-move.txt
+   ```
+   Undo: `while IFS= read -r b; do mv -n -- "$HOME/paste-out/$b" ~/; done < ~/paste-out/moved-from-home.txt`
+
+   Want: "loose left" counts only the `*.bak*` text files (such as `ShreyasJenner`'s `user-path.bak-*.txt`), plus, on homelab, the six `KEEP` files. Once every account is done, update `docs/hosts/surface.md` § alice's home folder (the `fu*.txt` it names are in `paste-out` now), and mark 131 done.
 
 ## 4. Side projects
 
@@ -417,25 +500,25 @@ Done when:
 
 1. **Read** the site block's opening line and the `handle`s, to check where the new block goes:
    ```bash
-   { cd ~/docker/caddy && grep -nE '^[^[:space:]#].*\{|handle|abort' Caddyfile; } 2>&1 | tee ~/fu129-1.txt
+   mkdir -p ~/paste-out; { cd ~/docker/caddy && grep -nE '^[^[:space:]#].*\{|handle|abort' Caddyfile; } 2>&1 | tee ~/paste-out/fu129-1.txt
    ```
 2. **Change** (Caddyfile backup, validate before reload). Named matchers in `handle` keep their order of appearance, so a `handle` placed first wins over the per-service ones. Adjust the `awk` pattern if step 1 shows a different site address than `*.example.com {`:
    ```bash
-   {
+   mkdir -p ~/paste-out; {
    cd ~/docker/caddy && cp -p Caddyfile Caddyfile.bak-YYYYMMDD-129
    awk '{print} /^\*\.example\.com \{/ && !done {print "\t@runner_jobs {\n\t\tremote_ip 172.16.0.0/24\n\t\tnot host gitea.example.com\n\t}\n\thandle @runner_jobs {\n\t\tabort\n\t}\n"; done=1}' Caddyfile.bak-YYYYMMDD-129 > Caddyfile
    diff Caddyfile.bak-YYYYMMDD-129 Caddyfile
    sudo docker exec caddy caddy validate --config /etc/caddy/Caddyfile && sudo docker exec caddy caddy reload --config /etc/caddy/Caddyfile && echo RELOADED
-   } 2>&1 | tee ~/fu129-2.txt
+   } 2>&1 | tee ~/paste-out/fu129-2.txt
    ```
    Undo: `cd ~/docker/caddy && cp -p Caddyfile.bak-YYYYMMDD-129 Caddyfile && sudo docker exec caddy caddy reload --config /etc/caddy/Caddyfile`
 3. **Check** from the runner's network: Gitea answers, another host is cut off (`wget` reports an error or an empty reply), and the tailnet still gets both:
    ```bash
-   {
+   mkdir -p ~/paste-out; {
    for u in https://gitea.example.com/api/healthz https://journal.example.com/; do echo "--- $u"
      sudo docker run --rm --network gitea-runner_default --entrypoint sh gitea/runner:6.2.0-dind -c "wget -qO /tmp/o -T 10 $u; echo exit \$?; head -c 120 /tmp/o; echo"
    done
    curl -sS -o /dev/null -w 'host journal: %{http_code}\n' https://journal.example.com/
-   } 2>&1 | tee ~/fu129-3.txt
+   } 2>&1 | tee ~/paste-out/fu129-3.txt
    ```
    Then rerun the latest telegraph run (`gt run rerun <n> -R ShreyasJenner/telegraph` on `laptop-2`), and expect `test` to pass.

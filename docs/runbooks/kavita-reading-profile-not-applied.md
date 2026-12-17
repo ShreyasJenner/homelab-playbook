@@ -10,7 +10,7 @@
 Run on homelab. It opens `kavita.db` read-only. Replace `<title>` with a word from the series name, in lower case.
 
 ```bash
-{
+mkdir -p ~/paste-out; {
 sudo python3 - "$HOME/docker/kavita/config/kavita.db" '<title>' <<'EOF'
 import sys, sqlite3, json
 db = sqlite3.connect('file:%s?mode=ro' % sys.argv[1], uri=True)
@@ -28,7 +28,7 @@ for p in db.execute('SELECT * FROM AppUserReadingProfiles'):
 print('--- devices: id | name | last seen (UTC) | active')
 for r in db.execute('SELECT Id, FriendlyName, LastSeenUtc, IsActive FROM ClientDevice'): print(' | '.join(str(x) for x in r))
 EOF
-} 2>&1 | tee ~/kavita-profile-check.txt
+} 2>&1 | tee ~/paste-out/kavita-profile-check.txt
 ```
 
 The device in use is the active one with the latest Last Seen. Last Seen is in UTC, and the UI shows local time.

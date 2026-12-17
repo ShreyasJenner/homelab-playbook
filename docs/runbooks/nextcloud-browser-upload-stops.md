@@ -9,7 +9,7 @@ A large file uploaded in the web UI stops partway and never shows up in its fold
 **1. How did each upload end?** One line per big upload. The log starts when the container was last recreated.
 
 ```bash
-{
+mkdir -p ~/paste-out; {
 sudo docker logs nextcloud_app 2>/dev/null | awk '
 $7 ~ /^\/remote.php\/dav\/uploads\/.*web-file-upload-/ {
   split($7, a, "/"); id = substr(a[6], 17, 8); m = substr($6, 2); t = substr($4, 14)
@@ -21,7 +21,7 @@ $7 ~ /^\/remote.php\/dav\/uploads\/.*web-file-upload-/ {
   if (m == "DELETE") del[id] = $9
 }
 END { for (i = 1; i <= n; i++) { d = order[i]; printf "%s -> %s %s  ok=%d bad=[%s] started_together=%d  %s\n", first[d], last[d], d, ok[d], bad[d], tog[d], (mv[d] ~ /^2/ ? "FINISHED" : (del[d] ? "STOPPED" : "unfinished")) } }'
-} 2>&1 | tee ~/nc-upload-check.txt
+} 2>&1 | tee ~/paste-out/nc-upload-check.txt
 ```
 
 `STOPPED` about 10 seconds after the start, with several `400`s, points to cause 1. A click on the X also shows as `STOPPED` with `400`s, but at any time.
@@ -29,14 +29,14 @@ END { for (i = 1; i <= n; i++) { d = order[i]; printf "%s -> %s %s  ok=%d bad=[%
 **2. Does Apache cut off a slow body?** This sends a request whose body never comes.
 
 ```bash
-{
+mkdir -p ~/paste-out; {
 sudo docker exec nextcloud_app cat /etc/apache2/conf-enabled/zz-reqtimeout.conf
 if exec 3<>/dev/tcp/127.0.0.1/8080; then
   printf 'POST /status.php HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/octet-stream\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n' >&3
   SECONDS=0; r=; read -r -t 25 r <&3; echo "answer after ${SECONDS}s: ${r:-none within 25s}"
   exec 3>&-
 fi
-} 2>&1 | tee ~/nc-upload-timeout.txt
+} 2>&1 | tee ~/paste-out/nc-upload-timeout.txt
 ```
 
 `none within 25s` is right. An answer after 10 s means the limit is back.
@@ -44,10 +44,10 @@ fi
 **3. Did it leave anything on the disk?**
 
 ```bash
-{
+mkdir -p ~/paste-out; {
 sudo docker exec nextcloud_app sh -c 'du -sh /var/www/html/data/*/uploads'
 sudo docker exec nextcloud_app find /var/www/html/data /mnt -path '*/appdata_*' -prune -o -type f -name '*.ocTransferId*.part' -printf '%s bytes %p\n'
-} 2>&1 | tee ~/nc-upload-leftovers.txt
+} 2>&1 | tee ~/paste-out/nc-upload-leftovers.txt
 ```
 
 `4.0K` per account and no `.part` files means nothing is left. A cancelled **folder** upload does keep its finished files, in the destination folder itself.

@@ -18,9 +18,9 @@ During a Sunshine stream, the VN draws on the virtual display at 1920×1080 and 
 On the Surface, in Windows PowerShell 5.1 as `alice`, not elevated, with the game closed. Set the exe path, which is the last argument in the game's wrapped Desktop shortcut:
 
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\Desktop\dev\gitea\homeserver-repo\docs\runbooks\vn-display-check.ps1" -Exe 'C:\Games\<Title>\<game>.exe'
-} 2>&1 | Tee-Object "$HOME\vn-display-check.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\vn-display-check.txt"
 ```
 
 [`vn-display-check.ps1`](vn-display-check.ps1) is read-only. It prints:
@@ -55,12 +55,12 @@ How to read the log:
 
 - **Causes 1 and 2: give the exe `HIGHDPIAWARE`,** in alice's `HKCU`. Back up first. A value PCA already wrote (cause 3) does the same job, so leave it.
   ```powershell
-  & {
+  $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
     reg export 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' "$HOME\AppCompatFlags-Layers.bak-$(Get-Date -Format yyyyMMdd).reg" /y
     $exe = 'C:\Games\<Title>\<game>.exe'
     Set-ItemProperty 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' -Name $exe -Value '~ HIGHDPIAWARE'
     (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers').$exe
-  } 2>&1 | Tee-Object "$HOME\vn-display-fix.txt"
+  } 2>&1 | Tee-Object "$HOME\paste-out\vn-display-fix.txt"
   ```
   - **Target state:** the last line prints `~ HIGHDPIAWARE`, and a rerun of the check logs `awareness 2` with window DPI equal to monitor DPI.
   - **Undo:** `Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' -Name '<exe path>'`, or `reg import` the backup.

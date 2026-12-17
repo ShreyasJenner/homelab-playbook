@@ -47,7 +47,7 @@ Links:
 
 You can't reach the hosts; the user runs every command and pastes the output back.
 
-- One block per step, wrapped in `{ … } 2>&1 | tee ~/<task>-<step>.txt`. On a laptop's Windows, blocks are PowerShell 5.1: `& { … } 2>&1 | Tee-Object "$HOME\<task>-<step>.txt"`, with "elevated" stated when a block needs it. Keep checks read-only. A change goes in its own block.
+- One block per step, wrapped in `mkdir -p ~/paste-out; { … } 2>&1 | tee ~/paste-out/<task>-<step>.txt`. On a laptop's Windows, blocks are PowerShell 5.1: `$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & { … } 2>&1 | Tee-Object "$HOME\paste-out\<task>-<step>.txt"`, with "elevated" stated when a block needs it. The folder is made on the block's opening line, so a block that fails to parse leaves nothing behind. Transcripts that scripts in `tools/` write go in the same folder. Keep checks read-only. A change goes in its own block.
 - Parse every PowerShell block before handing it over. Pass its text, in a single-quoted here-string, to `[System.Management.Automation.Language.Parser]::ParseInput` in Windows PowerShell 5.1 (`powershell.exe`, the blocks' parser). It runs nothing. Hand the block over once it reports no errors. A block that fails to parse runs nothing at all ([incident](docs/incidents/2026-12-10-paste-block-parse-error-ran-nothing.md)).
 - On `laptop-1`, Konsole runs zsh, though the login shell is bash. Write its blocks to run in both shells, with `stty -echo; IFS= read -r` for a secret prompt. Hand a block over once `bash -n` and `zsh -n` both pass ([incident](docs/incidents/2026-12-15-laptop-1-paste-block-read-p-in-zsh.md)).
 - Put `sudo` before every `docker` command.

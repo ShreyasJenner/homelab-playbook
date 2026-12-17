@@ -15,19 +15,19 @@ One of:
 On the client, as the account that failed. Windows PowerShell:
 
 ```powershell
-& {
+$null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
   $env:COMPUTERNAME; whoami; $HOME
   Test-Path "$HOME\.ssh\config"
   ssh -G homelab | Select-String -Pattern '^(hostname|port|user|identityfile) '
   (Get-Command ssh -All).Source
   Test-NetConnection homelab.tail0000.ts.net -Port 2207 | Select-Object RemoteAddress,TcpTestSucceeded
-} 2>&1 | Tee-Object "$HOME\ssh-check.txt"
+} 2>&1 | Tee-Object "$HOME\paste-out\ssh-check.txt"
 ```
 
 Linux (use the alias that device has, such as `homeserver` on the Surface's Linux):
 
 ```bash
-{ hostname; whoami; ssh -G homeserver | grep -E '^(hostname|port|user|identityfile) '; nc -zv homelab.tail0000.ts.net 2207; } 2>&1 | tee ~/ssh-check.txt
+mkdir -p ~/paste-out; { hostname; whoami; ssh -G homeserver | grep -E '^(hostname|port|user|identityfile) '; nc -zv homelab.tail0000.ts.net 2207; } 2>&1 | tee ~/paste-out/ssh-check.txt
 ```
 
 Then `ssh -v -o BatchMode=yes <alias> true` shows which keys were offered and how far it got.

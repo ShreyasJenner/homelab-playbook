@@ -9,12 +9,12 @@
 Run on homelab. Replace `<app>` and `<folder>` with the container and the media folder as the container sees it, for example `kavita` and `/manga`.
 
 ```bash
-{
+mkdir -p ~/paste-out; {
 echo '--- links dangling inside the container'; sudo docker exec <app> find <folder> -xtype l
 echo '--- the same links on the host (control)'; find /mnt/hdd-4tb/media -xtype l
 echo '--- link targets'; find /mnt/hdd-4tb/media -type l -printf '%p -> %l\n' | head -20
 echo '--- unreadable files as 1000'; sudo docker exec -u 1000:1000 <app> find <folder> -type f ! -readable | head
-} 2>&1 | tee ~/media-missing-check.txt
+} 2>&1 | tee ~/paste-out/media-missing-check.txt
 ```
 
 ## Likely causes
