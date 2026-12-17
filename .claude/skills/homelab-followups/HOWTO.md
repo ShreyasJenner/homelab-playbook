@@ -496,59 +496,13 @@ Done when:
    ```
    Then rerun the latest telegraph run (`gt run rerun <n> -R ShreyasJenner/telegraph` on `laptop-2`), and expect `test` to pass.
 
-**132. Show a session its telegraph name without asking Claude.** The server and the `v0.3.0` script are done in `desktop-pc` (`guest`). The `laptop-3` blocks were sent to `laptop-3-6sff` by telegraph mail (message 48). Left: `laptop-3` (both accounts), `laptop-1` and `laptop-2` (out of reach on 2026-12-17), then step 6 in each. Page: `docs/services/telegraph.md`.
+**132. Show a session its telegraph name without asking Claude.** The server and the `v0.3.0` script are done in the three Windows accounts, and step 6 passed in `desktop-pc` (`guest`) and `laptop-3` (`alice`). Left: `laptop-1` and `laptop-2` (out of reach on 2026-12-17), then step 6 there and in `laptop-3` (`ShreyasJenner`). Page: `docs/services/telegraph.md`.
 
 1–4. **Done (2026-12-17).** The server runs telegraph `v0.2.0` (`a6dbf73`) since 23:24 UTC, and the old image is kept as `telegraph-telegraph:v0.1.0`. `v0.3.0` (`111e996`) changes only the hook script, so the server stays on `v0.2.0`.
    - **`v0.2.0`:** the `systemMessage` `telegraph: <name>`, `names.log`, and `<name> - <title>` for a title the user set.
    - **`v0.3.0`:** a session with no title of the user's gets `<name>` as its title, since the VS Code extension doesn't draw the `systemMessage` (user's choice, 2026-12-17).
    - **Script SHA-256 at `v0.3.0`:** `ded8ff6dca9ebc67317b63a84ddd9d30af88a30556cbcb373175b25c970bf29a`.
-5. **Recopy the `v0.3.0` script.** Done in `desktop-pc` (`guest`). The three Windows accounts already got `v0.2.0` that day, with backups `.bak-20261217`, so these blocks back up to `.bak-YYYYMMDD-pre-v0.3.0`. Each block refuses to copy if the script is already `v0.3.0`, the clone fails, the script has CR bytes, its hash differs from the tag's blob or from the SHA-256 above, or the backup already exists. The PowerShell blocks parse in 5.1.
-   - `laptop-3` (`ShreyasJenner`), PowerShell 5.1, not elevated (or through AcctBridge, as for `v0.2.0`):
-     ```powershell
-     $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
-     $tag = 'v0.3.0'
-     $want = 'DED8FF6DCA9EBC67317B63A84DDD9D30AF88A30556CBCB373175B25C970BF29A'
-     $dst = "$HOME\.claude\telegraph-hook.sh"
-     $bak = "$dst.bak-" + (Get-Date -Format yyyyMMdd) + '-pre-v0.3.0'
-     $tmp = Join-Path $env:TEMP "fu132-telegraph"
-     'before: ' + (Get-FileHash $dst).Hash.Substring(0, 12)
-     if ((Get-FileHash $dst).Hash -eq $want) { 'already v0.3.0, nothing changed'; return }
-     if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
-     git -c core.autocrlf=false -c advice.detachedHead=false clone --quiet --depth 1 --branch $tag git@gitea:ShreyasJenner/telegraph.git $tmp
-     if ($LASTEXITCODE -ne 0) { 'clone failed, nothing changed'; return }
-     $src = Join-Path $tmp 'client\telegraph-hook.sh'
-     $blob = git -C $tmp rev-parse "${tag}:client/telegraph-hook.sh"
-     $file = git -C $tmp hash-object 'client/telegraph-hook.sh'
-     if ([IO.File]::ReadAllBytes($src) -contains 13) { "CR bytes in $src, nothing changed"; return }
-     if ($blob -ne $file) { "hash mismatch ($file vs $blob), nothing changed"; return }
-     if ((Get-FileHash $src).Hash -ne $want) { "the clone's script isn't the expected v0.3.0 file, nothing changed"; return }
-     if (Test-Path $bak) { "$bak exists, nothing changed"; return }
-     Copy-Item $dst $bak
-     Copy-Item $src $dst
-     'old: ' + (Get-FileHash $bak).Hash.Substring(0, 12)
-     'new: ' + (Get-FileHash $dst).Hash.Substring(0, 12) + '  matches v0.3.0: ' + ((Get-FileHash $dst).Hash -eq $want)
-     Remove-Item -Recurse -Force $tmp
-     } 2>&1 | Tee-Object "$HOME\paste-out\fu132-7.txt"
-     ```
-     Undo: `Copy-Item "$HOME\.claude\telegraph-hook.sh.bak-YYYYMMDD-pre-v0.3.0" "$HOME\.claude\telegraph-hook.sh"`
-   - `laptop-3` (`alice`), PowerShell 5.1, **elevated**, after `ShreyasJenner`'s copy shows `True`. `alice`'s Gitea key can't read the repo, so this copies `ShreyasJenner`'s new copy once it hashes to `v0.3.0`:
-     ```powershell
-     $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
-     $want = 'DED8FF6DCA9EBC67317B63A84DDD9D30AF88A30556CBCB373175B25C970BF29A'
-     $src = 'C:\Users\ShreyasJenner\.claude\telegraph-hook.sh'
-     $dst = 'C:\Users\alice\.claude\telegraph-hook.sh'
-     $bak = "$dst.bak-" + (Get-Date -Format yyyyMMdd) + '-pre-v0.3.0'
-     'before: ' + (Get-FileHash $dst).Hash.Substring(0, 12)
-     if ((Get-FileHash $dst).Hash -eq $want) { 'already v0.3.0, nothing changed'; return }
-     if ((Get-FileHash $src).Hash -ne $want) { "ShreyasJenner's copy isn't v0.3.0, nothing changed"; return }
-     if (Test-Path $bak) { "$bak exists, nothing changed"; return }
-     Copy-Item $dst $bak
-     Copy-Item $src $dst
-     'old: ' + (Get-FileHash $bak).Hash.Substring(0, 12)
-     'new: ' + (Get-FileHash $dst).Hash.Substring(0, 12) + '  matches v0.3.0: ' + ((Get-FileHash $dst).Hash -eq $want)
-     } 2>&1 | Tee-Object "$HOME\paste-out\fu132-7-alice.txt"
-     ```
-     Undo (elevated): `Copy-Item 'C:\Users\alice\.claude\telegraph-hook.sh.bak-YYYYMMDD-pre-v0.3.0' 'C:\Users\alice\.claude\telegraph-hook.sh'`
+5. **Recopy the `v0.3.0` script.** Done in the three Windows accounts on 2026-12-17, with backups `.bak-20261217-pre-v0.3.0`: `desktop-pc` (`guest`), `laptop-3` (`ShreyasJenner`, through AcctBridge) and `laptop-3` (`alice`, elevated, copied from `ShreyasJenner`'s). Left: the block below. It refuses to copy if the script is already `v0.3.0`, the clone fails, the script has CR bytes, its hash differs from the tag's blob or from the SHA-256 above, or the backup already exists.
    - `laptop-1` (`alice`) and `laptop-2` (`alice`). These are still on `v0.1.0`, and go straight to `v0.3.0`. On 2026-12-17 the block passed `bash -n`, `dash -n` and `zsh -n` (zsh 5.9 unpacked in WSL on the Omen). It also ran under all three shells with a fake `HOME` and a local repo holding the `v0.3.0` script: it copied, then said "already v0.3.0", then stopped at an existing backup. It writes `${tag}:client/…`: zsh would expand an unbraced `$tag:client/…` to `v0.3.0lient/…` (see `AGENTS.md`).
      ```bash
      mkdir -p ~/paste-out; {
@@ -582,7 +536,7 @@ Done when:
    - Windows: `Get-Content "$HOME\.claude\telegraph\names.log" -Tail 3`
    - Linux: `tail -n 3 ~/.claude/telegraph/names.log`
 
-   **Done in `desktop-pc` (`guest`), 2026-12-17:** `desktop-pc-r6p2` became the tab's title and kept it, `/rename` gave `desktop-pc-r6p2 - fu132 check`, and `names.log` named it with the right folder. With `v0.2.0`, `alice`'s account wrote `names.log`, and the title prefix worked there. The VS Code extension draws no `systemMessage`.
+   **Done in `desktop-pc` (`guest`) and `laptop-3` (`alice`), 2026-12-17:** `desktop-pc-r6p2` and `laptop-3-pa06` became their tabs' titles and kept them, `/rename` gave `<name> - fu132 check` with the prompt going through, and `names.log` named each session with the right folder. A session that started before `v0.3.0` also took its name as its title on its next prompt (`laptop-3-6sff`). Left: `laptop-3` (`ShreyasJenner`), whose copy is done but where no new session has been checked, then `laptop-1` and `laptop-2`. With `v0.2.0`, `alice`'s account wrote `names.log`, and the title prefix worked there. The VS Code extension draws no `systemMessage`.
 
 Done when:
 - in every account, a new session's title is its name after its first prompt, and `names.log`'s last line names it with the right folder;
