@@ -9,7 +9,7 @@ OS:         dual-boot: Windows 11 Pro 26H2, build 26300.9974 (laptop-3); Linux (
 Accounts:   Windows: alice (bob, VNs) and ShreyasJenner (dev, since 2026-11-26), both local
             Administrators; Linux: alice
 Tailnet:    laptop-3 192.0.2.12 (Tailscale unattended, owned by alice); laptop-1 (Linux)
-Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size, display scales); 2026-11-30 (panel modes); 2026-12-07 (AcctBridge); 2026-12-12 (`C:\Tools\tsukiweb`, follow-up 119); 2026-12-13 (Syncthing's boot task, follow-up 105; Smart App Control); 2026-12-15 (`C:\Tools\ludusavi` scripts, follow-up 95); 2026-12-17 (`paste-out` in both profiles, follow-up 131)
+Verified:   2026-11-28 (Windows: build, GPU, Administrators group, display devices); 2026-11-29 (System Protection, C: size, display scales); 2026-11-30 (panel modes); 2026-12-07 (AcctBridge); 2026-12-12 (`C:\Tools\tsukiweb`, follow-up 119); 2026-12-13 (Syncthing's boot task, follow-up 105; Smart App Control); 2026-12-15 (`C:\Tools\ludusavi` scripts, follow-up 95); 2026-12-17 (`paste-out` in both profiles, follow-up 131); 2026-12-18 (`C:\Tools\tsukiweb` and `C:\Tools\antimicrox`, Tsukihime's kiosk mode)
 ```
 
 ## What it's for
@@ -85,11 +85,11 @@ One catch: an S4U task for an admin account runs with its full admin token, so o
 |---|---|
 | `C:\Games\<Title>` | every game, the same path as on the Omen. Authenticated Users have Modify. |
 | `C:\GameSaves\ludusavi` | Ludusavi's backups, synced by Syncthing. Authenticated Users have Modify. |
-| `C:\Tools\tsukiweb` | Tsukihime's session script, its two `.bak-20261212*` versions (kept as its undo) and `icon.ico`, used by `Desktop\Tsukihime.lnk` ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)). `start-tsukiweb.cmd` was deleted on 2026-12-12 (follow-up 119). |
+| `C:\Tools\tsukiweb` | Tsukihime's session script, its two `.bak-20261212*` versions (kept as its undo), `tsukiweb-session.ps1.bak-20261218` and `Tsukihime.lnk.bak-20261218` (from before kiosk mode, [Sunshine § Tsukihime](../services/sunshine.md#tsukihime)) and `icon.ico`, used by `Desktop\Tsukihime.lnk` ([Syncthing § On the laptops](../services/syncthing.md#on-the-laptops)). `start-tsukiweb.cmd` was deleted on 2026-12-12 (follow-up 119). |
 | `C:\ProgramData\SyncthingBoot` | Syncthing's launcher, its backup `syncthing-launch.ps1.bak-20261215`, its `launch.log`, and `tmp\` for its own compile. Only Administrators and SYSTEM can write to it, so Syncthing gets its TEMP elsewhere ([incident](../incidents/2026-12-14-syncthing-launcher-temp-unwritable-dropped-connections.md)). |
 | `%LOCALAPPDATA%\Syncthing` (alice's) | Syncthing's home: config, keys, `index-v2\` (its SQLite database), `syncthing.log`, and `tmp\`, its TEMP since 2026-12-15 |
 | `C:\Tools\ludusavi` | `ludusavi.exe`, `addgame.cmd`, `ludusavi-setup-games.ps1`, `ludusavi-second-account.ps1`, `sunshine-sync-apps.ps1` (since 2026-11-29), `ludusavi-wait-game.ps1` (with a lock since 2026-12-13; the version before is `.bak-20261213`), `playtime.cmd` and `activitywatch-vn-time.ps1` (the games and their play time over both laptops, since 2026-12-15; [ActivityWatch](../services/activitywatch.md#playtime-the-games-and-their-time-both-laptops)). On 2026-12-15, `ludusavi-setup-games.ps1`, `ludusavi-remove-game.ps1`, `sunshine-sync-apps.ps1` and `ludusavi-wait-game.ps1` were recopied so the tools read wait-script shortcuts (follow-up 95). The versions before are `.bak-20261215` |
-| `C:\Tools\antimicrox` | AntiMicroX's profiles: `vn-default.amgp`, `symphonic-rain.amgp` and the latter's `.bak-20261215*` earlier versions ([Sunshine § Gamepad](../services/sunshine.md#antimicrox)), and `tsukihime-native.amgp.bak-20261217`, a blank profile no longer used ([Sunshine § Tsukihime](../services/sunshine.md#tsukihime)) |
+| `C:\Tools\antimicrox` | AntiMicroX's profiles: `vn-default.amgp` (with L3+R3 since 2026-12-18; the one before is `vn-default.amgp.bak-20261218`), `symphonic-rain.amgp` and the latter's `.bak-20261215*` earlier versions ([Sunshine § Gamepad](../services/sunshine.md#antimicrox)), and `tsukihime-native.amgp.bak-20261217`, a blank profile no longer used ([Sunshine § Tsukihime](../services/sunshine.md#tsukihime)) |
 | `C:\Users\Public\ludusavi-handoff` | files passed from `alice` to `ShreyasJenner` |
 | `C:\Program Files\Sunshine\config` | `sunshine.conf`, its backups, `sunshine.log` (rewritten at each start) |
 | `C:\VirtualDisplayDriver` | `vdd_settings.xml` and its backup |

@@ -7,7 +7,11 @@
 .DESCRIPTION
   Extract the package so this script is in C:\Games\tsukiweb-public (another folder works too: the
   shortcut points at wherever the package is). Then run install.cmd, or:
-    powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 [-Yes]
+    powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 [-Yes] [-Kiosk]
+
+  -Kiosk adds -Kiosk to the shortcut, so the session opens Firefox in kiosk mode (full screen, no
+  title bar, and Esc reaches the game). The Surface uses it, for streaming to the Backbone; the Omen
+  doesn't. install.cmd passes no switches, so on the Surface run install.ps1 -Kiosk instead.
 
   It checks the package, Ludusavi, the "tsukiweb-public" entry in vn-manifest.yaml and Firefox, shows
   what it will do, and asks before changing anything (-Yes skips the question). Then it:
@@ -26,6 +30,7 @@
 #>
 param(
   [switch]$Yes,
+  [switch]$Kiosk,
   [string]$Tools    = 'C:\Tools\tsukiweb',
   [string]$Ludusavi = 'C:\Tools\ludusavi\ludusavi.exe',
   [string]$Manifest = 'C:\GameSaves\ludusavi\vn-manifest.yaml'
@@ -71,6 +76,7 @@ if (Test-Path -LiteralPath $Ludusavi) {
 $args1 = 'wrap --name "tsukiweb-public" --force --ask-downgrade --no-backup --gui -- "' +
   "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" +
   '" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $session + '" -Title "tsukiweb-public" -GameDir "' + $here + '"'
+if ($Kiosk) { $args1 += ' -Kiosk' }
 Write-Host "Will:"
 Write-Host "  1. copy tsukiweb-session.ps1 and icon.ico to $Tools"
 if (Test-Path -LiteralPath $lnk) { Write-Host "  2. move the current Tsukihime.lnk to $retired\" }

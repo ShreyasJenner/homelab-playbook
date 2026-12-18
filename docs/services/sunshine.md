@@ -11,7 +11,7 @@ Config:     C:\Program Files\Sunshine\config\sunshine.conf and apps.json; C:\Vir
 Depends on: Tailscale (unattended, owned by alice); the Virtual Display Driver (ROOT\DISPLAY\0000);
             QuickSync on the Iris Xe; ViGEmBus (the virtual Xbox 360 pad); AntiMicroX (its mapping);
             VoidLink - Extreme on phone (client)
-Verified:   2026-12-17 (cover art); 2026-12-15 (the gamepad); 2026-11-29 (the rest)
+Verified:   2026-12-18 (Tsukihime's kiosk mode and L3+R3, on a stream); 2026-12-17 (cover art); 2026-12-15 (the gamepad); 2026-11-29 (the rest)
 ```
 
 ## What it's for
@@ -123,8 +123,9 @@ Undo: copy `sunshine.conf.bak-20261215-controller` back over `sunshine.conf` and
 | L1 / R1 | Page Up / Page Down | Ctrl / Enter |
 | L2 / R2 | Esc / Enter | right-click / left-click |
 | Menu / Options | Esc / Tab | Esc / Space |
-| L3 / R3 | nothing | Page Up / Page Down |
+| L3 / R3 | hold L3, then press R3: Alt+F4 (since 2026-12-18) | Page Up / Page Down |
 
+- **L3+R3 closes the window in front** (Alt+F4), in every window on `vn-default` (the user's choice, 2026-12-18). It's there for Tsukihime, whose kiosk window has no ✕ ([Tsukihime](#tsukihime)). Holding L3 switches to set 2 (`while-held`), where only R3 (Alt+F4) and L3 (back to set 1 when let go) are mapped, so nothing else works while L3 is held. Both sets name L3's switch, though AntiMicroX would add set 2's by itself (`InputDevice::changeSetButtonAssociation`, 3.6.2, read 2026-12-18). A wrapped VN closed this way still backs up, as on any quit, but loses whatever wasn't saved in the game. Written by a block (`~\paste-out\tsukikiosk-2.txt`) and then loaded again in AntiMicroX. It closed Tsukihime on a stream (user, 2026-12-18); it wasn't tried in another VN. The file before is `vn-default.amgp.bak-20261218`, and copying it back and loading it again is the undo.
 - **Symphonic Rain's layout** is the user's: the D-pad and the face buttons are the game's two hands, in the same positions (bottom, left, right, top). The `.bak-20261215*` files beside it are its earlier versions, from the session that made it.
 - **How they were made:** written by hand in AntiMicroX's XML format, as 3.6.2 reads it in its source, then the cursor speed was set and saved in AntiMicroX. Keyboard slots hold Qt key codes (`0x41` is `a`). Buttons are SDL's numbers plus one (A=1, B=2, X=3, Y=4, Back=5, Start=7, L3=8, R3=9, L1=10, R1=11), the triggers are `trigger` 5 and 6, the D-pad's directions are 1, 2, 4 and 8 (up, right, down, left), and a stick's are 1 to 8 clockwise from up.
 - **Editing:** change a button in AntiMicroX's window during a stream (the pad must exist), then Save. After editing a file outside AntiMicroX, Load it again.
@@ -143,6 +144,10 @@ Tsukihime (tsukiweb, in Firefox; [Syncthing § On the laptops](syncthing.md#on-t
 - **Tried first:** an Auto Profile entry (`firefox.exe`, partial title `Tsukihime`) to a profile with nothing mapped, `tsukihime-native.amgp`, written by a block from `vn-default.amgp` with its sets emptied. It worked (user), but left only tsukiweb's layout. The entry was deleted and the profile renamed `tsukihime-native.amgp.bak-20261217`. AntiMicroX's settings from before the entry are `antimicrox_settings.ini.bak-20261217-tsukihime`.
 - **The setting:** `C:\Users\alice\tsukiweb-firefox\user.js` holds `user_pref("dom.gamepad.enabled", false);`, so that Firefox offers the game no controllers. The everyday profile is untouched. If a `user.js` was there before, the block that wrote it kept it as `user.js.bak-20261217`. Ludusavi backs up only the profile's `storage\default\http+++localhost+5173`, so `user.js` is on the Surface only, which is the only laptop with the Backbone setup.
 - **Works** (user, 2026-12-17): the game loads, and each button acts once. Holding the left stick down skips: it's `vn-default`'s mouse wheel down, which tsukiweb reads as next. The blocks' output (`~\paste-out\tsukipad-*.txt`) wasn't pasted, so the file's content is as the block writes it, unverified.
+- **Kiosk mode since 2026-12-18** (the Surface only, user's choice): the shortcut passes `-Kiosk` to the session script, which opens Firefox with `--kiosk`: full screen, with no title bar, tabs or menus, and F11 can't leave it.
+  - **Why:** the game's own full-screen setting uses the browser's Fullscreen API, which Firefox always leaves on Esc. The Backbone's Esc (Menu, L2) opens tsukiweb's menu, so it left full screen instead. In kiosk mode the window itself is full screen and Esc reaches the page. Leave the game's own full-screen setting off, or Esc leaves that again.
+  - **Closing it:** the window has no ✕, tsukiweb has no Quit, and VoidLink can't send keys, so L3+R3 is Alt+F4 ([AntiMicroX](#antimicrox)). The session ends and backs up as before. Never Quit App instead.
+  - **Set up** by blocks on 2026-12-18 (`~\paste-out\tsukikiosk-*.txt`): the session script and `install.ps1` copied, the shortcut given `-Kiosk`, and the app synced (`apps.json.bak-20261218-120049`). Details and the undo are in [Syncthing § On the laptops](syncthing.md#on-the-laptops). **Works** (user, 2026-12-18, on a stream): full screen with no title bar, Esc opens tsukiweb's menu and stays full screen, B (right-click) works, and L3+R3 closes the window. `~\tsukiweb-session.log` shows the session started with `kiosk` at 12:01:46, the window gone at 12:04:17, and `backup "tsukiweb-public" exit 0`.
 - **Undo:** in `user.js`, change `false` to `true`, start Tsukihime once and close it (Firefox keeps the value in `prefs.js`), then delete the line.
 
 ### Virtual Display Driver

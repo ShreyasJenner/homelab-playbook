@@ -15,6 +15,12 @@
   Firefox: the Store app's alias in %LOCALAPPDATA%\Microsoft\WindowsApps, else a normal install under
   Program Files. -Firefox overrides both.
 
+  -Kiosk (the Surface only, 2026-12-18): opens the game's Firefox with --kiosk, full screen with no
+  title bar, tabs or menus, which F11 can't leave. The game's own full screen is the browser's
+  Fullscreen API, which Firefox always leaves on Esc, so the Backbone's Esc (tsukiweb's menu) left full
+  screen instead of reaching the game. In kiosk the window itself is full screen and Esc reaches the
+  page; leave the game's own full-screen setting off. Close the window with Alt+F4.
+
   Why a profile of its own (follow-up 91, 2026-12-12): Firefox is also used for everyday browsing. In
   the everyday profile, a wrapped launch would restore into storage that the open browser holds, and the
   backup could only run once every Firefox window had closed. The game's profile, -ProfileDir, is used
@@ -36,6 +42,7 @@
   Shortcut arguments (target C:\Tools\ludusavi\ludusavi.exe, Start in C:\Games\tsukiweb-public):
     wrap --name "tsukiweb-public" --force --ask-downgrade --no-backup --gui -- "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
       -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\Tools\tsukiweb\tsukiweb-session.ps1" -Title "tsukiweb-public"
+      -GameDir "C:\Games\tsukiweb-public" [-Kiosk]
 
   Each run appends to ~\tsukiweb-session.log.
 
@@ -49,7 +56,8 @@ param(
   [string]$Url        = 'http://localhost:5173',
   [string]$Firefox,
   [int]$GraceSeconds  = 15,
-  [string]$Ludusavi   = 'C:\Tools\ludusavi\ludusavi.exe'
+  [string]$Ludusavi   = 'C:\Tools\ludusavi\ludusavi.exe',
+  [switch]$Kiosk
 )
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $HOME 'tsukiweb-session.log'
@@ -62,7 +70,11 @@ function Get-GameFirefoxCount {
 function Test-Server {
   try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $Url | Out-Null; $true } catch { $false }
 }
-function Open-Game { Start-Process -FilePath $Firefox -ArgumentList @('-profile', "`"$ProfileDir`"", $Url) }
+function Open-Game {
+  $a = @('-profile', "`"$ProfileDir`"", $Url)
+  if ($Kiosk) { $a = @('--kiosk') + $a }
+  Start-Process -FilePath $Firefox -ArgumentList $a
+}
 
 if (-not $Firefox) {
   $Firefox = @(
@@ -71,7 +83,7 @@ if (-not $Firefox) {
     (Join-Path ${env:ProgramFiles(x86)} 'Mozilla Firefox\firefox.exe')
   ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 }
-Write-Log "start (profile $ProfileDir, firefox $Firefox)"
+Write-Log "start (profile $ProfileDir, firefox $Firefox$(if ($Kiosk) { ', kiosk' }))"
 if (-not $Firefox) { Write-Log "Firefox not found: no session"; exit 1 }
 
 # Held until this process exits; Windows releases it then even if the script is killed.
