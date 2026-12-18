@@ -101,7 +101,7 @@ Undo: copy `sunshine.conf.bak-20261215-controller` back over `sunshine.conf` and
 - **Log:** at startup, `ViGEmBus is selected as the only virtual gamepad driver`. When the client sends its first controller input, `Gamepad 0 will be Xbox 360 controller (manual selection)`.
 - **The pad:** "Xbox 360 Controller for Windows" (`USB\VID_045E&PID_028E`), with its "HID-compliant game controller". It exists only from the first controller input until the stream ends, so `joy.cpl`'s Properties are greyed out before then.
 - **What reaches Windows** (`joy.cpl`, user, 2026-12-15): every face button, shoulder, trigger, stick and stick click, the D-pad, Options and Menu. Not the Backbone button, nor the capture button (screenshot or recording). `joy.cpl` couldn't show the Backbone button anyway, since Windows' Xbox 360 driver keeps the Guide button out of what it reads, and iOS uses both buttons itself. Neither can be mapped.
-- **No HidHide:** a game that read the pad itself as well as AntiMicroX's keys would do each action twice. Symphonic Rain doesn't (user, 2026-12-15). Revisit HidHide only if a game does.
+- **No HidHide:** a game that read the pad itself as well as AntiMicroX's keys would do each action twice. Symphonic Rain doesn't (user, 2026-12-15). Tsukihime does, and for it the browser stops offering the pad instead ([Tsukihime](#tsukihime)). Revisit HidHide only if a game that can't be handled that way does.
 
 #### AntiMicroX
 
@@ -133,6 +133,17 @@ Undo: copy `sunshine.conf.bak-20261215-controller` back over `sunshine.conf` and
 - **Default** (all controllers): `vn-default.amgp`, active.
 - `C:\Games\Symphonic Rain\SR_En.exe`: `symphonic-rain.amgp`, with no window title or class. It switched when the game took focus (user, 2026-12-15).
 - **Give only the exe, with backslashes.** AntiMicroX switches only when every filled-in field matches, and it compares the exe as a plain string with the path Windows reports. The first entry, saved as `C:/Games/…` with an exact window title, would probably never have matched (`autoprofilewatcher.cpp`, 3.6.2). A bare `SR_En.exe` also matches.
+- **A window title** is compared exactly, or, with the entry's partial title box ticked, as a case-sensitive substring. When several entries match, the one with more matching fields wins, so `firefox.exe` with a title beats `firefox.exe` alone (`autoprofilewatcher.cpp`, 3.6.2, read 2026-12-17). Window class isn't compared on Windows.
+
+#### Tsukihime
+
+Tsukihime (tsukiweb, in Firefox; [Syncthing § On the laptops](syncthing.md#on-the-laptops)) uses `vn-default.amgp` like any other window, with controllers turned off in its own Firefox profile (2026-12-17, the user's choice).
+- **Why:** tsukiweb reads the pad itself, through the browser's Gamepad API. With no HidHide, `vn-default` doubled most buttons: A was a left-click and tsukiweb's next, D-pad ↓ the ↓ key and next, R2 Enter and next page, and Y's Space and hide-text cancelled out.
+- **Its own layout,** for the record (tsukiweb's `src/features/game/utils/keybind.ts` at HEAD, read 2026-12-17; the repo has no 1.1.3 tag, so the Surface's 1.1.3 may differ): A or D-pad ↓ next, D-pad ↑ history, Y hide text, L1 auto, L2/R2 previous/next page, Menu back; in menus, D-pad or sticks move, A chooses, B backs out, and X deletes a save. No skip (R1 is a TODO in its code) and no cursor, which is why the user preferred `vn-default`.
+- **Tried first:** an Auto Profile entry (`firefox.exe`, partial title `Tsukihime`) to a profile with nothing mapped, `tsukihime-native.amgp`, written by a block from `vn-default.amgp` with its sets emptied. It worked (user), but left only tsukiweb's layout. The entry was deleted and the profile renamed `tsukihime-native.amgp.bak-20261217`. AntiMicroX's settings from before the entry are `antimicrox_settings.ini.bak-20261217-tsukihime`.
+- **The setting:** `C:\Users\alice\tsukiweb-firefox\user.js` holds `user_pref("dom.gamepad.enabled", false);`, so that Firefox offers the game no controllers. The everyday profile is untouched. If a `user.js` was there before, the block that wrote it kept it as `user.js.bak-20261217`. Ludusavi backs up only the profile's `storage\default\http+++localhost+5173`, so `user.js` is on the Surface only, which is the only laptop with the Backbone setup.
+- **Works** (user, 2026-12-17): the game loads, and each button acts once. The blocks' output (`~\paste-out\tsukipad-*.txt`) wasn't pasted, so the file's content is as the block writes it, unverified.
+- **Undo:** in `user.js`, change `false` to `true`, start Tsukihime once and close it (Firefox keeps the value in `prefs.js`), then delete the line.
 
 ### Virtual Display Driver
 
