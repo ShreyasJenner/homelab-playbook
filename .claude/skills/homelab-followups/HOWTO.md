@@ -511,58 +511,10 @@ Done when:
    ```
    Then rerun the latest telegraph run (`gt run rerun <n> -R ShreyasJenner/telegraph` on `laptop-2`), and expect `test` to pass.
 
-**132. Show a session its telegraph name without asking Claude.** The server and the `v0.3.0` script are done in the three Windows accounts, and step 6 passed in `desktop-pc` (`guest`) and `laptop-3` (`alice`). Left: `laptop-1` and `laptop-2` (out of reach on 2026-12-17), then step 6 there and in `laptop-3` (`ShreyasJenner`). Page: `docs/services/telegraph.md`.
-
-1–4. **Done (2026-12-17).** The server runs telegraph `v0.2.0` (`a6dbf73`) since 23:24 UTC, and the old image is kept as `telegraph-telegraph:v0.1.0`. `v0.3.0` (`111e996`) changes only the hook script, so the server stays on `v0.2.0`.
-   - **`v0.2.0`:** the `systemMessage` `telegraph: <name>`, `names.log`, and `<name> - <title>` for a title the user set.
-   - **`v0.3.0`:** a session with no title of the user's gets `<name>` as its title, since the VS Code extension doesn't draw the `systemMessage` (user's choice, 2026-12-17).
-   - **Script SHA-256 at `v0.3.0`:** `ded8ff6dca9ebc67317b63a84ddd9d30af88a30556cbcb373175b25c970bf29a`.
-5. **Recopy the `v0.3.0` script.** Done in the three Windows accounts on 2026-12-17, with backups `.bak-20261217-pre-v0.3.0`: `desktop-pc` (`guest`), `laptop-3` (`ShreyasJenner`, through AcctBridge) and `laptop-3` (`alice`, elevated, copied from `ShreyasJenner`'s). Left: the block below. It refuses to copy if the script is already `v0.3.0`, the clone fails, the script has CR bytes, its hash differs from the tag's blob or from the SHA-256 above, or the backup already exists.
-   - `laptop-1` (`alice`) and `laptop-2` (`alice`). These are still on `v0.1.0`, and go straight to `v0.3.0`. On 2026-12-17 the block passed `bash -n`, `dash -n` and `zsh -n` (zsh 5.9 unpacked in WSL on the Omen). It also ran under all three shells with a fake `HOME` and a local repo holding the `v0.3.0` script: it copied, then said "already v0.3.0", then stopped at an existing backup. It writes `${tag}:client/…`: zsh would expand an unbraced `$tag:client/…` to `v0.3.0lient/…` (see `AGENTS.md`).
-     ```bash
-     mkdir -p ~/paste-out; {
-     tag=v0.3.0; want=ded8ff6dca9ebc67317b63a84ddd9d30af88a30556cbcb373175b25c970bf29a
-     dst=$HOME/.claude/telegraph-hook.sh; bak=$dst.bak-$(date +%Y%m%d)-pre-v0.3.0; tmp=$(mktemp -d)
-     echo "before: $(sha256sum "$dst" | cut -c1-12)"
-     if [ "$(sha256sum "$dst" | cut -d' ' -f1)" = "$want" ]; then
-       echo "already v0.3.0, nothing changed"
-     elif ! git -c core.autocrlf=false -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" git@gitea:ShreyasJenner/telegraph.git "$tmp/t"; then
-       echo "clone failed, nothing changed"
-     elif grep -q "$(printf '\r')" "$tmp/t/client/telegraph-hook.sh"; then
-       echo "CR bytes in the clone's script, nothing changed"
-     elif [ "$(git -C "$tmp/t" hash-object client/telegraph-hook.sh)" != "$(git -C "$tmp/t" rev-parse "${tag}:client/telegraph-hook.sh")" ]; then
-       echo "hash mismatch with the tag's blob, nothing changed"
-     elif [ "$(sha256sum "$tmp/t/client/telegraph-hook.sh" | cut -d' ' -f1)" != "$want" ]; then
-       echo "the clone's script isn't the expected v0.3.0 file, nothing changed"
-     elif [ -e "$bak" ]; then
-       echo "$bak exists, nothing changed"
-     else
-       cp -p "$dst" "$bak" && cp "$tmp/t/client/telegraph-hook.sh" "$dst" && ls -l "$dst" "$bak"
-       echo "old: $(sha256sum "$bak" | cut -c1-12)"
-       echo "new: $(sha256sum "$dst" | cut -c1-12)  matches v0.3.0: $([ "$(sha256sum "$dst" | cut -d' ' -f1)" = "$want" ] && echo yes || echo no)"
-     fi
-     rm -rf "$tmp"
-     } 2>&1 | tee ~/paste-out/fu132-7.txt
-     ```
-     Undo: `cp -p ~/.claude/telegraph-hook.sh.bak-YYYYMMDD-pre-v0.3.0 ~/.claude/telegraph-hook.sh`
-
-     The clone URL `git@gitea:ShreyasJenner/telegraph.git` assumes the account's key can read the repo. If the clone fails, copy the script the way that machine got `v0.1.0` (Clients table on the page), and check its SHA-256 against `ded8ff6d…`.
-6. **Check** in each account: open a new Claude Code tab and send a short prompt. The tab's title should become `<name>` and stay that way. Then `/rename fu132 check`, send another prompt, and look for `<name> - fu132 check`. Then read the log:
-   - Windows: `Get-Content "$HOME\.claude\telegraph\names.log" -Tail 3`
-   - Linux: `tail -n 3 ~/.claude/telegraph/names.log`
-
-   **Done in `desktop-pc` (`guest`) and `laptop-3` (`alice`), 2026-12-17:** `desktop-pc-r6p2` and `laptop-3-pa06` became their tabs' titles and kept them, `/rename` gave `<name> - fu132 check` with the prompt going through, and `names.log` named each session with the right folder. A session that started before `v0.3.0` also took its name as its title on its next prompt (`laptop-3-6sff`). Left: `laptop-3` (`ShreyasJenner`), whose copy is done but where no new session has been checked, then `laptop-1` and `laptop-2`. With `v0.2.0`, `alice`'s account wrote `names.log`, and the title prefix worked there. The VS Code extension draws no `systemMessage`.
-
-Done when:
-- in every account, a new session's title is its name after its first prompt, and `names.log`'s last line names it with the right folder;
-- a renamed session's title gets the name in front, and the prompt still goes through;
-- the session still knows its own name (`list_sessions` works from it), and mail from another machine still arrives through the prompt hook;
-- the Clients table in `docs/services/telegraph.md` records `v0.3.0` and the checks in every account. Telegraph's open checks are all settled in its `docs/design.md` (2026-12-17).
-
 **133. Telegraph: sessions find overlapping work on their own.** This is design work, then repo work, in a session opened in `~/dev/projects/gitea/telegraph` under `ShreyasJenner`'s account (`laptop-2`, or another machine where that account has the clone). The Surface's `alice` key can't read the repo. No paste blocks yet. The outline, obstacles and phases are in FOLLOWUPS.md's entry 133. Page: `docs/services/telegraph.md`.
-1. **Read the telegraph repo first:** `AGENTS.md`, `GLOSSARY.md`, `docs/design.md`, `docs/v1-plan.md`, `client/telegraph-hook.sh` and `client/README.md`, and the server's `/v1/hooks/*` handlers and its store. Check the outline against them: what the hook already sends and how it parses JSON, how sessions and "online" are stored, how the mail frame is worded, and whether 132 has changed the `SessionStart` hook yet. Fill in details, and drop or narrow whatever the code makes unnecessary or harder than the outline assumes.
+1. **Read the telegraph repo first:** `AGENTS.md`, `GLOSSARY.md`, `docs/design.md`, `docs/v1-plan.md`, `client/telegraph-hook.sh` and `client/README.md`, and the server's `/v1/hooks/*` handlers and its store. Check the outline against them: what the hook already sends and how it parses JSON, how sessions and "online" are stored, how the mail frame is worded, and what 132 changed in the hook (`v0.3.0`: `names.log`, `sessionTitle`). Fill in details, and drop or narrow whatever the code makes unnecessary or harder than the outline assumes.
 2. **Settle the design with the user** (the `grilling` skill). At least: which phases to build; how a repo and a path are named across Windows and Linux; how the client gets `file_path` without sending file contents; when a lease is released and when it expires; what a session does when another one holds a claim.
 3. **Check the two unverified points** before relying on them: `PostToolUse` `additionalContext` in the VS Code extension, and whether a `Monitor` event wakes an idle session.
-4. **Write it down** in `docs/design.md` and a plan in the style of `docs/v1-plan.md`, then build test-first with that repo's `tdd` skill, one phase per tag. Deploying and recopying the hook follow 132's steps 4–6.
+4. **Write it down** in `docs/design.md` and a plan in the style of `docs/v1-plan.md`, then build test-first with that repo's `tdd` skill, one phase per tag. Deploying follows "Updating to a new release" in `docs/services/telegraph.md`, and recopying the hook follows "Updating the hook script" there. Then check in every account, as 132 did, with a new session each time.
 
 Done when the chosen phases are released, deployed and checked across two machines: an edit to a file another session has touched produces a warning in that session, and no edit produces one otherwise.
