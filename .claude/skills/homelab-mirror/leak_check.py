@@ -37,7 +37,9 @@ PRIVATE = tuple(f"homelab-mirror/{name}" for name in  # never leave the Playbook
 TAILNET = re.compile(r"\btail[0-9a-z]+\.ts\.net\b", re.I)
 IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")  # not after a letter or _: v0.9.1.4, TheTVDB_24.0.0.0
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-ALLOWED_IPS = {"100.64.0.0", "0.0.0.0", "8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "100.100.100.100"}
+ALLOWED_IPS = {"100.64.0.0", "0.0.0.0", "8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "100.100.100.100",
+               "1.2.0.3"}  # a version: nine_kokoiro.exe 1.2.0.3 (2026-12-19)
+HOME_NETS = [ipaddress.ip_network(n) for n in ("203.0.113.0/16", "100.64.0.0/10")]  # LAN, tailnet
 STAND_IN_NETS = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
 GENERIC_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "127.0.0.0/8",  # private ranges, loopback
                                                   "0.0.0.0/8")]  # "this network", never a host: a version (Kavita 0.9.1.4)
@@ -53,7 +55,10 @@ def pattern_leaks(text, allowed_emails):
             ip = ipaddress.ip_address(m.group(0))
         except ValueError:
             continue
-        if m.group(0) in ALLOWED_IPS or any(ip in n for n in STAND_IN_NETS + GENERIC_NETS):
+        # Ending in .0, outside the LAN and tailnet ranges, it names no host of the homelab: a version
+        # (plugin 4.7.0.0, 26.4.240.0). A LAN or tailnet network still gives its octets away.
+        version = m.group(0).endswith(".0") and not any(ip in n for n in HOME_NETS)
+        if m.group(0) in ALLOWED_IPS or version or any(ip in n for n in STAND_IN_NETS + GENERIC_NETS):
             continue
         yield "IP", m.group(0)
     for m in EMAIL.finditer(text):

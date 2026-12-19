@@ -85,6 +85,8 @@ REAL_EMAIL = "someone" "@proton.me"
     ("TAILNET", "https://homelab.tail" "ab12cd.ts.net:8443"),
     ("IP", "DHCP from the router at 192.168" ".4.1"),
     ("IP", "Tailscale IP 100.88" ".1.2"),
+    ("IP", "the LAN is 192.168" ".5.0/24"),  # a LAN network still gives away the third octet
+    ("IP", "tailnet route 100.88" ".1.0/24"),
     ("IP", "the server at 240.0" ".0.25"),
     ("EMAIL", "alerts go to " + REAL_EMAIL),
     ("IP", r"sudo grep -rno '192\.168" r"\.4\.1:[0-9]*' ~/docker"),  # regex-escaped, as in a grep pattern
@@ -101,7 +103,8 @@ def test_stand_ins_and_well_known_values_pass(tmp_path):
             "127.0.0.1, 0.0.0.0, 8.8.8.8, 1.1.1.1, 100.100.100.100, 10.10.10.2, 172.20.0.1,\n"
             "alice@example.com, noreply@anthropic.com, busybox 1.36.1, Redlib 0.40.0,\n"
             "ssh alice@homelab.tail0000.ts.net, KEX sntrup761x25519-sha512@openssh.com,\n"
-            "Kavita v0.9.1.4, Kavita 0.9.1.4, TheTVDB_24.0.0.0, Docker DNS 127.0.0.11, rebind drops 100.64.0.0/10,\n"
+            "Kavita v0.9.1.4, Kavita 0.9.1.4, TheTVDB_24.0.0.0, `v4.7` (4.7.0.0), targetAbi 12.4.0.0, 26.4.240.0, `nine_kokoiro.exe` 1.2.0.3,\n"
+            " Docker DNS 127.0.0.11, rebind drops 100.64.0.0/10,\n"
             "grep -o '198\\.51\\.100\\.10', check-public.sh's ^(192\\.0\\.2|198\\.51\\.100)\\.\n")
     repo = make_repo(tmp_path, [("Add page\n\nCo-Authored-By: Claude <noreply@anthropic.com>",
                                  {"docs/page.md": page})])
