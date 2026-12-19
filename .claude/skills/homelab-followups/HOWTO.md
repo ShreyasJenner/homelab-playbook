@@ -444,6 +444,21 @@ Then play Lupe Fiasco, *NAOMI* in Firefox (it has only a `.lrc`, and its `media_
 
    Want: "loose left" counts only the `*.bak*` text files (such as `ShreyasJenner`'s `user-path.bak-*.txt`). Record each machine on its host page, as `docs/hosts/surface.md` § alice's home folder does, then mark 131 done.
 
+**134. Kuma's alerts through `localhost`.** In Kuma: Settings → Notifications → "Kuma Alert" → Edit. Note the current Server URL (`https://ntfyhub.example.com`), change it to `http://localhost:10230` and leave the topic and login as they are. Save, then press **Test**. Check: the test arrives on the phone with Tailscale on. Nothing should change on the phone: ntfy is expected to build its push poll request from `NTFY_BASE_URL` (`ntfyhub.example.com`), not from the address a message was published to. The test settles it: if the test arrives, it works. Undo: set the Server URL back. Record it under "Alerts" on the Uptime Kuma page, and remove the DNS warning there and in the runbook's section C.
+
+**135. Duplicate group alerts.** In Kuma, open the "Homelab" group and note its child monitors. Then either Edit → Notifications → untick "Kuma Alert" (the group stays as a dashboard heading), or move the children out of the group and delete it. Ask the user which. Check: the next child alert comes once. Undo: tick it again. Record the children and the choice on the Uptime Kuma page, and drop cause 3 from the runbook's section C.
+
+**136. Reconnect the Wi-Fi automatically.** The script isn't in the repo, so read it first. It holds no secrets; they're in `/etc/wifi-rate-check.env`:
+```bash
+mkdir -p ~/paste-out; { sudo cat /usr/local/sbin/wifi-rate-check.sh; systemctl cat wifi-rate-check.service | grep -v -i token; } 2>&1 | tee ~/paste-out/fu136-1-read.txt
+```
+Outline, to settle with the user before writing it:
+- On the 3rd low reading in a row (about 15 minutes), and at most once an hour, the script sends "homelab Wi-Fi slow: reconnecting" to ntfy. Then it runs `nmcli connection down HomeWiFi; sleep 3; nmcli connection up HomeWiFi`, retries `connection up` twice more if it fails, and stores the time in `/var/lib/wifi-rate-check/last-reconnect`.
+- The next reading sends "back to normal" as it does today. If the rate is still low after a reconnect, it keeps the hourly alert but doesn't reconnect again in that hour.
+- Before installing: `cp -p` backups of the script (`.bak-YYYYMMDD`), then `bash -n`. Copy the script into `docs/runbooks/` as `anisync-alert.sh` is.
+- Test with the existing test recipe on the host page (`-E MIN=100000 -E STATE_DIRECTORY=/run/wrc-test`): the 3rd run reconnects. Expect SSH to drop for about 30 s.
+- Undo: restore the backup.
+
 ## 4. Side projects
 
 **126. `homelab-audit` and `homelab-publish`.** This is repo work, not paste blocks. Write it test-first with the `tdd` skill, and write the skill text with the `writing-for-agents` skill. Run it where `python3` and `pytest` exist: on 2026-12-15 the Surface's Windows had no `python3` on PATH.

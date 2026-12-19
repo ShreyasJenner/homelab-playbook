@@ -3,7 +3,7 @@
 - **Date:** 2026-10-30
 - **Status:** resolved (the trigger isn't known, so it may come back)
 - **Service:** homelab's Wi-Fi link; seen as Kavita, SSH and `git pull` from Gitea all being slow
-- **Runbook:** none (first occurrence)
+- **Runbook:** [The server's Wi-Fi downlink is stuck at a low rate](../runbooks/server-wifi-downlink-stuck-low.md) (written when it came back on [2026-12-19](2026-12-19-server-wifi-downlink-stuck-at-mcs0-again.md))
 
 ## Symptom
 
@@ -70,6 +70,8 @@ Under the same traffic:
 - `https://manga.example.com/api/health` total 0.028 s (was 1.69). The user confirmed SSH and Kavita feel normal.
 
 ## If it comes back
+
+It did, on [2026-12-19](2026-12-19-server-wifi-downlink-stuck-at-mcs0-again.md). The steps are now in the [runbook](../runbooks/server-wifi-downlink-stuck-low.md).
 
 The tell is a low `rx bitrate` while `tx bitrate` is high:
 

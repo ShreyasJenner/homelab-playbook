@@ -27,7 +27,7 @@ sudo smartctl -H -A -l error /dev/nvme0n1 | grep -E 'overall-health|Media and Da
 | A stall at the time of the freeze, **before 2026-12-13** or with the fix not active | The NVMe hanging, most likely in a power-saving state |
 | A stall at the time of the freeze, **with the fix active** | Power saving isn't the cause. Reopen the incident's other options: firmware, or a different drive |
 | Media errors or error log entries above 0, or health not `PASSED` | The drive is failing. Check that the [last backup](../services/restic.md) worked, and replace it |
-| No stall at that time | Not the NVMe. For a slow network, see the [Wi-Fi incident](../incidents/2026-10-30-server-wifi-downlink-stuck-at-mcs0.md) |
+| No stall at that time | Not the NVMe. For a slow network, see [The server's Wi-Fi downlink is stuck at a low rate](server-wifi-downlink-stuck-low.md) |
 
 ## Fix
 
