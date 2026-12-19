@@ -86,7 +86,7 @@ def check(work):
                            capture_output=True, text=True)
     print("\n".join(redact(line) for line in (built.stdout + built.stderr).splitlines()))
     print("== leak check of the checkout itself")
-    leaks = subprocess.run([sys.executable, "-I", str(MIRROR_SKILL / "leak_check.py"), str(m.MIRROR), str(m.MAP), m.EMAIL,
+    leaks = subprocess.run([sys.executable, "-I", str(MIRROR_SKILL / "leak_check.py"), str(m.MIRROR), str(m.MAP), m.ALLOWED_EMAILS,
                             str(m.FORBIDDEN)],
                            capture_output=True, text=True)
     print("\n".join(redact(line) for line in (leaks.stdout + leaks.stderr).splitlines()) or "clean")

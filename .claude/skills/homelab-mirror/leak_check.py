@@ -39,10 +39,11 @@ IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")  # not after a 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 ALLOWED_IPS = {"100.64.0.0", "0.0.0.0", "8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "100.100.100.100"}
 STAND_IN_NETS = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
-GENERIC_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "127.0.0.0/8")]  # private ranges, loopback
+GENERIC_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "127.0.0.0/8",  # private ranges, loopback
+                                                  "0.0.0.0/8")]  # "this network", never a host: a version (Kavita 0.9.1.4)
 
 
-def pattern_leaks(text, allowed_email):
+def pattern_leaks(text, allowed_emails):
     """(kind, match) for each value that looks identifying and isn't a stand-in or a well-known public value."""
     for m in TAILNET.finditer(text):
         if m.group(0).lower() != "tail0000.ts.net":
@@ -57,7 +58,9 @@ def pattern_leaks(text, allowed_email):
         yield "IP", m.group(0)
     for m in EMAIL.finditer(text):
         e = m.group(0).lower()
-        if re.search(r"@(.+\.)?example\.(com|net|org)$", e) or e in ("noreply@anthropic.com", allowed_email.lower()):
+        # Stand-in domains, an ssh target on the stand-in tailnet, and OpenSSH's algorithm names (…@openssh.com)
+        if re.search(r"@(.+\.)?(example\.(com|net|org)|tail0000\.ts\.net)$|@openssh\.com$", e) \
+                or e == "noreply@anthropic.com" or e in allowed_emails:
             continue
         yield "EMAIL", m.group(0)
 
@@ -102,6 +105,9 @@ def forbidden_terms(path):
 
 
 def main(repo, map_file, allowed_email, forbidden_file=None):
+    # allowed_email: the commit identity's email, then any other email the owner publishes, comma-separated
+    allowed_emails = [e.strip().lower() for e in allowed_email.split(",") if e.strip()]
+    identity_email = allowed_emails[0]
     literals, regexes = real_values(map_file)
     literal_patterns = [(v, word_start(v)) for v in literals]
     forbidden = forbidden_terms(forbidden_file)
@@ -115,7 +121,7 @@ def main(repo, map_file, allowed_email, forbidden_file=None):
         for rx in regexes:
             for m in rx.finditer(text):
                 leaks.append(f"MAP {where}: {m.group(0)}")
-        for kind, match in pattern_leaks(text, allowed_email):
+        for kind, match in pattern_leaks(text, allowed_emails):
             leaks.append(f"{kind} {where}: {match}")
         for term, rx in forbidden:
             if rx.search(text):
@@ -138,7 +144,7 @@ def main(repo, map_file, allowed_email, forbidden_file=None):
     for line in git(repo, "log", "--all", "--format=%H %ae %ce").splitlines():
         commit, *emails = line.split()
         for e in sorted(set(emails)):
-            if e.lower() != allowed_email.lower():
+            if e.lower() != identity_email:
                 leaks.append(f"IDENTITY {commit[:8]}: {e}")
 
     # A local UTC offset (and its DST switch) places the author; every Mirror date is +0000.

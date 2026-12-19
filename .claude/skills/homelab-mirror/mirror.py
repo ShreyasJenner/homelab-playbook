@@ -21,9 +21,11 @@ FORBIDDEN = HERE / "forbidden.txt"  # terms that must not appear anywhere in the
 NOTICE = HERE / "notice.md"         # the README every Mirror commit carries
 sys.path.insert(0, str(HERE))
 from leak_check import PRIVATE  # noqa: E402  dropped wherever they have lived
-# identity.txt: "name: …", "email: …", "remote: …" (the GitHub URL)
+# identity.txt: "name: …", "email: …", "remote: …" (the GitHub URL), and optionally
+# "also-published: …", other emails of the owner that the leak check allows in contents (comma-separated)
 IDENTITY = dict(line.split(": ", 1) for line in (HERE / "identity.txt").read_text().splitlines() if ": " in line)
 NAME, EMAIL, GITHUB = IDENTITY["name"], IDENTITY["email"], IDENTITY["remote"]
+ALLOWED_EMAILS = ",".join([EMAIL, *filter(None, [IDENTITY.get("also-published", "")])])
 
 
 def git(repo, *args, check=True):
@@ -128,7 +130,7 @@ def build(work):
     rewrite(rebuilt, work, CUTS, MAP, LEAVE_OUT, NOTICE, NAME, EMAIL)
     git(rebuilt, "remote", "remove", "origin", check=False)
 
-    leaks = subprocess.run([sys.executable, "-I", str(HERE / "leak_check.py"), str(rebuilt), str(MAP), EMAIL, str(FORBIDDEN)],
+    leaks = subprocess.run([sys.executable, "-I", str(HERE / "leak_check.py"), str(rebuilt), str(MAP), ALLOWED_EMAILS, str(FORBIDDEN)],
                            capture_output=True, text=True)
     if leaks.returncode:
         print(f"LEAKS: the build is blocked.\n{leaks.stdout}{leaks.stderr}", end="")
