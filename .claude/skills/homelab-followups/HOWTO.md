@@ -518,3 +518,10 @@ Done when:
 4. **Write it down** in `docs/design.md` and a plan in the style of `docs/v1-plan.md`, then build test-first with that repo's `tdd` skill, one phase per tag. Deploying follows "Updating to a new release" in `docs/services/telegraph.md`, and recopying the hook follows "Updating the hook script" there. Then check in every account, as 132 did, with a new session each time.
 
 Done when the chosen phases are released, deployed and checked across two machines: an edit to a file another session has touched produces a warning in that session, and no edit produces one otherwise.
+
+**137. Telegraph: new mail without a prompt.** Design first: the approaches are in FOLLOWUPS.md's entry 137, and the user hasn't chosen one. Repo work, if any, goes in the telegraph repo under `ShreyasJenner`'s account, as for 133.
+1. **Check that a Monitor wakes an idle session** in the VS Code extension: in a session on `laptop-2`, start a Monitor on a `/v1/wait` loop, leave the session idle, and send it mail from another session. It's woken if it calls `inbox` with no prompt.
+2. **Have the user choose** an approach (A to D, or a mix such as a `/telegraph-watch` command now, then the automatic start).
+3. **Build it** test-first with that repo's `tdd` skill if it changes the server or the client script, release it as a tag, then deploy and recopy per `docs/services/telegraph.md`.
+
+Done when mail sent to an idle session on one machine is reported in that session with no prompt from the user, and the woken session acts on nothing in it without the user.
