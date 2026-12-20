@@ -11,4 +11,4 @@
 clone:     ~/dev/projects/gitea/telegraph
 remote:    git@github.com:ShreyasJenner/telegraph.git
 test:      npm test
-published: none
+published: 401afb7 2026-12-19
