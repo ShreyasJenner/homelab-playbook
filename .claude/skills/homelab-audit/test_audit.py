@@ -157,3 +157,101 @@ def test_diff_holds_a_line_that_new_commits_added_then_removed(tmp_path):
         git(repo, "commit", "-q", "-am", "Edit", date=when)
     audit.diff(tmp_path / "read", repo, hidden)
     assert "+fleeting line" in (tmp_path / "read" / "diff.txt").read_text()
+
+
+# ---- a project target (ADR 0006) ---------------------------------------------------------
+
+REMOTE = "https://github.com/ada/beacon.git"
+
+
+def make_project(tmp_path, commits, remote=REMOTE, accept=()):
+    """A side project's clone (commits as for make_repo, dated -0800 as a laptop's would be), its projects.txt
+    entry, and the rule files its check reads. Returns (project, rules)."""
+    (tmp_path / "p").mkdir()
+    repo = make_repo(tmp_path / "p", [(m, f, d or "2026-12-01T10:00:00-08:00") for m, f, d in commits])
+    if remote:
+        git(repo, "remote", "add", "github", remote)
+    projects = tmp_path / "projects.txt"
+    projects.write_text(f"# test\n[beacon]\nclone: {repo}\nremote: {REMOTE}\ntest: true\npublished: none\n"
+                        + "".join(f"accept: {place}\n" for place in accept))
+    (tmp_path / "map.txt").write_text("harbourmaster==>homelab\n")
+    (tmp_path / "forbidden.txt").write_text("regex:\\bbone\\b\n")
+    rules = {"map_file": tmp_path / "map.txt", "emails": EMAIL, "forbidden": tmp_path / "forbidden.txt"}
+    return audit.load_projects(projects)["beacon"], rules
+
+
+def test_a_clean_project_passes_with_its_own_time_zone(tmp_path, capsys):
+    project, rules = make_project(tmp_path, [("Add server", {"src/a.ts": "export const port = 8080\n"}, None)])
+    assert audit.check_project(project, **rules) == 0
+    out = capsys.readouterr().out
+    assert "Leak check: clean." in out and "-0800" not in out
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("planted, value, kind", [
+    ({"src/a.ts": "const host = '100.101" ".102.103'\n"}, "100.101" ".102.103", "IP"),
+    ({"docs/a.md": "Runs on harbourmaster.\n"}, "harbourmaster", "MAP"),
+    ({"src/note.ts": "a bone in the text\n"}, "bone", "FORBIDDEN"),
+])
+def test_a_planted_value_blocks_and_stays_withheld(tmp_path, capsys, planted, value, kind):
+    project, rules = make_project(tmp_path, [("Add", {"README.md": "beacon\n"}, None), ("Planted", planted, None)])
+    assert audit.check_project(project, **rules) == 1
+    out = capsys.readouterr().out
+    assert f"{kind} " in out and value not in out and "Leak check: clean." not in out
+
+
+def test_the_wrong_author_email_blocks(tmp_path, capsys):
+    project, rules = make_project(tmp_path, [("Add", {"README.md": "beacon\n"}, None)])
+    env = {**os.environ, "GIT_AUTHOR_NAME": NAME, "GIT_AUTHOR_EMAIL": "ada" "@harbour.net", "GIT_COMMITTER_NAME": NAME,
+           "GIT_COMMITTER_EMAIL": EMAIL, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    (project.clone / "b.md").write_text("two\n")
+    subprocess.run(["git", "-C", str(project.clone), "add", "-A"], check=True, env=env)
+    subprocess.run(["git", "-C", str(project.clone), "commit", "-qm", "Second"], check=True, env=env)
+    assert audit.check_project(project, **rules) == 1
+    out = capsys.readouterr().out
+    assert "IDENTITY " in out and "harbour.net" not in out
+
+
+@pytest.mark.parametrize("remote", ["https://github.com/someone/beacon.git", None])
+def test_a_github_remote_that_is_wrong_or_missing_blocks(tmp_path, capsys, remote):
+    project, rules = make_project(tmp_path, [("Add", {"README.md": "beacon\n"}, None)], remote=remote)
+    assert audit.check_project(project, **rules) == 1
+    out = capsys.readouterr().out
+    assert "REMOTE github: " + ("differs from projects.txt" if remote else "missing") in out
+
+
+def test_an_accepted_place_passes_and_the_same_term_elsewhere_blocks(tmp_path, capsys):
+    commits = [("Add frame", {"src/note.ts": "a bone in the text\n"}, None)]
+    project, rules = make_project(tmp_path, commits)
+    first = audit.git(project.clone, "rev-parse", "--short=8", "main").strip()
+    project = project._replace(accept=[f"FORBIDDEN {first} src/note.ts"])
+    assert audit.check_project(project, **rules) == 0
+    assert f"accepted: FORBIDDEN {first} src/note.ts" in capsys.readouterr().out
+
+    (project.clone / "src/other.ts").write_text("another bone\n")
+    git(project.clone, "add", "-A")
+    git(project.clone, "commit", "-qm", "Elsewhere", date="2026-12-02T10:00:00-08:00")
+    assert audit.check_project(project, **rules) == 1
+    out = capsys.readouterr().out
+    assert "src/other.ts: <value withheld>" in out and "bone" not in out
+
+
+def test_a_value_in_an_annotated_tag_blocks(tmp_path, capsys):
+    project, rules = make_project(tmp_path, [("Add", {"README.md": "beacon\n"}, None)])
+    git(project.clone, "tag", "-a", "v0.1.0", "-m", "First release, tested on harbourmaster",
+        date="2026-12-01T11:00:00-08:00")
+    assert audit.check_project(project, **rules) == 1
+    out = capsys.readouterr().out
+    assert "MAP v0.1.0 tag message: <value withheld>" in out and "harbourmaster" not in out
+
+
+def test_an_annotated_tag_by_another_identity_blocks(tmp_path, capsys):
+    project, rules = make_project(tmp_path, [("Add", {"README.md": "beacon\n"}, None)])
+    env = {**os.environ, "GIT_COMMITTER_NAME": NAME, "GIT_COMMITTER_EMAIL": "ada" "@harbour.net",
+           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    subprocess.run(["git", "-C", str(project.clone), "tag", "-a", "v0.1.0", "-m", "First release"], check=True, env=env)
+    assert audit.check_project(project, **rules) == 1
+    out = capsys.readouterr().out
+    assert "IDENTITY v0.1.0 tag" in out and "harbour.net" not in out

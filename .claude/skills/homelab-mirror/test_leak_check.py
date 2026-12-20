@@ -216,3 +216,9 @@ def test_an_also_published_email_passes_in_content_but_not_as_identity(tmp_path)
     r = subprocess.run([sys.executable, "-I", str(SCRIPT), str(repo), str(make_map(other)), f"{EMAIL},{ALSO_EMAIL}"],
                        capture_output=True, text=True)
     assert r.returncode == 1 and r.stdout.startswith("IDENTITY") and ALSO_EMAIL in r.stdout
+
+
+def test_a_github_ssh_remote_is_not_an_email(tmp_path):
+    repo = make_repo(tmp_path, [("Add page", {"docs/page.md": "remote: git@github.com:alice/beacon.git\n"})])
+    code, out = run(repo, make_map(tmp_path))
+    assert (code, out) == (0, "")

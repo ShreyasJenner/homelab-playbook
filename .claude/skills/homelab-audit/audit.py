@@ -1,17 +1,22 @@
-"""Mechanical parts of the Mirror audit. Prints places, counts and shapes, never a real value.
+"""Mechanical parts of the audit, of the Mirror or of a side project (ADR 0006). Prints places, counts and shapes,
+never a real value.
 
-  python3 -I audit.py check   <work-dir>               pass 1: mirror.py build into <work-dir>, the leak check on the checkout, both compared
-  python3 -I audit.py meta    [repo]                   pass 2: identities, dates, refs, headers, non-text files, file modes
-  python3 -I audit.py prepare <read-dir> [repo]        passes 3-4: tree.txt, messages.txt and delta.txt, and their size
-  python3 -I audit.py where   <categories.tsv> [repo]  pass 5: where each category occurs in the history and the final tree
-  python3 -I audit.py diff    <read-dir> [repo]        diff review: diff.txt and messages.txt, what changed since refs/audited/main
-  python3 -I audit.py mark    [repo]                   set refs/audited/main to main, and record the Hidden list categories it was read for
-  python3 -I audit.py map     <stand-in>...            the map rules with that text on their stand-in or real side (line numbers only)
-  python3 -I audit.py map --at <file>:<line>...        a line of the checkout, with the parts that came from a stand-in marked
-                                                       (back-references included; a stand-in under 3 ASCII characters
-                                                       only as a whole word, marked as a maybe)
+  python3 -I audit.py [--target <t>] <command> ...     t: mirror (the default) or a project in projects.txt
 
-repo defaults to the Mirror checkout. categories.tsv holds one "<generic name><TAB><python regex>" per line.
+  check   <work-dir>               pass 1: mirror.py build into <work-dir>, the leak check on the checkout, both compared
+  check                            pass 1 for a project: the leak check on its clone, its accepted places, its github remote
+  meta    [repo]                   pass 2: identities, dates, refs, headers, non-text files, file modes
+  prepare <read-dir> [repo]        passes 3-4: tree.txt, messages.txt and delta.txt, and their size
+  where   <categories.tsv> [repo]  pass 5: where each category occurs in the history and the final tree
+  diff    <read-dir> [repo]        diff review: diff.txt and messages.txt, what changed since refs/audited/<t>
+  mark    [repo]                   set refs/audited/<t> to main, and record the Hidden list categories it was read for
+  map     <stand-in>...            the map rules with that text on their stand-in or real side (line numbers only)
+  map --at <file>:<line>...        a line of the checkout, with the parts that came from a stand-in marked
+                                   (back-references included; a stand-in under 3 ASCII characters
+                                   only as a whole word, marked as a maybe). The Mirror only: a project has no stand-ins.
+
+repo defaults to the target's own: the Mirror checkout, or the project's clone. categories.tsv holds one
+"<generic name><TAB><python regex>" per line.
 """
 import collections
 import importlib.util
@@ -23,6 +28,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MIRROR_SKILL = HERE.parent / "homelab-mirror"
+PROJECTS = HERE / "projects.txt"  # the side projects this audit can target
 LEAK_LINE = re.compile(r"^(?!GITLEAKS )[A-Z]+ [0-9a-f]{7,40}[ :]")  # "<KIND> <commit> …: <value>" from leak_check.py
 SENSITIVE_EXIF = re.compile(r"GPS|Make|Model|Serial|Owner|Artist|Copyright|Software|HostComputer|DateTimeOriginal|CreateDate")
 
@@ -97,6 +103,60 @@ def check(work):
     same = git(rebuilt, "rev-parse", "main") == git(m.MIRROR, "rev-parse", "main")
     print(f"== the checkout's main {'equals' if same else 'differs from'} the build's main")
     return 0 if built.returncode == leaks.returncode == 0 and same else 1
+
+
+Project = collections.namedtuple("Project", "name clone remote test published accept")
+
+
+def load_projects(path):
+    """projects.txt: a "[name]" line, then "key: value" lines (clone, remote, test, published, and any number of
+    accept). Returns name -> Project."""
+    projects, fields = {}, None
+    for n, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.split("  #", 1)[0].strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            fields = {"name": line[1:-1], "accept": []}
+            projects[fields["name"]] = fields
+            continue
+        key, sep, value = line.partition(": ")
+        if fields is None or not sep or key not in Project._fields or key == "name":
+            sys.exit(f"{path}:{n}: expected a [name] line, or one of clone, remote, test, published, accept")
+        if key == "accept":
+            fields["accept"].append(value.strip())
+        else:
+            fields[key] = value.strip()
+    out = {}
+    for name, fields in projects.items():
+        missing = [k for k in ("clone", "remote", "test", "published") if k not in fields]
+        if missing:
+            sys.exit(f"{path}: [{name}] has no {', '.join(missing)}")
+        out[name] = Project(**{**fields, "clone": Path(fields["clone"]).expanduser()})
+    return out
+
+
+def check_project(project, map_file, emails, forbidden):
+    """A project's pass 1 (ADR 0006): the leak check on its clone, with no build to compare. A leak line at a
+    place projects.txt accepts passes; the time zone is published on purpose (Hidden list category 2)."""
+    print(f"== leak check of {project.name}")
+    leaks = subprocess.run([sys.executable, "-I", str(MIRROR_SKILL / "leak_check.py"), str(project.clone), str(map_file),
+                            emails, str(forbidden)], capture_output=True, text=True)
+    blocking = []
+    for line in (leaks.stdout + leaks.stderr).splitlines():
+        if line.startswith("TIMEZONE "):
+            continue
+        place = line.split(": ", 1)[0]
+        if place in project.accept:
+            print(f"accepted: {place}")
+            continue
+        blocking.append(place + (": <value withheld>" if ": " in line else ""))
+    remote = git(project.clone, "remote", "get-url", "github", check=False).strip()
+    if remote != project.remote:
+        blocking.append("REMOTE github: " + ("differs from projects.txt" if remote else "missing")
+                        + f" (add it: git -C {project.clone} remote add github {project.remote})")
+    print("\n".join(blocking) or "Leak check: clean.")
+    return 1 if blocking else 0
 
 
 # ---- pass 2 ------------------------------------------------------------------------------
@@ -295,7 +355,17 @@ def where(categories, repo):
 
 # ---- diff review ---------------------------------------------------------------------------
 
-AUDITED = "refs/audited/main"  # local to the checkout: a push of main never sends it
+def audited_ref(repo, target="mirror"):
+    """refs/audited/<target>, in the target's own repo: local, since a push of main never sends it. The Mirror's was refs/audited/main until 2026-12-19: moved on first use, so its diff
+    reviews carry on from the same build."""
+    ref = f"refs/audited/{target}"
+    if target == "mirror" and not git(repo, "rev-parse", "-q", "--verify", ref, check=False).strip():
+        old = git(repo, "rev-parse", "-q", "--verify", "refs/audited/main", check=False).strip()
+        if old:
+            git(repo, "update-ref", ref, old)
+            git(repo, "update-ref", "-d", "refs/audited/main")
+            print(f"refs/audited/main moved to {ref}")
+    return ref
 
 
 def categories(hidden):
@@ -307,29 +377,31 @@ def audited_categories(repo):
     return Path(git(repo, "rev-parse", "--absolute-git-dir").strip()) / "audited-categories"  # never pushed
 
 
-def mark(repo, hidden):
-    git(repo, "update-ref", AUDITED, "main")
+def mark(repo, hidden, target="mirror"):
+    ref = audited_ref(repo, target)
+    git(repo, "update-ref", ref, "main")
     audited_categories(repo).write_text("".join(c + "\n" for c in categories(hidden)), encoding="utf-8")
-    print(f"{AUDITED} is now {git(repo, 'rev-parse', '--short', 'main').strip()}, read for "
+    print(f"{ref} is now {git(repo, 'rev-parse', '--short', 'main').strip()}, read for "
           f"{len(categories(hidden))} Hidden list categories: the next diff review starts here.")
 
 
-def diff(out, repo, hidden):
+def diff(out, repo, hidden, target="mirror"):
     """What a reader of the audited build hasn't seen: the final tree's diff, every new commit's own patch (a line
     one adds and a later one removes is in no tree diff), and every message that is new or reworded.
     A commit is matched across rebuilds by its author time, since a rewrite changes every hash after it."""
-    if git(repo, "rev-parse", "-q", "--verify", AUDITED, check=False).strip() == "":
-        print(f"No {AUDITED} in {repo}: nothing has been read yet, so this needs a full audit.")
+    ref = audited_ref(repo, target)
+    if git(repo, "rev-parse", "-q", "--verify", ref, check=False).strip() == "":
+        print(f"No {ref} in {repo}: nothing has been read yet, so this needs a full audit.")
         return 1
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    tree = git(repo, "diff", "--no-color", "--no-renames", "--no-ext-diff", AUDITED, "main")
-    seen = set(git(repo, "log", "--format=%at", AUDITED).split())
+    tree = git(repo, "diff", "--no-color", "--no-renames", "--no-ext-diff", ref, "main")
+    seen = set(git(repo, "log", "--format=%at", ref).split())
     fresh = [h for h, when in (line.split() for line in git(repo, "log", "--reverse", "--format=%H %at", "main").splitlines())
              if when not in seen]
     patches = git(repo, "show", "--no-color", "--no-renames", "--no-ext-diff", "--format====COMMIT %h %as", *fresh) \
         if fresh else ""
-    changes = f"=====TREE {AUDITED}..main\n{tree}\n=====NEW COMMITS ({len(fresh)})\n{patches}"
+    changes = f"=====TREE {ref}..main\n{tree}\n=====NEW COMMITS ({len(fresh)})\n{patches}"
     (out / "diff.txt").write_text(changes, encoding="utf-8")
 
     def messages(ref):
@@ -339,14 +411,14 @@ def diff(out, repo, hidden):
             short, when, day = head.split()
             yield short, when, day, body.strip()
 
-    read = {(when, body) for _, when, _, body in messages(AUDITED)}
+    read = {(when, body) for _, when, _, body in messages(ref)}
     new = [(short, day, body) for short, when, day, body in messages("main") if (when, body) not in read]
     with open(out / "messages.txt", "w", encoding="utf-8") as f:
         for short, day, body in new:
             f.write(f"=====COMMIT {short} {day}\n{body}\n\n")
     files = sum(line.startswith("diff --git ") for line in tree.splitlines())
     print(f"diff.txt: {files} files changed in the tree and {len(fresh)} new commits' patches, "
-          f"{changes.count(chr(10))} lines; messages.txt: {len(new)} commit messages new or reworded since {AUDITED}")
+          f"{changes.count(chr(10))} lines; messages.txt: {len(new)} commit messages new or reworded since {ref}")
     record = audited_categories(repo)
     read_for = set(record.read_text(encoding="utf-8").splitlines()) if record.exists() else set()
     for category in categories(hidden):
@@ -441,20 +513,33 @@ def map_at(places, rules, repo):
 
 
 def main(argv):
-    command, args = (argv[1], argv[2:]) if len(argv) > 1 else (None, [])
-    if command == "check" and len(args) == 1:
+    args, target = list(argv[1:]), "mirror"
+    if args[:1] == ["--target"] and len(args) >= 2:
+        target, args = args[1], args[2:]
+    command, args = (args[0], args[1:]) if args else (None, [])
+    project = None
+    if target != "mirror":
+        projects = load_projects(PROJECTS) if PROJECTS.exists() else {}
+        if target not in projects:
+            sys.exit(f"No [{target}] in {PROJECTS}. Targets: mirror, {', '.join(projects) or '(no projects yet)'}")
+        project = projects[target]
+    own = (lambda: project.clone) if project else (lambda: mirror().MIRROR)
+    if command == "check" and project and not args:
+        m = mirror()
+        return check_project(project, m.MAP, m.ALLOWED_EMAILS, m.FORBIDDEN)
+    if command == "check" and not project and len(args) == 1:
         return check(args[0])
     if command == "meta" and len(args) <= 1:
         m = mirror()
-        return meta(args[0] if args else m.MIRROR, m.NAME, m.EMAIL)
+        return meta(args[0] if args else own(), m.NAME, m.EMAIL)
     if command in ("prepare", "where") and 1 <= len(args) <= 2:
-        repo = args[1] if len(args) == 2 else mirror().MIRROR
+        repo = args[1] if len(args) == 2 else own()
         return prepare(args[0], repo) if command == "prepare" else where(args[0], repo)
     if command == "diff" and 1 <= len(args) <= 2:
-        return diff(args[0], args[1] if len(args) == 2 else mirror().MIRROR, MIRROR_SKILL / "hidden.md")
+        return diff(args[0], args[1] if len(args) == 2 else own(), MIRROR_SKILL / "hidden.md", target)
     if command == "mark" and len(args) <= 1:
-        return mark(args[0] if args else mirror().MIRROR, MIRROR_SKILL / "hidden.md")
-    if command == "map" and args:
+        return mark(args[0] if args else own(), MIRROR_SKILL / "hidden.md", target)
+    if command == "map" and args and not project:
         m = mirror()
         rules = load_rules(m.MAP)
         return map_at(args[1:], rules, m.MIRROR) if args[0] == "--at" else map_terms(args, rules)

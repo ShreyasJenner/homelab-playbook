@@ -13,7 +13,7 @@ Per-User:   no; one token per machine (laptop-3, laptop-1, desktop-pc, laptop-2)
             ShreyasJenner's on every machine, and alice's on laptop-3 since 2026-12-17
 Verified:   2026-12-16 UTC (client on laptop-1; laptop-3 and desktop-pc the same day); 2026-12-17 (client in alice's account on laptop-3;
             server at v0.2.0; v0.2.0 script in the three Windows accounts; v0.3.0 script in the three Windows accounts, its title checked in desktop-pc and in alice's account);
-            2026-12-19 (v0.3.0 script on laptop-2 and laptop-1; its title checked there and in ShreyasJenner's account on laptop-3)
+            2026-12-19 (v0.3.0 script on laptop-2 and laptop-1; its title checked there and in ShreyasJenner's account on laptop-3; the publishing check, follow-up 126)
 ```
 
 ## What it's for
@@ -22,7 +22,7 @@ It lets Claude Code sessions on the laptops send each other messages. A session 
 
 ## Why this one
 
-It's a side project written for this, and doubles as a resume project. It was chosen over Claude Code's built-in Remote Control with `SendMessage`, and over a Syncthing folder used as a mailbox (follow-up 123, settled by grilling on 2026-12-15). The code is its own Gitea repo, `ShreyasJenner/telegraph` (MIT), which holds no deployment details (ADR 0006). It will be published to GitHub through `/homelab-publish` once follow-up 126 is done.
+It's a side project written for this, and doubles as a resume project. It was chosen over Claude Code's built-in Remote Control with `SendMessage`, and over a Syncthing folder used as a mailbox (follow-up 123, settled by grilling on 2026-12-15). The code is its own Gitea repo, `ShreyasJenner/telegraph` (MIT), which holds no deployment details (ADR 0006). It's published to GitHub, with its commits unchanged, only through `/homelab-publish telegraph` (follow-up 126, done 2026-12-19), whose entry in `.claude/skills/homelab-audit/projects.txt` holds the clone, the GitHub remote `git@github.com:ShreyasJenner/telegraph.git`, the test command and the last published commit. **Not published yet** (checked 2026-12-19): the GitHub repo doesn't exist, and the clone on `laptop-2` has no `github` remote, so the check stops there. Otherwise its leak check is clean, and the commits' own time zone offset is published on purpose. The skills copied from `mattpocock/skills` carry its MIT notice in `.claude/skills/LICENSE` (telegraph `401afb7`, 2026-12-19, not yet pushed to Gitea). The commits' `Co-Authored-By: … <noreply@anthropic.com>` trailers pass, because the leak check allows that address.
 
 ## How it's set up
 

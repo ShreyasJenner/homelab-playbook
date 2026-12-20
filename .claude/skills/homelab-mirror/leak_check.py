@@ -64,8 +64,9 @@ def pattern_leaks(text, allowed_emails):
         yield "IP", m.group(0)
     for m in EMAIL.finditer(text):
         e = m.group(0).lower()
-        # Stand-in domains, an ssh target on the stand-in tailnet, and OpenSSH's algorithm names (…@openssh.com)
-        if re.search(r"@(.+\.)?(example\.(com|net|org)|tail0000\.ts\.net)$|@openssh\.com$", e) \
+        # Stand-in domains, an ssh target on the stand-in tailnet, OpenSSH's algorithm names (…@openssh.com),
+        # and GitHub's ssh remote (git@github.com:owner/repo.git)
+        if re.search(r"@(.+\.)?(example\.(com|net|org)|tail0000\.ts\.net)$|@openssh\.com$|^git@github\.com$", e) \
                 or e == "noreply@anthropic.com" or e in allowed_emails:
             continue
         yield "EMAIL", m.group(0)
@@ -140,6 +141,15 @@ def main(repo, map_file, allowed_email, forbidden_file=None):
         if "\x00" in entry:
             commit, message = entry.strip("\n").split("\x00", 1)
             check_map(f"{commit[:8]} message", message)
+
+    # An annotated tag's message and tagger are pushed with it (a side project's release tags, ADR 0006).
+    for line in git(repo, "for-each-ref", "refs/tags", "--format=%(objecttype) %(refname:short)").splitlines():
+        kind, tag = line.split(" ", 1)
+        if kind == "tag":
+            check_map(f"{tag} tag message", git(repo, "for-each-ref", f"refs/tags/{tag}", "--format=%(contents)"))
+            tagger = git(repo, "for-each-ref", f"refs/tags/{tag}", "--format=%(taggeremail:trim)").strip()
+            if tagger.lower() != identity_email:
+                leaks.append(f"IDENTITY {tag} tag: {tagger}")
 
     for path in sorted(set(git(repo, "log", "--all", "--format=", "--name-only").split("\n"))):
         if path.endswith(PRIVATE):

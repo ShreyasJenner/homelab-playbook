@@ -1,0 +1,14 @@
+# Side projects that /homelab-publish publishes to GitHub as they are (ADR 0006), and `audit.py --target` reads.
+# One block per project: a [name] line, then
+#   clone:     the local clone the audit reads and the push goes from
+#   remote:    its GitHub URL; the clone needs a remote named github with exactly this URL
+#   test:      the command /homelab-publish runs in the clone first
+#   published: the last commit pushed to GitHub, and its date, or "none"
+#   accept:    a leak check place (its line up to ": ") accepted as a false alarm; one line each, with the reason
+# A "  #" starts a comment.
+
+[telegraph]
+clone:     ~/dev/projects/gitea/telegraph
+remote:    git@github.com:ShreyasJenner/telegraph.git
+test:      npm test
+published: none

@@ -10,11 +10,11 @@ Two documents decide what goes public, and the owner edits both:
 - [`RULES.md`](RULES.md), the **Mirror rules**: how a build is made. Read it before step 1.
 - [`hidden.md`](hidden.md), the **Hidden list**: what must never be recoverable, by category, with what is published on purpose beside each. Private.
 
-The files the rules name are beside this one: `map.txt`, `cuts.txt`, `leave-out.txt`, `forbidden.txt`, `identity.txt`, `notice.md`. `mirror.py` builds (`build`) and moves the checkout (`update`); `leak_check.py` is the check `build` runs. [`../homelab-mirror-audit/audit.py`](../homelab-mirror-audit/audit.py) does the reading's mechanical parts. Run them with `python3 -I`. After changing a script, run the tests: `python3 -m pytest -q .claude/skills/homelab-mirror/ .claude/skills/homelab-mirror-audit/`.
+The files the rules name are beside this one: `map.txt`, `cuts.txt`, `leave-out.txt`, `forbidden.txt`, `identity.txt`, `notice.md`. `mirror.py` builds (`build`) and moves the checkout (`update`); `leak_check.py` is the check `build` runs. [`../homelab-audit/audit.py`](../homelab-audit/audit.py) does the reading's mechanical parts; its target defaults to the Mirror. Run them with `python3 -I`. After changing a script, run the tests: `python3 -m pytest -q .claude/skills/homelab-mirror/ .claude/skills/homelab-audit/`.
 
 ## Steps
 
-1. **Open findings.** If `.scratch/mirror-audit/open.md` exists, show its findings to the user. For each one they choose: fix it now (it becomes a rule in step 2), keep it open, or accept it into the Hidden list's "published beside it". A blocking finding can't stay open. Take the ones fixed now or accepted out of `open.md`.
+1. **Open findings.** If `.scratch/audit/mirror/open.md` exists, show its findings to the user. For each one they choose: fix it now (it becomes a rule in step 2), keep it open, or accept it into the Hidden list's "published beside it". A blocking finding can't stay open. Take the ones fixed now or accepted out of `open.md`.
 
    Done when each open finding has a choice and no blocking finding stays open.
 2. **Build.** Run `mirror.py build <scratchpad>/mirror`.
@@ -34,7 +34,7 @@ The files the rules name are beside this one: `map.txt`, `cuts.txt`, `leave-out.
 4. **Read.** Each publish is read once. A fix made for a finding is checked at its places, never by reading again: after one, go through steps 2 and 3, then run `audit.py map --at` on each of the finding's places and come back to the findings below. The same goes for each finding fixed in step 1.
 
    Run `audit.py diff <scratchpad>/read`. What it prints decides the reading:
-   - **No audited build**: run a full audit, following [`homelab-mirror-audit`](../homelab-mirror-audit/SKILL.md) in this session. Its decisions step settles its findings, so skip to step 5 once it gives its verdict, or to step 1 if it's not safe.
+   - **No audited build**: run a full audit, following [`homelab-audit`](../homelab-audit/SKILL.md) for the target `mirror` in this session. Its decisions step settles its findings, so skip to step 5 once it gives its verdict, or to step 1 if it's not safe.
    - **`NEW CATEGORY`**: a category read for each, then the diff review.
    - Otherwise, the **diff review**.
 
@@ -46,7 +46,7 @@ The files the rules name are beside this one: `map.txt`, `cuts.txt`, `leave-out.
 
    Then put the findings to the user, each with its fix (READING.md's fix line):
    - **blocking**: fix it with a rule, through step 2.
-   - **fix**: the user chooses now (as blocking), later (append it to `.scratch/mirror-audit/open.md` in the finding format), or accept.
+   - **fix**: the user chooses now (as blocking), later (append it to `.scratch/audit/mirror/open.md` in the finding format), or accept.
    - **minor**: report it; nothing to decide.
 
    An accepted finding goes into `hidden.md` at once, under its category's "published beside it", in the shape of the entries there. If it changes what stays hidden, it goes into ADR 0005 too.
