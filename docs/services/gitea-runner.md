@@ -53,7 +53,7 @@ Ways a job could reach the runner's own daemon, none of them enabled or tested (
 
 **Both routes make every workflow root on homelab**: a workflow could start a `--privileged` container on a daemon that itself runs `--privileged`.
 
-**Decided (user, 2026-12-15, in the telegraph install session): the Docker test stays off.** Neither the socket nor the TLS port goes into jobs. Since telegraph `6a1856f` (2026-12-15), its `test.yml` runs the `docker` job only on GitHub (`if: github.server_url == 'https://github.com'`), so Gitea skips it instead of failing it (from the workflow; a Gitea run showing it skipped is unverified).
+**Decided (user, 2026-12-15, in the telegraph install session): the Docker test stays off.** Neither the socket nor the TLS port goes into jobs. Since telegraph `6a1856f` (2026-12-15), its `test.yml` runs the `docker` job only on GitHub (`if: github.server_url == 'https://github.com'`), so Gitea skips it instead of failing it (from the workflow; a Gitea run showing it skipped is unverified). On GitHub it passes: the first run after telegraph was published (run 50564481003, `401afb7`, 2026-12-20 01:21 UTC) ran `docker` in 31 s (checked with `gh run view`, 2026-12-19).
 
 ### Security
 
