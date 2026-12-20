@@ -128,8 +128,8 @@ def test_commit_with_a_local_timezone_fails(tmp_path):
 
 @pytest.mark.parametrize("place", ["file", "message", "file name"])
 def test_forbidden_term_anywhere_fails(tmp_path, place):
-    commits = {"file": ("Add page", {"docs/page.md": "Grabs go to the Harbourload client.\n"}),
-               "message": ("Fix the harbourload client", {"docs/page.md": "hello\n"}),
+    commits = {"file": ("Add page", {"docs/page.md": "Notes go to the Harbourload app.\n"}),
+               "message": ("Fix the harbourload page", {"docs/page.md": "hello\n"}),
                "file name": ("Add page", {"docs/harbourload.md": "hello\n"})}
     repo = make_repo(tmp_path, [commits[place]])
     code, out = run(repo, make_map(tmp_path), forbidden=make_forbidden(tmp_path, "Harbourload"))

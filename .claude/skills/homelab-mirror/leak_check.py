@@ -39,7 +39,8 @@ IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")  # not after a 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 ALLOWED_IPS = {"100.64.0.0", "0.0.0.0", "8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "100.100.100.100",
                "1.2.0.3"}  # a version: nine_kokoiro.exe 1.2.0.3 (2026-12-19)
-HOME_NETS = [ipaddress.ip_network(n) for n in ("203.0.113.0/16", "100.64.0.0/10")]  # LAN, tailnet
+# The LAN (192.168/16, as a number so the Mirror's address stand-ins leave it alone) and the tailnet.
+HOME_NETS = [ipaddress.ip_network((0xC0A80000, 16)), ipaddress.ip_network("100.64.0.0/10")]
 STAND_IN_NETS = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
 GENERIC_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "127.0.0.0/8",  # private ranges, loopback
                                                   "0.0.0.0/8")]  # "this network", never a host: a version (Kavita 0.9.1.4)
