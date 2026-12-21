@@ -7,7 +7,8 @@ Question:   How can visual novels running on the Surface's Windows (account alic
 Researched: 2026-11-28 (rounds 1 and 2), from GitHub repos (READMEs, source, releases, commits, PRs, advisories)
             and the GitHub API, App Store listings, official docs (Sunshine, Tailscale, Microsoft Learn, RustDesk),
             Intel's media-driver feature tables and ARK, and Apple's iPhone 17 Pro Max tech specs. No access to
-            the laptops or the iPhone.
+            the laptops or the iPhone. Wake-on-LAN: 2026-12-21, from Microsoft Learn's Surface pages and
+            VoidLink's source.
 Fits:       Upstream Sunshine on the Surface's Windows with the Virtual Display Driver switched on only during a
             stream, streaming alice's session, and VoidLink on phone; tailnet-only (Windows Firewall scoped
             to the tailnet, the phone connects to 192.0.2.12). The Omen runs the same Sunshine. Nothing on
@@ -212,8 +213,18 @@ None of this is in the trial (Brief Q17). Booting into Windows and signing in to
 - **The tailnet first.** The Surface's Tailscale is unattended, so it's reachable as soon as Windows is up. The Omen's isn't until follow-up 74, so a phone away from home can't reach it before someone signs in ([unattended](https://tailscale.com/kb/1088/run-unattended)).
 - **Wake-on-LAN.** Moonlight-based clients have a WoL button.
   - **What Windows supports:** WoL from sleep (S3) and hibernate (S4), not from shutdown (S5) or fast startup. Modern Standby wakes on a magic packet natively ([power states](https://learn.microsoft.com/en-us/windows/win32/power/system-power-states)).
-  - **Over Wi-Fi:** wake depends on the laptop and its driver (Unverified on both). The Surface has no Ethernet port.
-  - **Away from home:** a magic packet is a LAN broadcast and doesn't cross the tailnet, so something on the home LAN would have to send it.
+  - **The Surface, as it is, can't be woken (2026-12-21).** Microsoft's Surface page: *"Surface devices must be plugged into AC power and use a Surface Ethernet adapter or docking device that is connected to a wired network."* Wi-Fi isn't among the ways it lists, and the Surface is Wi-Fi only, with no Ethernet port.
+    - **With a Surface Ethernet adapter or dock, on AC power,** it wakes from Modern Standby with no settings to change ([WOL for Surface](https://learn.microsoft.com/en-us/surface/wake-on-lan-for-surface-devices)).
+    - **From hibernate (S4) or shutdown (S5)** it wakes only through a Surface Dock 2, whose supported list names the Surface Laptop 5 ([WOL with Surface Dock 2](https://learn.microsoft.com/en-us/surface/wake-on-lan-surface-dock2)). Whether the Thunderbolt 4 Dock does too is unclear from these pages.
+    - **Booted into Linux (`laptop-1`),** none of this applies.
+  - **The Omen over Wi-Fi:** wake depends on the laptop and its driver (Unverified).
+  - **VoidLink's wake action (source read 2026-12-21, [`WakeOnLanManager.m`](https://github.com/The-Fried-Fish/VoidLink-previously-moonlight-zwm/blob/Integration/VoidLink/Network/WakeOnLanManager.m), [`MainFrameViewController.m`](https://github.com/The-Fried-Fish/VoidLink-previously-moonlight-zwm/blob/Integration/VoidLink/ViewControllers/MainFrameViewController.m)):**
+    - **Where the MAC comes from:** it uses the host's stored MAC, which is filled in from Sunshine's server info at pairing. That's where it most likely comes from; `ServerInfoResponse.m` wasn't read. There's no field to type one in, as far as the code read shows (the host-settings screen wasn't read).
+    - **An unknown MAC:** if it's empty or `00:00:00:00:00:00`, VoidLink shows "Host MAC unknown, unable to send WOL Packet" and sends nothing.
+    - **Where the packet goes:** to the host's local, external, current and IPv6 addresses, `255.255.255.255`, and the broadcast address of the phone's Wi-Fi network (`en0`'s netmask, or `/24` if it can't read one). It goes to port 9, port 47009, and Sunshine's ports 47998, 47999, 48000, 48002 and 48010, shifted from the host's base port.
+    - **The menu label** is probably "Wake PC", shown on a long-press only while the PC is offline. It's from a summary of the file, not the code itself (Unverified).
+  - **Sunshine reports no MAC over the tailnet.** The PC was added in VoidLink as `192.0.2.12`, and Sunshine logs `Unable to find MAC address for 192.0.2.12`, because the Tailscale adapter has none (log noise on the [Sunshine](../services/sunshine.md) page). Once a wired adapter is in use, the phone would have to reach Sunshine once by that adapter's LAN address, so that Sunshine reports the adapter's MAC (Unverified). Whether VoidLink keeps the MAC once the PC is switched back to its tailnet address is also Unverified.
+  - **Away from home:** a magic packet is a LAN broadcast and doesn't cross the tailnet, so something on the home LAN would have to send it. homelab is always on, so the phone could SSH to it over the tailnet and send the packet from there, for example with `wakeonlan <MAC>`. That needs the wired adapter too, and it's untried.
 - **Default boot entry.** Each laptop dual-boots. A cold boot goes to the default entry, so make Windows the default, or use GRUB's "saved" default (Unverified on both).
 - **Auto sign-in to alice** (Sysinternals Autologon or `AutoAdminLogon`). Not recommended for a laptop that travels: it signs in for anyone holding it and stores the password on the machine.
 - **Signing in through the stream.** Whether Sunshine streams the lock screen is Unverified. Vibepollo says the login screen and UAC prompts "are still captured" ([README](https://github.com/Nonary/vibepollo)).
