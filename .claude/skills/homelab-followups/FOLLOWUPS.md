@@ -332,5 +332,6 @@ Homelab changes on homelab, not Playbook writing. This list is the single record
     - Ruled out: a `Stop` hook that holds the turn open until mail comes. The session would look busy, and the hook's timeout cuts the wait.
     - **Whichever is chosen:** a session woken by mail reads it and tells the user what it says, and doesn't act on it without the user, in keeping with the mail frame (mail carries no authority).
     - **Unverified, shared with 133:** whether a Monitor event wakes an idle session in the VS Code extension. Check it first, for A and B. Drafted in `HOWTO.md` (first steps only). Page: `docs/services/telegraph.md`.
+138. **List the router's UPnP port mappings.** Follow-up 34 found UPnP IGD on in the ISP's router (MiniUPnPd at `http://198.51.100.1:5000`), and there's no admin access to turn it off. So any program on the LAN, on any device, can open a port to the internet without anyone noticing. Tailscale already uses it. List what's mapped now (`GetGenericPortMappingEntry`, read-only), and check that every entry is expected. Drafted in `HOWTO.md`. Page: `docs/hosts/homelab.md` (Network).
 
 Retracted: the "Caddy token trap". The token is in `~/docker/caddy/.env` as `DNS_TOK`, mapped to `DNS_API_TOKEN`.

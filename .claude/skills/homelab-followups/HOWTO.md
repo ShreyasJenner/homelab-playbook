@@ -46,6 +46,26 @@ $null = New-Item -ItemType Directory -Force "$HOME\paste-out"; & {
 ```
 Expected noise, left alone in 111: `AU`/`WD` on `AppData\Local\Packages\*\AC\…` (app containers), `BU` read on `AppData\Local\Microsoft\Windows\SFAP` and on a per-user VS Code install, and `WD` read on `.ssh\*.pub`. Anything else with write rights (`M`, `F`, `FA`, `GA`, `0x1301bf`), any entry for `$other`, and any object `$other` owns is an opening. The change is follow-up 111's block 6: elevated, `icacls <path> /save` backups of each folder plus a list of the owned paths, then `icacls <path> /remove:g *S-1-5-32-545` (Users), `*S-1-5-11` (Authenticated Users), `*S-1-1-0` (Everyone) or `*S-1-5-4` (INTERACTIVE), and `icacls <path> /setowner <account> /q` for each owned path. Ask before changing an app's own folder (Riot, Cheat Engine and the like). Check: as `$other`, unelevated, through AcctBridge or signed in, each path is "Access is denied", and the owner of the profile still reads it. Undo: `icacls <parent> /restore <backup> /c` from the folder's parent, and `/setowner <other account>` from the list.
 
+**138. The router's UPnP port mappings** (read-only: it lists, and opens nothing). It reads entries until the router answers `713 SpecifiedArrayIndexInvalid` (the end), up to 64. The lines show each mapping's LAN client, not the public address. Expect Tailscale's own UDP mapping (`tailscale-portmap` or similar) to `198.51.100.10`. Anything else: find the device by its LAN address and decide whether it should be there.
+```bash
+mkdir -p ~/paste-out; {
+base=http://198.51.100.1:5000
+desc=$(curl -s -m 5 "$base/rootDesc.xml" | tr -d '\r\n')
+st=$(printf '%s\n' "$desc" | grep -o -E 'urn:schemas-upnp-org:service:WAN(IP|PPP)Connection:[0-9]' | head -1)
+ctl=$(printf '%s\n' "$desc" | grep -o -E "<serviceType>$st</serviceType>.*" | grep -o '<controlURL>[^<]*' | head -1 | sed 's/<controlURL>//')
+echo "== service: ${st:-none found}  control: ${ctl:-none found}"
+i=0
+while [ -n "$st" ] && [ -n "$ctl" ] && [ "$i" -lt 64 ]; do
+  body="<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:GetGenericPortMappingEntry xmlns:u=\"${st}\"><NewPortMappingIndex>${i}</NewPortMappingIndex></u:GetGenericPortMappingEntry></s:Body></s:Envelope>"
+  ans=$(curl -s -m 5 -H 'Content-Type: text/xml; charset="utf-8"' -H "SOAPAction: \"${st}#GetGenericPortMappingEntry\"" --data "$body" "${base}${ctl}" | tr -d '\r\n')
+  case "$ans" in *NewExternalPort*) ;; *) echo "== end at index $i: $(printf '%s\n' "$ans" | grep -o -E '<errorCode>[^<]*|<errorDescription>[^<]*' | sed 's/<[^>]*>//' | tr '\n' ' ')"; break ;; esac
+  f() { printf '%s\n' "$ans" | grep -o "<$1>[^<]*" | sed "s/<$1>//"; }
+  echo "#$i $(f NewProtocol) ext:$(f NewExternalPort) -> $(f NewInternalClient):$(f NewInternalPort) enabled=$(f NewEnabled) lease=$(f NewLeaseDuration)s desc=\"$(f NewPortMappingDescription)\""
+  i=$((i+1))
+done
+} 2>&1 | tee ~/paste-out/fu138-1-upnp-mappings.txt
+```
+
 ## 2. Backups
 
 **47. The backup disk's loose plug.** Physical, nothing to run. Replace the USB 3.0 Micro-B cable, and relieve the strain on the connector (tape the cable to the case, or use a right-angle plug). After any move, run `lsblk -o NAME,MODEL,MOUNTPOINT`: both USB disks should be listed, and if `/mnt/backup-hdd` isn't mounted, `sudo mount /mnt/backup-hdd`. Check: after a reboot, the kernel log has two `USB HDD` lines: `sudo journalctl -k -b --no-pager | grep -c 'Product: USB HDD'` prints `2`.
