@@ -25,7 +25,7 @@ Not the cause: the startup "Rate limit check failed" 403, which also happened on
 
 Plain `curl` to `www.reddit.com/…/hot.json` got "blocked by network security" from home, so it can't tell a blocked IP from a working one; Redlib uses Reddit's OAuth API instead.
 
-Why Reddit blocked the address isn't known. The home connection has been with the current ISP since the 2026-09-10 network move; the "behind CGNAT" notes elsewhere in the Playbook may describe the old network (follow-up 34). The containers had restarted about 8 hours before the check, without a host reboot (up since 2026-10-11); why is also unknown.
+Why Reddit blocked the address isn't known. The home connection has been with the current ISP since the 2026-09-10 network move, and isn't behind CGNAT (follow-up 34, verified 2026-12-22), so the blocked address was the home's alone, not one shared with other customers of the ISP. The containers had restarted about 8 hours before the check, without a host reboot (up since 2026-10-11); why is also unknown.
 
 ## Fix
 

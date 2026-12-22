@@ -8,7 +8,7 @@ URL:        homelab.tail0000.ts.net, 192.0.2.10
 Config:     no config file; Serve/Funnel state lives in tailscaled (`sudo tailscale serve status`).
             Admin console: MagicDNS on, HTTPS certificates on, `funnel` node attribute in the ACLs
 Depends on: Tailscale's coordination servers; the host's DNS setup (/etc/resolv.conf)
-Verified:   2026-10-28; 2026-11-22 (device list, laptop-3)
+Verified:   2026-10-28; 2026-11-22 (device list, laptop-3); 2026-12-22 (netcheck)
 ```
 
 ## What it's for
@@ -25,11 +25,13 @@ Devices on the tailnet (verified 2026-11-22): `homelab`, `desktop-pc` (the HP Om
 
 ## Why this one
 
-- Chosen on day one (2026-07-18) as a secure way to reach the server from outside the home network without port forwarding. The home connection is behind CGNAT, so port forwarding wouldn't have worked anyway.
+- Chosen on day one (2026-07-18) as a secure way to reach the server from outside the home network without port forwarding. The home connection was behind CGNAT then, so port forwarding wouldn't have worked anyway. On the current ISP's network it isn't (verified 2026-12-22, follow-up 34), but there's no admin access to the router, so there are still no port forwards.
 - **Headscale was considered and rejected** (2026-08): it doesn't provide Serve, Funnel or managed HTTPS certificates, which this setup relies on.
 - Funnel is the only way to make something public without a router port. It works only on the `.ts.net` name and on ports 443, 8443 and 10000.
 
 ## How it's set up
+
+**What `tailscale netcheck` sees at home** (2026-12-22): `UDP: true`, public IPv4 and IPv6, `MappingVariesByDestIP: false` (an easy NAT, so direct connections should work), `PortMapping: UPnP`. `tailscale debug portmap` reported no port-mapping services in the same minute, so its probe isn't reliable here.
 
 Installed with the official script (`curl -fsSL https://tailscale.com/install.sh | sh`, then `sudo tailscale up`). MagicDNS and HTTPS certificates are switched on in the admin console. Funnel needs the `funnel` node attribute in the ACLs.
 
