@@ -149,7 +149,7 @@ def test_forbidden_literal_matches_from_a_word_start_and_regex_keeps_its_case(tm
 
 
 @pytest.mark.parametrize("private", ["map.txt", "identity.txt", "hidden.md", "cuts.txt", "forbidden.txt",
-                                     "leave-out.txt"])
+                                     "leave-out.txt", "audited.txt", "open.md"])
 def test_private_file_in_any_commit_fails(tmp_path, private):
     path = f".claude/skills/homelab-mirror/{private}"
     repo = make_repo(tmp_path, [("Add it", {path: "# only a comment\n"}), ("Drop it", {path: None})])

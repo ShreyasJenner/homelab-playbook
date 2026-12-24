@@ -8,8 +8,9 @@ never a real value.
   meta    [repo]                   pass 2: identities, dates, refs, headers, non-text files, file modes
   prepare <read-dir> [repo]        passes 3-4: tree.txt, messages.txt and delta.txt, and their size
   where   <categories.tsv> [repo]  pass 5: where each category occurs in the history and the final tree
-  diff    <read-dir> [repo]        diff review: diff.txt and messages.txt, what changed since refs/audited/<t>
-  mark    [repo]                   set refs/audited/<t> to main, and record the Hidden list categories it was read for
+  diff    <read-dir> [repo]        diff review: diff.txt and messages.txt, what changed since <t>'s audited commit
+  mark    [repo]                   record main as <t>'s audited commit in audited.txt, with the Hidden list
+                                   categories it was read for (commit audited.txt afterwards)
   map     <stand-in>...            the map rules with that text on their stand-in or real side (line numbers only)
   map --at <file>:<line>...        a line of the checkout, with the parts that came from a stand-in marked
                                    (back-references included; a stand-in under 3 ASCII characters
@@ -19,6 +20,7 @@ repo defaults to the target's own: the Mirror checkout, or the project's clone. 
 "<generic name><TAB><python regex>" per line.
 """
 import collections
+import datetime
 import importlib.util
 import re
 import shutil
@@ -29,6 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 MIRROR_SKILL = HERE.parent / "homelab-mirror"
 PROJECTS = HERE / "projects.txt"  # the side projects this audit can target
+AUDITED = MIRROR_SKILL / "audited.txt"  # each target's audited commit: in the Playbook, so every clone has it; private
 LEAK_LINE = re.compile(r"^(?!GITLEAKS )[A-Z]+ [0-9a-f]{7,40}[ :]")  # "<KIND> <commit> …: <value>" from leak_check.py
 SENSITIVE_EXIF = re.compile(r"GPS|Make|Model|Serial|Owner|Artist|Copyright|Software|HostComputer|DateTimeOriginal|CreateDate")
 
@@ -355,43 +358,61 @@ def where(categories, repo):
 
 # ---- diff review ---------------------------------------------------------------------------
 
-def audited_ref(repo, target="mirror"):
-    """refs/audited/<target>, in the target's own repo: local, since a push of main never sends it. The Mirror's was refs/audited/main until 2026-12-19: moved on first use, so its diff
-    reviews carry on from the same build."""
-    ref = f"refs/audited/{target}"
-    if target == "mirror" and not git(repo, "rev-parse", "-q", "--verify", ref, check=False).strip():
-        old = git(repo, "rev-parse", "-q", "--verify", "refs/audited/main", check=False).strip()
-        if old:
-            git(repo, "update-ref", ref, old)
-            git(repo, "update-ref", "-d", "refs/audited/main")
-            print(f"refs/audited/main moved to {ref}")
-    return ref
-
-
 def categories(hidden):
     """The Hidden list's category headings."""
     return [line[4:].strip() for line in Path(hidden).read_text(encoding="utf-8").splitlines() if line.startswith("### ")]
 
 
-def audited_categories(repo):
-    return Path(git(repo, "rev-parse", "--absolute-git-dir").strip()) / "audited-categories"  # never pushed
+def load_audited(record):
+    """audited.txt: a "[target]" line, then "commit:", "marked:" and any number of "category:" lines.
+    Returns target -> (commit, categories)."""
+    out, target = {}, None
+    if not Path(record).exists():
+        return out
+    for raw in Path(record).read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line.startswith("[") and line.endswith("]"):
+            target = line[1:-1]
+            out[target] = ["", []]
+        elif target and line.startswith("commit:"):
+            out[target][0] = line.partition(":")[2].strip()
+        elif target and line.startswith("category:"):
+            out[target][1].append(line.partition(":")[2].strip())
+    return {t: (commit, cats) for t, (commit, cats) in out.items() if commit}
 
 
-def mark(repo, hidden, target="mirror"):
-    ref = audited_ref(repo, target)
-    git(repo, "update-ref", ref, "main")
-    audited_categories(repo).write_text("".join(c + "\n" for c in categories(hidden)), encoding="utf-8")
-    print(f"{ref} is now {git(repo, 'rev-parse', '--short', 'main').strip()}, read for "
-          f"{len(categories(hidden))} Hidden list categories: the next diff review starts here.")
+def mark(repo, hidden, target="mirror", record=AUDITED):
+    """Record main as the target's audited commit, replacing its section of audited.txt and keeping the rest."""
+    commit = git(repo, "rev-parse", "main").strip()
+    cats = categories(hidden)
+    section = [f"[{target}]", f"commit:   {commit}", f"marked:   {datetime.date.today().isoformat()}",
+               *(f"category: {c}" for c in cats)]
+    lines = Path(record).read_text(encoding="utf-8").splitlines() if Path(record).exists() else []
+    kept, skipping = [], False
+    for line in lines:
+        if line.strip().startswith("[") and line.strip().endswith("]"):
+            skipping = line.strip() == f"[{target}]"
+        if not skipping:
+            kept.append(line)
+    while kept and not kept[-1].strip():
+        kept.pop()
+    Path(record).write_text("\n".join(kept + ([""] if kept else []) + section) + "\n", encoding="utf-8")
+    print(f"{target}'s audited commit is now {commit[:7]}, read for {len(cats)} Hidden list categories: the next "
+          f"diff review starts here. Commit {Path(record).name} in the Playbook.")
 
 
-def diff(out, repo, hidden, target="mirror"):
+def diff(out, repo, hidden, target="mirror", record=AUDITED):
     """What a reader of the audited build hasn't seen: the final tree's diff, every new commit's own patch (a line
     one adds and a later one removes is in no tree diff), and every message that is new or reworded.
     A commit is matched across rebuilds by its author time, since a rewrite changes every hash after it."""
-    ref = audited_ref(repo, target)
-    if git(repo, "rev-parse", "-q", "--verify", ref, check=False).strip() == "":
-        print(f"No {ref} in {repo}: nothing has been read yet, so this needs a full audit.")
+    audited = load_audited(record).get(target)
+    if not audited:
+        print(f"No audited commit for {target} in {Path(record).name}: nothing has been read yet, so this needs a full audit.")
+        return 1
+    ref, read_for = audited[0], set(audited[1])
+    if subprocess.run(["git", "-C", str(repo), "cat-file", "-e", f"{ref}^{{commit}}"], capture_output=True).returncode:
+        print(f"The audited commit {ref[:7]} isn't in {repo}: it was marked in another clone and not pushed yet. "
+              f"Push it from that clone (the Mirror's to GitHub), fetch it here, and run this again.")
         return 1
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -401,7 +422,7 @@ def diff(out, repo, hidden, target="mirror"):
              if when not in seen]
     patches = git(repo, "show", "--no-color", "--no-renames", "--no-ext-diff", "--format====COMMIT %h %as", *fresh) \
         if fresh else ""
-    changes = f"=====TREE {ref}..main\n{tree}\n=====NEW COMMITS ({len(fresh)})\n{patches}"
+    changes = f"=====TREE {ref[:7]}..main\n{tree}\n=====NEW COMMITS ({len(fresh)})\n{patches}"
     (out / "diff.txt").write_text(changes, encoding="utf-8")
 
     def messages(ref):
@@ -418,9 +439,7 @@ def diff(out, repo, hidden, target="mirror"):
             f.write(f"=====COMMIT {short} {day}\n{body}\n\n")
     files = sum(line.startswith("diff --git ") for line in tree.splitlines())
     print(f"diff.txt: {files} files changed in the tree and {len(fresh)} new commits' patches, "
-          f"{changes.count(chr(10))} lines; messages.txt: {len(new)} commit messages new or reworded since {ref}")
-    record = audited_categories(repo)
-    read_for = set(record.read_text(encoding="utf-8").splitlines()) if record.exists() else set()
+          f"{changes.count(chr(10))} lines; messages.txt: {len(new)} commit messages new or reworded since {ref[:7]}")
     for category in categories(hidden):
         if category not in read_for:
             print(f"NEW CATEGORY: {category} (the audited build wasn't read for it: it needs a category read)")

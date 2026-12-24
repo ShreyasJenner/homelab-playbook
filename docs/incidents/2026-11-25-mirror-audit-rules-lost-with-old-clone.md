@@ -18,3 +18,5 @@ The 2026-11-10 audit's rule changes had been committed only in the old clone, an
 Rules were added back until the first 58 published commits rebuilt with their hashes (`5d58482`). Rules followed for the pages written since 2026-11-26 (`30f6ad2`). A full audit came next (`.scratch/mirror-audit/2026-12-19.md`, verified 2026-12-19). It found 25 blocking findings, in pages since 2026-11-26 that the rules had missed and in one line the rebuild itself added. Each one was fixed or accepted (`a0524fd`, `hidden.md`). The verdict is safe to push, and `refs/audited/main` is at the checkout's `501eece`. Only `895446a` is replaced, so the push needs `--force-with-lease`.
 
 A Mirror publish is only safe from a Playbook commit that is on Gitea. `mirror.py` doesn't check this yet.
+
+Since 2026-12-23 the audit mark and the open findings are in the Playbook too: `.claude/skills/homelab-mirror/audited.txt` holds each target's audited commit, which `audit.py mark` writes in place of the local `refs/audited/<target>`, and `open.md` holds the findings left for later. Both are private files of the Mirror. Only the audit reports stay in `.scratch/audit/`.

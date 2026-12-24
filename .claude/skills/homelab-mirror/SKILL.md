@@ -10,11 +10,11 @@ Two documents decide what goes public, and the owner edits both:
 - [`RULES.md`](RULES.md), the **Mirror rules**: how a build is made. Read it before step 1.
 - [`hidden.md`](hidden.md), the **Hidden list**: what must never be recoverable, by category, with what is published on purpose beside each. Private.
 
-The files the rules name are beside this one: `map.txt`, `cuts.txt`, `leave-out.txt`, `forbidden.txt`, `identity.txt`, `notice.md`. `mirror.py` builds (`build`) and moves the checkout (`update`); `leak_check.py` is the check `build` runs. [`../homelab-audit/audit.py`](../homelab-audit/audit.py) does the reading's mechanical parts; its target defaults to the Mirror. Run them with `python3 -I`. After changing a script, run the tests: `python3 -m pytest -q .claude/skills/homelab-mirror/ .claude/skills/homelab-audit/`.
+The files the rules name are beside this one: `map.txt`, `cuts.txt`, `leave-out.txt`, `forbidden.txt`, `identity.txt`, `notice.md`. So are the audit's two records, kept in the Playbook so that any clone can publish: [`audited.txt`](audited.txt), each target's audited commit, and [`open.md`](open.md), the findings left for later. `mirror.py` builds (`build`) and moves the checkout (`update`); `leak_check.py` is the check `build` runs. [`../homelab-audit/audit.py`](../homelab-audit/audit.py) does the reading's mechanical parts; its target defaults to the Mirror. Run them with `python3 -I`. After changing a script, run the tests: `python3 -m pytest -q .claude/skills/homelab-mirror/ .claude/skills/homelab-audit/`.
 
 ## Steps
 
-1. **Open findings.** If `.scratch/audit/mirror/open.md` exists, show its findings to the user. For each one they choose: fix it now (it becomes a rule in step 2), keep it open, or accept it into the Hidden list's "published beside it". A blocking finding can't stay open. Take the ones fixed now or accepted out of `open.md`.
+1. **Open findings.** Show the findings in `open.md`'s `mirror` section to the user. For each one they choose: fix it now (it becomes a rule in step 2), keep it open, or accept it into the Hidden list's "published beside it". A blocking finding can't stay open. Take the ones fixed now or accepted out of `open.md`, leaving `None.` when the section is empty.
 
    Done when each open finding has a choice and no blocking finding stays open.
 2. **Build.** Run `mirror.py build <scratchpad>/mirror`.
@@ -46,13 +46,13 @@ The files the rules name are beside this one: `map.txt`, `cuts.txt`, `leave-out.
 
    Then put the findings to the user, each with its fix (READING.md's fix line):
    - **blocking**: fix it with a rule, through step 2.
-   - **fix**: the user chooses now (as blocking), later (append it to `.scratch/audit/mirror/open.md` in the finding format), or accept.
+   - **fix**: the user chooses now (as blocking), later (append it to `open.md`'s `mirror` section in the finding format), or accept.
    - **minor**: report it; nothing to decide.
 
    An accepted finding goes into `hidden.md` at once, under its category's "published beside it", in the shape of the entries there. If it changes what stays hidden, it goes into ADR 0005 too.
 
    Done when every reading has finished, and every blocking finding is fixed and checked at its places.
-5. **Mark and hand over.** Run `audit.py mark`, so the next diff review starts from this build (a full audit has already marked it). Give the user the push command from step 3.
+5. **Mark and hand over.** Run `audit.py mark`, so the next diff review starts from this build (a full audit has already marked it). It writes `audited.txt`. Give the user the push command from step 3. On another clone, the next diff review needs this build on GitHub, so it is pushed before anyone publishes from elsewhere.
 
    Done when the user has the push command.
-6. **Commit.** If the rule files, `hidden.md`, ADR 0005 or a script changed, commit them in the Playbook following AGENTS.md's committing rules. The build reads the rule files from the working tree, so the Mirror already used them; the build leaves the private ones out.
+6. **Commit.** Commit `audited.txt`, and `open.md` if it changed, with the rule files, `hidden.md`, ADR 0005 or a script if they changed, in the Playbook following AGENTS.md's committing rules. The build reads the rule files from the working tree, so the Mirror already used them; the build leaves the private ones out.

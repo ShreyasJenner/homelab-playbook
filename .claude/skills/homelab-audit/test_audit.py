@@ -117,13 +117,13 @@ def test_diff_gives_what_changed_since_the_audited_build(tmp_path, capsys):
     repo = make_repo(tmp_path, [("Audited", {"docs/a.md": "old line\nsame line\n"}, "2026-10-30T10:00:00+00:00")])
     hidden = tmp_path / "hidden.md"
     hidden.write_text("### 1. The domain\n")
-    audit.mark(repo, hidden)
+    audit.mark(repo, hidden, record=tmp_path / "audited.txt")
     git(repo, "commit", "-q", "--amend", "-m", "Audited, message reworded", date="2026-10-30T10:00:00+00:00")
     (repo / "docs/a.md").write_text("new line\nsame line\n")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "Later", date="2026-11-01T10:00:00+00:00")
     read = tmp_path / "read"
-    assert audit.diff(read, repo, hidden) == 0
+    assert audit.diff(read, repo, hidden, record=tmp_path / "audited.txt") == 0
     changes, messages = (read / "diff.txt").read_text(), (read / "messages.txt").read_text()
     assert "+new line" in changes and "-old line" in changes and "+same line" not in changes
     assert "Later" in messages and "Audited, message reworded" in messages
@@ -132,7 +132,7 @@ def test_diff_gives_what_changed_since_the_audited_build(tmp_path, capsys):
 
 def test_diff_without_an_audited_build_asks_for_a_full_audit(tmp_path, capsys):
     repo = make_repo(tmp_path, [("First", {"a.md": "one\n"}, None)])
-    assert audit.diff(tmp_path / "read", repo, tmp_path / "hidden.md") == 1
+    assert audit.diff(tmp_path / "read", repo, tmp_path / "hidden.md", record=tmp_path / "audited.txt") == 1
     assert "full audit" in capsys.readouterr().out
 
 
@@ -140,22 +140,61 @@ def test_diff_names_a_hidden_list_category_added_since_the_audit(tmp_path, capsy
     repo = make_repo(tmp_path, [("First", {"a.md": "one\n"}, None)])
     hidden = tmp_path / "hidden.md"
     hidden.write_text("# Hidden list\n\n### 1. The domain\n\ntext\n")
-    audit.mark(repo, hidden)
+    audit.mark(repo, hidden, record=tmp_path / "audited.txt")
     hidden.write_text("# Hidden list\n\n### 1. The domain\n\n### 2. Pets' names\n")
-    assert audit.diff(tmp_path / "read", repo, hidden) == 0
+    assert audit.diff(tmp_path / "read", repo, hidden, record=tmp_path / "audited.txt") == 0
     out = capsys.readouterr().out
     assert "NEW CATEGORY: 2. Pets' names" in out and "1. The domain" not in out.split("NEW CATEGORY")[-1]
+
+
+def test_mark_records_the_commit_in_the_playbook_and_keeps_other_targets(tmp_path):
+    repo = make_repo(tmp_path, [("First", {"a.md": "one\n"}, None)])
+    hidden, record = tmp_path / "hidden.md", tmp_path / "audited.txt"
+    hidden.write_text("### 1. The domain\n### 2. Ports\n")
+    record.write_text("# header kept\n\n[beacon]\ncommit:   " + "a" * 40 + "\nmarked:   2026-12-01\ncategory: 1. The domain\n")
+    audit.mark(repo, hidden, record=record)
+    text = record.read_text()
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "main"], capture_output=True, text=True).stdout.strip()
+    assert text.startswith("# header kept\n") and "[beacon]\ncommit:   " + "a" * 40 in text
+    assert audit.load_audited(record)["mirror"] == (head, ["1. The domain", "2. Ports"])
+    assert not subprocess.run(["git", "-C", str(repo), "for-each-ref", "refs/audited"],
+                              capture_output=True, text=True).stdout  # nothing kept in the repo itself
+    audit.mark(repo, hidden, record=record)
+    assert record.read_text().count("[mirror]") == 1
+
+
+def test_diff_from_a_fresh_clone_uses_the_recorded_mark(tmp_path):
+    repo = make_repo(tmp_path, [("Audited", {"a.md": "one\n"}, "2026-10-30T10:00:00+00:00")])
+    hidden, record = tmp_path / "hidden.md", tmp_path / "audited.txt"
+    hidden.write_text("### 1. The domain\n")
+    audit.mark(repo, hidden, record=record)
+    (repo / "a.md").write_text("one\ntwo\n")
+    git(repo, "commit", "-q", "-am", "Later", date="2026-11-01T10:00:00+00:00")
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", str(repo), str(clone)], check=True)
+    assert audit.diff(tmp_path / "read", clone, hidden, record=record) == 0
+    assert "+two" in (tmp_path / "read" / "diff.txt").read_text()
+
+
+def test_diff_says_so_when_the_audited_commit_isnt_in_the_repo(tmp_path, capsys):
+    repo = make_repo(tmp_path, [("First", {"a.md": "one\n"}, None)])
+    hidden, record = tmp_path / "hidden.md", tmp_path / "audited.txt"
+    hidden.write_text("### 1. The domain\n")
+    record.write_text("[mirror]\ncommit:   " + "b" * 40 + "\nmarked:   2026-12-01\ncategory: 1. The domain\n")
+    assert audit.diff(tmp_path / "read", repo, hidden, record=record) == 1
+    out = capsys.readouterr().out
+    assert "bbbbbbb" in out and "isn't in" in out and "full audit" not in out
 
 
 def test_diff_holds_a_line_that_new_commits_added_then_removed(tmp_path):
     repo = make_repo(tmp_path, [("Audited", {"a.md": "one\n"}, "2026-10-30T10:00:00+00:00")])
     hidden = tmp_path / "hidden.md"
     hidden.write_text("### 1. The domain\n")
-    audit.mark(repo, hidden)
+    audit.mark(repo, hidden, record=tmp_path / "audited.txt")
     for text, when in (("one\nfleeting line\n", "2026-11-01T10:00:00+00:00"), ("one\n", "2026-11-02T10:00:00+00:00")):
         (repo / "a.md").write_text(text)
         git(repo, "commit", "-q", "-am", "Edit", date=when)
-    audit.diff(tmp_path / "read", repo, hidden)
+    audit.diff(tmp_path / "read", repo, hidden, record=tmp_path / "audited.txt")
     assert "+fleeting line" in (tmp_path / "read" / "diff.txt").read_text()
 
 

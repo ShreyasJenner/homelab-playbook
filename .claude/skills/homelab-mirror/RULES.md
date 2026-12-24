@@ -12,7 +12,7 @@ How `/homelab-mirror` makes the **Mirror** from the Playbook. What must never be
 
 ## Left out
 
-- The private files, wherever they have lived: `map.txt`, `identity.txt`, `hidden.md`, `cuts.txt`, `forbidden.txt`, `leave-out.txt`.
+- The private files, wherever they have lived: `map.txt`, `identity.txt`, `hidden.md`, `cuts.txt`, `forbidden.txt`, `leave-out.txt`, and the audit's records `audited.txt` and `open.md`.
 - Every path in `leave-out.txt`, in every commit. A plain line is a file or folder; `glob:` starts a pattern.
 - Every passage `cuts.txt` deletes or rewrites. A cut has the map's format; one that ends in `==>` and nothing else deletes its match. A passage that mentions a left-out page is cut whole, so no link points at a page that isn't there.
 - Every term in `forbidden.txt`: no file, file name or message holds one. The leak check enforces it, so a match blocks the build until a cut or a left-out path removes it.

@@ -33,7 +33,8 @@ def real_values(map_file):
 
 
 PRIVATE = tuple(f"homelab-mirror/{name}" for name in  # never leave the Playbook; mirror.py drops them
-                ("map.txt", "identity.txt", "hidden.md", "cuts.txt", "forbidden.txt", "leave-out.txt"))
+                ("map.txt", "identity.txt", "hidden.md", "cuts.txt", "forbidden.txt", "leave-out.txt",
+                 "audited.txt", "open.md"))
 TAILNET = re.compile(r"\btail[0-9a-z]+\.ts\.net\b", re.I)
 IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")  # not after a letter or _: v0.9.1.4, TheTVDB_24.0.0.0
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
