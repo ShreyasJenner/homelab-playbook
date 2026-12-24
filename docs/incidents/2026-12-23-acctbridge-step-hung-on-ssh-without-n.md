@@ -17,7 +17,7 @@ Transcript: `C:\Users\alice\paste-out\getsetup-surface-3-acctbridge.txt`.
 
 `ssh` without `-n` reads its stdin and forwards it to the remote command. In the step, in session 0 with no console, that stdin never reaches end-of-file. So after `true` ran on homelab and the server closed the connection, the local `ssh` kept waiting on stdin and never exited. `ConnectTimeout` covers only the TCP connect, so it didn't help. That the stdin wait is what held it is inferred from the CloseWait state and from `-n` fixing it. Why earlier steps that ran `ssh` didn't hang (`ssh -o BatchMode=yes -T gitea 2>&1 | Select-Object -First 2` on the Surface on 2026-12-07, `ssh homelab` on the Omen in follow-up 55) is Unverified.
 
-The Omen's AcctBridge step for alice's `getsetup` shortcut also took 13 minutes on 2026-12-23. The Omen's session recorded that the runner only reached that step 9½ minutes after it started, which is a different delay. Whether it was the same cause is Unverified.
+The Omen's AcctBridge step for alice's `getsetup` shortcut also took 13 minutes on 2026-12-23, but for a different reason: slow runner startup. That step ran no `ssh`, only `WScript.Shell`. The task started at 17:22:17, the runner created `out\step.txt` at 17:31:57, and `done.txt` said `status=ok` at 17:35:40, so the delay came before the step started (Source: chat with the Omen's session, 2026-12-23, Unverified here; the times are in [Syncthing § getsetup](../services/syncthing.md#getting-a-games-setup-onto-a-laptop-getsetup)).
 
 ## Fix
 
