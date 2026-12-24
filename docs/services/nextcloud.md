@@ -92,6 +92,8 @@ Local folders on the 4 TB HDD, mounted into `nextcloud_app` and added with the E
 | `backup/vns` | `/mnt/backup/vns` | yes (since 2026-11-15) |
 | `media/games` | `/mnt/games` (mount `/Games`, account `Shreyas` only) | partly: `saves` yes (since 2026-11-15), `setups` no (on purpose: installers) |
 
+To copy a game's setup to a laptop, `getsetup` is the better way than a browser download. It goes over SFTP, resumes, and checks every file's SHA-256 ([Syncthing § Getting a game's setup onto a laptop](syncthing.md#getting-a-games-setup-onto-a-laptop-getsetup)).
+
 Nextcloud runs as `www-data` (uid 33) inside the container, while the host folders belong to `alice` (uid 1000). uid 33 gets in as "others", so it needs `o+rx` to open a folder and `o+w` to write to it. The folders' group is `alice`, and `www-data` isn't in it (`alice` is in group `www-data`, which doesn't help here). Verified 2026-12-06:
 
 - `manga`, `lns` and `media/games` are `drwxrwxrwx alice:alice` at the top. `backup/vns` is `drwxrwxrwx www-data:www-data`.
